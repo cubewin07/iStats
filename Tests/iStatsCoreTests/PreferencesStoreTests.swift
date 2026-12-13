@@ -303,4 +303,35 @@ final class PreferencesStoreTests: XCTestCase {
         store.setActiveMenuBarOrder([cpu.id, net.id])
         XCTAssertEqual(store.menuBarItems.map(\.id), [mem.id, cpu.id, net.id])
     }
+
+    func testSelfUpdaterPreferencesDefaultsPersistenceAndReset() {
+        let store = PreferencesStore(userDefaults: testDefaults)
+        XCTAssertTrue(store.automaticallyChecksForUpdates)
+        XCTAssertNil(store.lastUpdateCheckDate)
+        XCTAssertNil(store.lastUpdateETag)
+        XCTAssertNil(store.lastCachedReleaseData)
+        XCTAssertNil(store.skippedUpdateVersion)
+
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let cachedData = Data("{\"tag_name\":\"v0.2.0\"}".utf8)
+        store.automaticallyChecksForUpdates = false
+        store.lastUpdateCheckDate = now
+        store.lastUpdateETag = "\"abc123\""
+        store.lastCachedReleaseData = cachedData
+        store.skippedUpdateVersion = "0.2.0"
+
+        let reloaded = PreferencesStore(userDefaults: testDefaults)
+        XCTAssertFalse(reloaded.automaticallyChecksForUpdates)
+        XCTAssertEqual(reloaded.lastUpdateCheckDate, now)
+        XCTAssertEqual(reloaded.lastUpdateETag, "\"abc123\"")
+        XCTAssertEqual(reloaded.lastCachedReleaseData, cachedData)
+        XCTAssertEqual(reloaded.skippedUpdateVersion, "0.2.0")
+
+        reloaded.resetToDefaults()
+        XCTAssertTrue(reloaded.automaticallyChecksForUpdates)
+        XCTAssertNil(reloaded.lastUpdateCheckDate)
+        XCTAssertNil(reloaded.lastUpdateETag)
+        XCTAssertNil(reloaded.lastCachedReleaseData)
+        XCTAssertNil(reloaded.skippedUpdateVersion)
+    }
 }

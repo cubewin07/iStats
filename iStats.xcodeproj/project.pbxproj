@@ -138,6 +138,11 @@
 		110000000000000000000231 /* NetworkConnectivityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000230 /* NetworkConnectivityMonitor.swift */; };
 		110000000000000000000233 /* ConnectionStatusGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000232 /* ConnectionStatusGridView.swift */; };
 		110000000000000000000235 /* ConnectionStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000234 /* ConnectionStatusTests.swift */; };
+		9C0000000000000000000002 /* UpdateManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000001 /* UpdateManager.swift */; };
+		9C0000000000000000000004 /* UpdateManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000003 /* UpdateManagerTests.swift */; };
+		9C0000000000000000000007 /* UpdaterMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000006 /* UpdaterMain.swift */; };
+		9C0000000000000000000008 /* iStatsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 110000000000000000000005 /* iStatsCore */; };
+		9C0000000000000000000012 /* iStatsUpdater in Embed Updater Helper */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000005 /* iStatsUpdater */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -148,7 +153,28 @@
 			remoteGlobalIDString = 110000000000000000000002;
 			remoteInfo = iStats;
 		};
+		9C0000000000000000000010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 110000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9C0000000000000000000009;
+			remoteInfo = iStatsUpdater;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		9C0000000000000000000013 /* Embed Updater Helper */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				9C0000000000000000000012 /* iStatsUpdater in Embed Updater Helper */,
+			);
+			name = "Embed Updater Helper";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		110000000000000000000003 /* iStats.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iStats.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -283,6 +309,10 @@
 		110000000000000000000230 /* NetworkConnectivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkConnectivityMonitor.swift; sourceTree = "<group>"; };
 		110000000000000000000232 /* ConnectionStatusGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/ConnectionStatusGridView.swift; sourceTree = "<group>"; };
 		110000000000000000000234 /* ConnectionStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStatusTests.swift; sourceTree = "<group>"; };
+		9C0000000000000000000001 /* UpdateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateManager.swift; sourceTree = "<group>"; };
+		9C0000000000000000000003 /* UpdateManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateManagerTests.swift; sourceTree = "<group>"; };
+		9C0000000000000000000005 /* iStatsUpdater */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = iStatsUpdater; sourceTree = BUILT_PRODUCTS_DIR; };
+		9C0000000000000000000006 /* UpdaterMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterMain.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -302,6 +332,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9C000000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9C0000000000000000000008 /* iStatsCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -309,6 +347,7 @@
 			isa = PBXGroup;
 			children = (
 				11000000000000000000000A /* iStats */,
+				9C000000000000000000000F /* iStatsUpdater */,
 				110000000000000000000046 /* Tests */,
 				11000000000000000000000D /* Products */,
 			);
@@ -341,6 +380,7 @@
 				9B0000000000000000000005 /* WelcomeWindow.swift */,
 				110000000000000000000198 /* MetricPanel.swift */,
 				11000000000000000000019A /* PanelController.swift */,
+				9C0000000000000000000001 /* UpdateManager.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -502,8 +542,17 @@
 				940000000000000000000003 /* OverviewViewTests.swift */,
 				9A0000000000000000000007 /* MenuBarSettingsTests.swift */,
 				9B0000000000000000000007 /* WelcomeFlowTests.swift */,
+				9C0000000000000000000003 /* UpdateManagerTests.swift */,
 			);
 			path = iStatsTests;
+			sourceTree = "<group>";
+		};
+		9C000000000000000000000F /* iStatsUpdater */ = {
+			isa = PBXGroup;
+			children = (
+				9C0000000000000000000006 /* UpdaterMain.swift */,
+			);
+			path = iStatsUpdater;
 			sourceTree = "<group>";
 		};
 		11000000000000000000000D /* Products */ = {
@@ -511,6 +560,7 @@
 			children = (
 				110000000000000000000003 /* iStats.app */,
 				110000000000000000000041 /* iStatsTests.xctest */,
+				9C0000000000000000000005 /* iStatsUpdater */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -525,10 +575,12 @@
 				110000000000000000000007 /* Sources */,
 				110000000000000000000006 /* Frameworks */,
 				110000000000000000000008 /* Resources */,
+				9C0000000000000000000013 /* Embed Updater Helper */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				9C0000000000000000000011 /* PBXTargetDependency */,
 			);
 			name = iStats;
 			packageProductDependencies = (
@@ -537,6 +589,25 @@
 			productName = iStats;
 			productReference = 110000000000000000000003 /* iStats.app */;
 			productType = "com.apple.product-type.application";
+		};
+		9C0000000000000000000009 /* iStatsUpdater */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9C000000000000000000000C /* Build configuration list for PBXNativeTarget "iStatsUpdater" */;
+			buildPhases = (
+				9C000000000000000000000A /* Sources */,
+				9C000000000000000000000B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = iStatsUpdater;
+			packageProductDependencies = (
+				110000000000000000000005 /* iStatsCore */,
+			);
+			productName = iStatsUpdater;
+			productReference = 9C0000000000000000000005 /* iStatsUpdater */;
+			productType = "com.apple.product-type.tool";
 		};
 		110000000000000000000040 /* iStatsTests */ = {
 			isa = PBXNativeTarget;
@@ -590,6 +661,7 @@
 			projectRoot = "";
 			targets = (
 				110000000000000000000002 /* iStats */,
+				9C0000000000000000000009 /* iStatsUpdater */,
 				110000000000000000000040 /* iStatsTests */,
 			);
 		};
@@ -704,6 +776,15 @@
 				110000000000000000000117 /* NotificationManager.swift in Sources */,
 				110000000000000000000121 /* AlertCoordinator.swift in Sources */,
 				110000000000000000000131 /* AppleSMCClient.swift in Sources */,
+				9C0000000000000000000002 /* UpdateManager.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9C000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9C0000000000000000000007 /* UpdaterMain.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -753,6 +834,7 @@
 				940000000000000000000004 /* OverviewViewTests.swift in Sources */,
 				9A0000000000000000000008 /* MenuBarSettingsTests.swift in Sources */,
 				9B0000000000000000000008 /* WelcomeFlowTests.swift in Sources */,
+				9C0000000000000000000004 /* UpdateManagerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -763,6 +845,11 @@
 			isa = PBXTargetDependency;
 			target = 110000000000000000000002 /* iStats */;
 			targetProxy = 110000000000000000000048 /* PBXContainerItemProxy */;
+		};
+		9C0000000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9C0000000000000000000009 /* iStatsUpdater */;
+			targetProxy = 9C0000000000000000000010 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -960,6 +1047,22 @@
 			};
 			name = Release;
 		};
+		9C000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Debug;
+		};
+		9C000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -986,6 +1089,15 @@
 			buildConfigurations = (
 				110000000000000000000054 /* Debug */,
 				110000000000000000000055 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9C000000000000000000000C /* Build configuration list for PBXNativeTarget "iStatsUpdater" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9C000000000000000000000D /* Debug */,
+				9C000000000000000000000E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
