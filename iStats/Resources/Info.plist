@@ -28,5 +28,7 @@
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>iStatsUpdatePublicKey</key>
+    <string></string>
 </dict>
 </plist>
