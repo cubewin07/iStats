@@ -49,6 +49,9 @@ struct GeneralSettingsPage: View {
                     .onChange(of: store.showDockIcon) { newValue in
                         DockIconManager.shared.setDockIconVisible(newValue)
                     }
+
+                Toggle("Check for updates automatically", isOn: $store.automaticallyChecksForUpdates)
+                    .accessibilityLabel("Check for iStats updates automatically")
             }
 
             SwiftUI.Section {

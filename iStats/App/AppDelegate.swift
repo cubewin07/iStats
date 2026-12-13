@@ -40,6 +40,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarController = MenuBarController()
         if NSClassFromString("XCTestCase") == nil {
             menuBarController?.startTrackingManualReorder()
+            UpdateManager.shared.pruneStaleStagingDirectories()
+            UpdateManager.shared.checkForUpdatesInBackgroundIfDue()
         }
     }
 
