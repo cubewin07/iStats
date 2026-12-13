@@ -1,0 +1,87 @@
+name: Release iStats
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build (e.g. v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Sign & Publish macOS Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate signing secret
+        env:
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$UPDATE_SIGNING_PRIVATE_KEY" ]]; then
+            echo "error: UPDATE_SIGNING_PRIVATE_KEY secret is not configured." >&2
+            exit 1
+          fi
+
+      - name: Run SwiftPM test suite
+        run: swift test --scratch-path /tmp/istats-build
+
+      - name: Resolve tag and marketing version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          CORE_VERSION="${VERSION%%-*}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$CORE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build Release app bundle
+        run: |
+          xcodebuild \
+            -project iStats.xcodeproj \
+            -scheme iStats \
+            -configuration Release \
+            -derivedDataPath build/ReleaseBuild \
+            MARKETING_VERSION="${{ steps.meta.outputs.version }}" \
+            build
+
+      - name: Update CFBundleShortVersionString and re-sign bundle
+        run: |
+          APP_PATH="build/ReleaseBuild/Build/Products/Release/iStats.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ steps.meta.outputs.version }}" "$APP_PATH/Contents/Info.plist"
+          /usr/bin/codesign --force --deep --sign - "$APP_PATH"
+          /usr/bin/codesign --verify --deep --strict "$APP_PATH"
+
+      - name: Package and sign release assets
+        env:
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+        run: |
+          scripts/package-release.sh \
+            "${{ steps.meta.outputs.tag }}" \
+            build/ReleaseBuild/Build/Products/Release/iStats.app \
+            dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          gh release create "$TAG" \
+            "dist/iStats-${TAG}.zip" \
+            "dist/iStats-${TAG}.zip.sha256" \
+            "dist/iStats-${TAG}.zip.sig" \
+            --title "iStats ${TAG}" \
+            --generate-notes
