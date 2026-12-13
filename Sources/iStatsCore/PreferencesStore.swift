@@ -46,6 +46,13 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         // Notification keys that are not part of an `AlertRule`
         public static let notificationsEnabled = "iStats.notificationsEnabled"
         public static let memoryAlertCriticalPressureOnly = "iStats.memoryAlertCriticalPressureOnly"
+
+        // Self-updater (ADR 0012)
+        public static let automaticallyChecksForUpdates = "iStats.automaticallyChecksForUpdates"
+        public static let lastUpdateCheckDate = "iStats.lastUpdateCheckDate"
+        public static let lastUpdateETag = "iStats.lastUpdateETag"
+        public static let lastCachedReleaseData = "iStats.lastCachedReleaseData"
+        public static let skippedUpdateVersion = "iStats.skippedUpdateVersion"
     }
 
     // MARK: - Singleton
@@ -267,6 +274,33 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         didSet { Self.setOptionalString(networkInterfaceSelection, forKey: Keys.networkInterfaceSelection, in: userDefaults) }
     }
 
+    // MARK: - Self-Updater (ADR 0012)
+
+    /// Whether iStats checks GitHub Releases automatically at launch (throttled to every 24h).
+    @Published public var automaticallyChecksForUpdates: Bool {
+        didSet { userDefaults.set(automaticallyChecksForUpdates, forKey: Keys.automaticallyChecksForUpdates) }
+    }
+
+    /// Timestamp of the last completed GitHub Release check.
+    @Published public var lastUpdateCheckDate: Date? {
+        didSet { Self.setOptionalObject(lastUpdateCheckDate, forKey: Keys.lastUpdateCheckDate, in: userDefaults) }
+    }
+
+    /// Cached HTTP ETag for `/releases/latest` conditional `If-None-Match` requests.
+    @Published public var lastUpdateETag: String? {
+        didSet { Self.setOptionalString(lastUpdateETag, forKey: Keys.lastUpdateETag, in: userDefaults) }
+    }
+
+    /// Cached JSON payload for `/releases/latest` so `304 Not Modified` can re-evaluate pending releases.
+    @Published public var lastCachedReleaseData: Data? {
+        didSet { Self.setOptionalObject(lastCachedReleaseData, forKey: Keys.lastCachedReleaseData, in: userDefaults) }
+    }
+
+    /// SemVer string skipped by the user (e.g., `"0.2.0"`).
+    @Published public var skippedUpdateVersion: String? {
+        didSet { Self.setOptionalString(skippedUpdateVersion, forKey: Keys.skippedUpdateVersion, in: userDefaults) }
+    }
+
     // MARK: - Alert Rule Helpers
 
     /// Returns the active `AlertRule` for `kind` (always normalized).
@@ -304,6 +338,10 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
     }
 
     private static func setOptionalString(_ value: String?, forKey key: String, in defaults: UserDefaults) {
+        if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+    }
+
+    private static func setOptionalObject(_ value: Any?, forKey key: String, in defaults: UserDefaults) {
         if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
 
@@ -396,6 +434,13 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.menuBarAppearance = userDefaults.string(forKey: Keys.menuBarAppearance)
             .flatMap(MenuBarAppearance.init(rawValue:)) ?? .statusTint
         self.networkInterfaceSelection = userDefaults.string(forKey: Keys.networkInterfaceSelection)
+
+        // Self-updater (ADR 0012)
+        self.automaticallyChecksForUpdates = userDefaults.object(forKey: Keys.automaticallyChecksForUpdates) as? Bool ?? true
+        self.lastUpdateCheckDate = userDefaults.object(forKey: Keys.lastUpdateCheckDate) as? Date
+        self.lastUpdateETag = userDefaults.string(forKey: Keys.lastUpdateETag)
+        self.lastCachedReleaseData = userDefaults.data(forKey: Keys.lastCachedReleaseData)
+        self.skippedUpdateVersion = userDefaults.string(forKey: Keys.skippedUpdateVersion)
     }
 
     // MARK: - Helpers
@@ -602,6 +647,12 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.lastSettingsSection = nil
         self.menuBarAppearance = .statusTint
         self.networkInterfaceSelection = nil
+
+        self.automaticallyChecksForUpdates = true
+        self.lastUpdateCheckDate = nil
+        self.lastUpdateETag = nil
+        self.lastCachedReleaseData = nil
+        self.skippedUpdateVersion = nil
     }
 }
 
