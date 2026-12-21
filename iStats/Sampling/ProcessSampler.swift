@@ -32,6 +32,7 @@ public final class ProcessSampler: @unchecked Sendable {
         }
 
         let count = min(pids.count, Int(bytes) / MemoryLayout<pid_t>.stride)
+        let gpuTimes = GPUClientReader.gpuTimeByProcess()
         var snapshots: [RawProcessSnapshot] = []
         var skippedCount = 0
         let now = Date()
@@ -108,7 +109,8 @@ public final class ProcessSampler: @unchecked Sendable {
                         physicalFootprintBytes: memBytes,
                         diskBytes: rusage.ri_diskio_bytesread &+ rusage.ri_diskio_byteswritten,
                         energyNanojoules: rusage.ri_energy_nj,
-                        timestamp: now
+                        timestamp: now,
+                        gpuTimeNs: gpuTimes[pid] ?? 0
                     )
                 )
             } else {
@@ -130,7 +132,8 @@ public final class ProcessSampler: @unchecked Sendable {
             topDisk: sample.topDisk,
             topEnergy: sample.topEnergy,
             sleepBlockers: Self.sleepBlockers(appMap: effectiveAppMap),
-            skippedCount: sample.skippedCount
+            skippedCount: sample.skippedCount,
+            topGPU: sample.topGPU
         )
     }
 

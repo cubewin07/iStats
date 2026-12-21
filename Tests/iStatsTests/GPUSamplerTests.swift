@@ -249,4 +249,11 @@ final class GPUSamplerTests: XCTestCase {
         XCTAssertEqual(coordinator.gpuHistory.count, 1)
         XCTAssertEqual(coordinator.gpuHistory.first?.value.utilization, 55.0)
     }
+
+    func testGPUClientReaderParsesTheRegistryCreatorString() {
+        XCTAssertEqual(GPUClientReader.processID(fromCreator: "pid 610, WindowServer"), 610)
+        XCTAssertNil(GPUClientReader.processID(fromCreator: "WindowServer"))
+        print("GPU clients: \(GPUClientReader.gpuTimeByProcess().count)")
+    }
+
 }

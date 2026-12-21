@@ -322,6 +322,10 @@ struct GPUPage: View {
                 }
             }
 
+            TopApps(title: "Using the most", apps: coordinator.latestProcesses?.value.topGPU ?? []) {
+                percentText($0.gpuPercent)
+            }
+
             DetailDisclosure(title: "Details", isExpanded: $expanded) {
                 if let value = sample.allocatedMemory {
                     ValueRow(label: "Allocated memory", value: bytes(value))

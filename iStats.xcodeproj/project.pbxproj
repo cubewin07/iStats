@@ -113,6 +113,7 @@
 		AC3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift */; };
 		AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2BB584F27115209C7D85E8 /* SystemPages.swift */; };
 		ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */; };
+		AC73D74B892E21012BE9898A /* GPUClientReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB73D74B892E21012BE9898A /* GPUClientReader.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -253,6 +254,7 @@
 		AB3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/ProcessIconCache.swift; sourceTree = "<group>"; };
 		AB2BB584F27115209C7D85E8 /* SystemPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/SystemPages.swift; sourceTree = "<group>"; };
 		ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUFrequencyReader.swift; sourceTree = "<group>"; };
+		AB73D74B892E21012BE9898A /* GPUClientReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUClientReader.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -341,6 +343,7 @@
 				1100000000000000000001D6 /* ProcessSampler.swift */,
 				110000000000000000000130 /* AppleSMCClient.swift */,
 				ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */,
+				AB73D74B892E21012BE9898A /* GPUClientReader.swift */,
 			);
 			path = Sampling;
 			sourceTree = "<group>";
@@ -659,6 +662,7 @@
 				AC3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift in Sources */,
 				AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */,
 				ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */,
+				AC73D74B892E21012BE9898A /* GPUClientReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

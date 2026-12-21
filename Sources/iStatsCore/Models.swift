@@ -861,6 +861,8 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
     public let diskBytesPerSec: Double
     /// Energy drawn since the previous sample, in watts.
     public let energyWatts: Double
+    /// Share of one second the GPU spent on this process, 0...100.
+    public let gpuPercent: Double
 
     public init(
         pid: Int32,
@@ -869,7 +871,8 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
         cpuPercent: Double = 0.0,
         memoryBytes: UInt64 = 0,
         diskBytesPerSec: Double = 0.0,
-        energyWatts: Double = 0.0
+        energyWatts: Double = 0.0,
+        gpuPercent: Double = 0.0
     ) {
         self.pid = pid
         self.name = name
@@ -878,6 +881,7 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
         self.memoryBytes = memoryBytes
         self.diskBytesPerSec = diskBytesPerSec
         self.energyWatts = energyWatts
+        self.gpuPercent = gpuPercent
     }
 }
 
@@ -926,6 +930,7 @@ public struct ProcessSample: Sendable, Equatable, Codable {
     public let topMemory: [ProcessInfoItem]
     public let topDisk: [ProcessInfoItem]
     public let topEnergy: [ProcessInfoItem]
+    public let topGPU: [ProcessInfoItem]
     /// Apps holding a power assertion that prevents sleep.
     public let sleepBlockers: [SleepBlocker]
     public let skippedCount: Int
@@ -936,12 +941,14 @@ public struct ProcessSample: Sendable, Equatable, Codable {
         topDisk: [ProcessInfoItem] = [],
         topEnergy: [ProcessInfoItem] = [],
         sleepBlockers: [SleepBlocker] = [],
-        skippedCount: Int = 0
+        skippedCount: Int = 0,
+        topGPU: [ProcessInfoItem] = []
     ) {
         self.topCPU = topCPU
         self.topMemory = topMemory
         self.topDisk = topDisk
         self.topEnergy = topEnergy
+        self.topGPU = topGPU
         self.sleepBlockers = sleepBlockers
         self.skippedCount = skippedCount
     }

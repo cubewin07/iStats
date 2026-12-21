@@ -100,4 +100,22 @@ final class RedesignCoreTests: XCTestCase {
         XCTAssertNil(ClusterFrequency.averageHz(residencies: [10], frequenciesKHz: clocks))
     }
 
+
+    func testGPUShareComesFromTimeDeltaAndIgnoresAShrinkingCounter() {
+        let start = Date(timeIntervalSince1970: 0)
+        func snapshot(_ gpu: UInt64, _ time: Date) -> RawProcessSnapshot {
+            RawProcessSnapshot(pid: 7, name: "Game", totalCpuTimeNs: 0, physicalFootprintBytes: 1, timestamp: time, gpuTimeNs: gpu)
+        }
+        let first = ProcessRanking.rankProcesses(currentSnapshots: [snapshot(1_000_000_000, start)], previousRecords: [:])
+        XCTAssertTrue(first.sample.topGPU.isEmpty)
+
+        let second = ProcessRanking.rankProcesses(
+            currentSnapshots: [snapshot(2_000_000_000, start + 2)], previousRecords: first.newRecords
+        )
+        XCTAssertEqual(second.sample.topGPU.first?.gpuPercent ?? 0, 50, accuracy: 0.001)
+
+        let third = ProcessRanking.rankProcesses(currentSnapshots: [snapshot(5, start + 4)], previousRecords: second.newRecords)
+        XCTAssertTrue(third.sample.topGPU.isEmpty)
+    }
+
 }

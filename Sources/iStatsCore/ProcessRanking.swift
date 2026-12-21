@@ -5,12 +5,14 @@ public struct ProcessCPURecord: Sendable, Equatable {
     public let totalCpuTimeNs: UInt64
     public let diskBytes: UInt64
     public let energyNanojoules: UInt64
+    public let gpuTimeNs: UInt64
     public let timestamp: Date
 
-    public init(totalCpuTimeNs: UInt64, diskBytes: UInt64 = 0, energyNanojoules: UInt64 = 0, timestamp: Date) {
+    public init(totalCpuTimeNs: UInt64, diskBytes: UInt64 = 0, energyNanojoules: UInt64 = 0, gpuTimeNs: UInt64 = 0, timestamp: Date) {
         self.totalCpuTimeNs = totalCpuTimeNs
         self.diskBytes = diskBytes
         self.energyNanojoules = energyNanojoules
+        self.gpuTimeNs = gpuTimeNs
         self.timestamp = timestamp
     }
 }
@@ -26,6 +28,8 @@ public struct RawProcessSnapshot: Sendable, Equatable {
     public let diskBytes: UInt64
     /// Cumulative energy in nanojoules; 0 where the kernel does not report it.
     public let energyNanojoules: UInt64
+    /// Cumulative GPU time in nanoseconds.
+    public let gpuTimeNs: UInt64
     public let timestamp: Date
 
     public init(
@@ -36,7 +40,8 @@ public struct RawProcessSnapshot: Sendable, Equatable {
         physicalFootprintBytes: UInt64,
         diskBytes: UInt64 = 0,
         energyNanojoules: UInt64 = 0,
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        gpuTimeNs: UInt64 = 0
     ) {
         self.pid = pid
         self.name = name
@@ -46,6 +51,7 @@ public struct RawProcessSnapshot: Sendable, Equatable {
         self.diskBytes = diskBytes
         self.energyNanojoules = energyNanojoules
         self.timestamp = timestamp
+        self.gpuTimeNs = gpuTimeNs
     }
 }
 
@@ -55,6 +61,7 @@ public enum ProcessSortCriterion: Sendable {
     case memory
     case disk
     case energy
+    case gpu
 }
 
 /// Pure mathematical calculation and ranking of top processes (ADR 0009 / Task 8.9).
@@ -76,15 +83,19 @@ public enum ProcessRanking {
                 totalCpuTimeNs: snap.totalCpuTimeNs,
                 diskBytes: snap.diskBytes,
                 energyNanojoules: snap.energyNanojoules,
+                gpuTimeNs: snap.gpuTimeNs,
                 timestamp: snap.timestamp
             )
 
             var diskRate = 0.0
             var watts = 0.0
+            var gpu = 0.0
             if let prev = previousRecords[snap.pid] {
                 let elapsed = snap.timestamp.timeIntervalSince(prev.timestamp)
                 diskRate = RateMath.bytesPerSecond(previous: prev.diskBytes, current: snap.diskBytes, elapsedSeconds: elapsed)
                 watts = RateMath.bytesPerSecond(previous: prev.energyNanojoules, current: snap.energyNanojoules, elapsedSeconds: elapsed) / 1_000_000_000.0
+                // Nanoseconds per second over 10 million is a percentage. A closed client can lower the total.
+                gpu = min(100, RateMath.bytesPerSecond(previous: prev.gpuTimeNs, current: snap.gpuTimeNs, elapsedSeconds: elapsed) / 10_000_000)
             }
 
             let cpuPercent: Double
@@ -112,7 +123,8 @@ public enum ProcessRanking {
                     cpuPercent: cpuPercent,
                     memoryBytes: snap.physicalFootprintBytes,
                     diskBytesPerSec: diskRate,
-                    energyWatts: watts
+                    energyWatts: watts,
+                    gpuPercent: gpu
                 )
             )
         }
@@ -125,8 +137,10 @@ public enum ProcessRanking {
         let topDisk = topN(items: processedItems.filter { $0.diskBytesPerSec > 0 }, by: .disk, limit: limit)
         let topEnergy = topN(items: processedItems.filter { $0.energyWatts > 0 }, by: .energy, limit: limit)
 
+        let topGPU = topN(items: processedItems.filter { $0.gpuPercent >= 0.5 }, by: .gpu, limit: limit)
+
         return (
-            ProcessSample(topCPU: topCPU, topMemory: topMemory, topDisk: topDisk, topEnergy: topEnergy, skippedCount: skippedCount),
+            ProcessSample(topCPU: topCPU, topMemory: topMemory, topDisk: topDisk, topEnergy: topEnergy, skippedCount: skippedCount, topGPU: topGPU),
             newRecords
         )
     }
@@ -151,7 +165,8 @@ public enum ProcessRanking {
                 cpuPercent: existing.cpuPercent + item.cpuPercent,
                 memoryBytes: existing.memoryBytes + item.memoryBytes,
                 diskBytesPerSec: existing.diskBytesPerSec + item.diskBytesPerSec,
-                energyWatts: existing.energyWatts + item.energyWatts
+                energyWatts: existing.energyWatts + item.energyWatts,
+                gpuPercent: min(100, existing.gpuPercent + item.gpuPercent)
             )
         }
         return Array(apps.values) + rest
@@ -178,6 +193,11 @@ public enum ProcessRanking {
             case .disk:
                 if a.diskBytesPerSec != b.diskBytesPerSec {
                     return a.diskBytesPerSec > b.diskBytesPerSec
+                }
+                return a.pid < b.pid
+            case .gpu:
+                if a.gpuPercent != b.gpuPercent {
+                    return a.gpuPercent > b.gpuPercent
                 }
                 return a.pid < b.pid
             case .energy:
