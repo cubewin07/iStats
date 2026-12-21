@@ -603,13 +603,15 @@ public struct PowerSample: Sendable, Equatable, Codable {
     public let amperageMilliAmps: Double?
     public let designCycleCount: Int?
     public let adapterName: String?
+    /// Whole-system power from the SMC, which desktops report too.
+    public let systemWatts: Double?
 
     public init(hasBattery: Bool, charge: Double? = nil, state: BatteryState? = nil,
                 timeRemaining: TimeInterval? = nil, cycleCount: Int? = nil, condition: String? = nil,
                 designCapacity: Int? = nil, currentMaxCapacity: Int? = nil,
                 powerDrawWatts: Double? = nil, adapterWatts: Double? = nil,
                 voltageVolts: Double? = nil, amperageMilliAmps: Double? = nil,
-                designCycleCount: Int? = nil, adapterName: String? = nil) {
+                designCycleCount: Int? = nil, adapterName: String? = nil, systemWatts: Double? = nil) {
         self.hasBattery = hasBattery
         self.charge = charge
         self.state = state
@@ -624,6 +626,7 @@ public struct PowerSample: Sendable, Equatable, Codable {
         self.amperageMilliAmps = amperageMilliAmps
         self.designCycleCount = designCycleCount
         self.adapterName = adapterName
+        self.systemWatts = systemWatts
     }
 
     /// Computed dynamic operational and visual power state variant.

@@ -371,12 +371,13 @@ struct PowerPage: View {
 
     @ViewBuilder
     private func desktop(_ sample: PowerSample) -> some View {
+        let draw = sample.systemWatts ?? sample.powerDrawWatts
         Hero(
-            value: sample.powerDrawWatts.map { "\(Int($0.rounded()))" } ?? "—",
-            unit: sample.powerDrawWatts == nil ? "" : "W",
+            value: draw.map { "\(Int($0.rounded()))" } ?? "—",
+            unit: draw == nil ? "" : "W",
             context: "AC power" + (sample.adapterWatts.map { "\nSupply \(watts($0))" } ?? "")
         )
-        if sample.powerDrawWatts != nil {
+        if draw != nil {
             PageChart(
                 category: .power,
                 preferences: preferences,
@@ -393,7 +394,7 @@ struct PowerPage: View {
         if let adapter = sample.adapterWatts, adapter > 0 {
             rows.append((sample.adapterName ?? "Power adapter", watts(adapter)))
         }
-        if let draw = sample.powerDrawWatts {
+        if let draw = sample.systemWatts ?? sample.powerDrawWatts {
             rows.append(("Mac is drawing", watts(draw)))
         }
         if let volts = sample.voltageVolts, let amps = sample.amperageMilliAmps {

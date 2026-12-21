@@ -510,4 +510,14 @@ final class PowerSamplerTests: XCTestCase {
             }
         }
     }
+
+    func testSystemPowerFillsTheDrawOfADesktopOnly() {
+        let desktop = PowerSampler.calculateSample(
+            powerSource: RawPowerSourceSnapshot(hasBattery: false, isPresent: false),
+            systemWatts: 26
+        )
+        XCTAssertEqual(desktop.powerDrawWatts, 26)
+        XCTAssertEqual(desktop.systemWatts, 26)
+    }
+
 }
