@@ -113,6 +113,11 @@ public struct BundleSwapper: Sendable {
             try fileOps.moveItem(at: stagedApp, to: targetApp)
         } catch {
             var rolledBack = false
+            // A cross-volume move is a copy, so a failure can leave a partial bundle that blocks the rollback.
+            // The original already lives at `backupURL`; anything at `targetApp` here is that partial copy.
+            if fileOps.fileExists(atPath: targetApp.path) {
+                try? fileOps.removeItem(at: targetApp)
+            }
             do {
                 try fileOps.moveItem(at: backupURL, to: targetApp)
                 rolledBack = true

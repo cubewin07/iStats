@@ -54,6 +54,9 @@ final class ReleaseManifestTests: XCTestCase {
         let pre = try JSONDecoder().decode(GitHubRelease.self, from: makeReleaseJSON(prerelease: true))
         XCTAssertEqual(ReleaseSelection.select(from: pre).failureError, .prerelease)
 
+        let unflaggedPre = try JSONDecoder().decode(GitHubRelease.self, from: makeReleaseJSON(tag: "v0.2.0-beta.1"))
+        XCTAssertEqual(ReleaseSelection.select(from: unflaggedPre).failureError, .prerelease)
+
         let badTag = try JSONDecoder().decode(GitHubRelease.self, from: makeReleaseJSON(tag: "nightly"))
         XCTAssertEqual(ReleaseSelection.select(from: badTag).failureError, .invalidTag("nightly"))
 

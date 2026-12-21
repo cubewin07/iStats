@@ -268,6 +268,32 @@ final class UpdateManagerTests: XCTestCase {
         XCTAssertEqual(installer.lastStagingDir, stagingDir)
     }
 
+    func testConcurrentInstallRequestsLaunchHelperOnce() async {
+        let installer = MockInstaller(writable: true, launchDelay: .milliseconds(100))
+        let manager = UpdateManager(
+            preferencesStore: preferencesStore,
+            currentVersionProvider: { AppVersion(major: 0, minor: 1, patch: 0) },
+            targetAppURLProvider: { self.tempRoot.appendingPathComponent("iStats.app") },
+            feedFetcher: MockFeedFetcher(results: []),
+            downloader: MockDownloader(artifacts: DownloadedUpdateArtifacts(
+                archiveURL: tempRoot.appendingPathComponent("dummy.zip"),
+                checksumText: "",
+                signatureText: "",
+                stagingDirectory: tempRoot.appendingPathComponent("StagingRun", isDirectory: true)
+            )),
+            verifier: MockVerifier(stagedURL: tempRoot.appendingPathComponent("Staged/iStats.app")),
+            installer: installer,
+            stagingRoot: tempRoot
+        )
+
+        await manager.downloadAndStage(makeUpdate())
+        let first = Task { await manager.installStagedUpdate() }
+        let second = Task { await manager.installStagedUpdate() }
+        await first.value
+        await second.value
+        XCTAssertEqual(installer.launchCount, 1)
+    }
+
     // MARK: - DefaultUpdateVerifier Crypto & Ditto Tests
 
     func testDefaultUpdateVerifierEndToEndAndTamperRejection() async throws {
@@ -454,12 +480,15 @@ private struct MockVerifier: UpdateVerifyingAndStaging {
 
 private final class MockInstaller: UpdateInstalling, @unchecked Sendable {
     let writable: Bool
-    private(set) var didLaunchHelper = false
+    let launchDelay: Duration
+    private(set) var launchCount = 0
+    var didLaunchHelper: Bool { launchCount > 0 }
     private(set) var lastStagedURL: URL?
     private(set) var lastStagingDir: URL?
 
-    init(writable: Bool) {
+    init(writable: Bool, launchDelay: Duration = .zero) {
         self.writable = writable
+        self.launchDelay = launchDelay
     }
 
     func isTargetWritable(targetAppURL: URL) -> Bool {
@@ -471,7 +500,8 @@ private final class MockInstaller: UpdateInstalling, @unchecked Sendable {
         targetAppURL: URL,
         stagingDirectory: URL
     ) async throws {
-        didLaunchHelper = true
+        launchCount += 1
+        try await Task.sleep(for: launchDelay)
         lastStagedURL = stagedAppURL
         lastStagingDir = stagingDirectory
     }

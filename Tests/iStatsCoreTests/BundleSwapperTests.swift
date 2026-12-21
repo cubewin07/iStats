@@ -134,4 +134,39 @@ final class BundleSwapperTests: XCTestCase {
         XCTAssertEqual(marker, "v1")
         XCTAssertTrue(FileManager.default.fileExists(atPath: stagedApp.path))
     }
+
+    func testRollsBackWhenFailedMoveLeavesPartialBundle() throws {
+        let targetApp = tempRoot.appendingPathComponent("InstallDir/iStats.app", isDirectory: true)
+        let stagedApp = tempRoot.appendingPathComponent("Staging/iStats.app", isDirectory: true)
+        try makeDummyApp(at: targetApp, marker: "v1")
+        try makeDummyApp(at: stagedApp, marker: "v2")
+
+        /// Mimics a cross-volume move that runs out of space midway through the copy.
+        struct PartialCopyOps: BundleSwapFileOperations {
+            let stagedPath: String
+            let base = DefaultBundleSwapFileOperations()
+            func fileExists(atPath path: String) -> Bool { base.fileExists(atPath: path) }
+            func isWritableFile(atPath path: String) -> Bool { base.isWritableFile(atPath: path) }
+            func moveItem(at srcURL: URL, to dstURL: URL) throws {
+                if srcURL.path == stagedPath {
+                    try FileManager.default.createDirectory(at: dstURL, withIntermediateDirectories: true)
+                    throw NSError(domain: "TestSwap", code: 28)
+                }
+                try base.moveItem(at: srcURL, to: dstURL)
+            }
+            func trashItem(at url: URL) throws -> URL? { nil }
+            func removeItem(at url: URL) throws { try base.removeItem(at: url) }
+        }
+
+        let swapper = BundleSwapper(fileOps: PartialCopyOps(stagedPath: stagedApp.path))
+        XCTAssertThrowsError(try swapper.swap(stagedApp: stagedApp, into: targetApp)) { error in
+            guard case .swapFailed(_, let rolledBack) = error as? BundleSwapError else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+            XCTAssertTrue(rolledBack)
+        }
+
+        let marker = try String(contentsOf: targetApp.appendingPathComponent("Contents/marker.txt"), encoding: .utf8)
+        XCTAssertEqual(marker, "v1")
+    }
 }

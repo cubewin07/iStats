@@ -457,8 +457,9 @@ public struct DefaultUpdateVerifier: UpdateVerifyingAndStaging {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = errPipe
         try process.run()
-        process.waitUntilExit()
+        // Drain stderr before waiting: a full pipe buffer would block the child and deadlock both sides.
         let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
         let stderr = String(data: errData, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return (process.terminationStatus, stderr)
@@ -540,6 +541,7 @@ public final class UpdateManager: ObservableObject {
     private let stagingRoot: URL
 
     private var activeStagingDirectory: URL?
+    private var isInstalling = false
     private let logger = Logger(subsystem: "com.istats.updater", category: "UpdateManager")
 
     public init(
@@ -697,7 +699,11 @@ public final class UpdateManager: ObservableObject {
     }
 
     public func installStagedUpdate() async {
-        guard case .readyToInstall(_, let stagedAppURL) = state else { return }
+        // A second click while the helper launches would spawn a second helper for the same bundle.
+        guard !isInstalling, case .readyToInstall(_, let stagedAppURL) = state else { return }
+        isInstalling = true
+        defer { isInstalling = false }
+
         let targetAppURL = targetAppURLProvider()
 
         guard installer.isTargetWritable(targetAppURL: targetAppURL) else {

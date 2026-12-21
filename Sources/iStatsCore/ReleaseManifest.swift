@@ -115,6 +115,10 @@ public enum ReleaseSelection {
         guard let version = AppVersion(parsing: release.tagName) else {
             return .failure(.invalidTag(release.tagName))
         }
+        // Also reject prerelease tags published without GitHub's prerelease flag.
+        guard version.prerelease == nil else {
+            return .failure(.prerelease)
+        }
 
         let exactArchiveName = "iStats-\(release.tagName).zip"
         let archive = release.assets.first(where: { $0.name == exactArchiveName })

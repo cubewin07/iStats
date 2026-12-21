@@ -83,7 +83,9 @@ public enum UpdateCheckPolicy {
     ) -> Bool {
         guard isEnabled else { return false }
         guard let lastCheckDate else { return true }
-        return now.timeIntervalSince(lastCheckDate) >= max(0, minimumInterval)
+        let elapsed = now.timeIntervalSince(lastCheckDate)
+        // A date in the future means the clock was moved back; do not let it block checks until then.
+        return elapsed < 0 || elapsed >= max(0, minimumInterval)
     }
 
     public static func isOSVersionSupported(

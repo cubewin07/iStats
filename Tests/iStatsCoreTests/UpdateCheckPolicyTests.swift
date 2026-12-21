@@ -89,6 +89,9 @@ final class UpdateCheckPolicyTests: XCTestCase {
 
         let over24h = now.addingTimeInterval(-90_000)
         XCTAssertTrue(UpdateCheckPolicy.shouldPerformAutomaticCheck(isEnabled: true, now: now, lastCheckDate: over24h))
+
+        let inFuture = now.addingTimeInterval(86_400 * 30)
+        XCTAssertTrue(UpdateCheckPolicy.shouldPerformAutomaticCheck(isEnabled: true, now: now, lastCheckDate: inFuture))
     }
 
     func testOSVersionCompatibilityCheck() {

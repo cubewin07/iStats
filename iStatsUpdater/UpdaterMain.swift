@@ -91,14 +91,17 @@ struct UpdaterMain {
             logger.info("Replaced bundle at \(result.targetApp.path, privacy: .public).")
         } catch {
             logger.error("Bundle swap failed: \(error.localizedDescription, privacy: .public)")
+            // The app has already quit. Reopen the version still in place so the user is not left without iStats.
+            // The staging directory is kept: if rollback failed it holds the only ready-to-use copy.
+            if args.relaunch, FileManager.default.fileExists(atPath: args.targetAppURL.path) {
+                try? await open(args.targetAppURL)
+            }
             exit(4)
         }
 
         if args.relaunch {
             do {
-                let config = NSWorkspace.OpenConfiguration()
-                config.createsNewApplicationInstance = true
-                _ = try await NSWorkspace.shared.openApplication(at: args.targetAppURL, configuration: config)
+                try await open(args.targetAppURL)
                 logger.info("Relaunched updated app at \(args.targetAppURL.path, privacy: .public).")
             } catch {
                 logger.error("Failed to relaunch updated app: \(error.localizedDescription, privacy: .public)")
@@ -109,6 +112,12 @@ struct UpdaterMain {
 
         cleanup(args.cleanupDirectoryURL)
         exit(0)
+    }
+
+    private static func open(_ appURL: URL) async throws {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
     }
 
     private static func waitForProcessExit(pid: Int32) async -> Bool {
