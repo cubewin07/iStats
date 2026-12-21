@@ -137,6 +137,18 @@ public final class ProcessSampler: @unchecked Sendable {
         )
     }
 
+    /// Short command name from the process table, which also covers root daemons that `proc_name` cannot read.
+    private static func kernelName(_ pid: pid_t) -> String? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let name = withUnsafeBytes(of: info.kp_proc.p_comm) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        return name.isEmpty ? nil : name
+    }
+
     /// Apps holding a sleep-preventing power assertion (public IOKit API, same data as `pmset -g assertions`).
     private static func sleepBlockers(appMap: [pid_t: (name: String, bundleID: String?)]) -> [SleepBlocker] {
         var unmanaged: Unmanaged<CFDictionary>?
@@ -162,7 +174,7 @@ public final class ProcessSampler: @unchecked Sendable {
                     name = String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
                 }
             }
-            result.append(SleepBlocker(pid: pid, name: name ?? "Process \(pid)", reason: held.reason, kind: held.kind))
+            result.append(SleepBlocker(pid: pid, name: name ?? kernelName(pid) ?? "Process \(pid)", reason: held.reason, kind: held.kind))
         }
         return result.sorted { ($0.kind, $0.name) < ($1.kind, $1.name) }
     }
