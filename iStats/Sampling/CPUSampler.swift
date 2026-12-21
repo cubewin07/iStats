@@ -106,23 +106,17 @@ public struct HostProcessorInfoProvider: CPUInfoProvider {
     }
 
     public func cpuFrequencyHz() throws -> UInt64? {
+        // Intel publishes a fixed clock through sysctl; Apple Silicon needs IOReport.
         var frequency: UInt64 = 0
         var size = MemoryLayout<UInt64>.size
-
-        // Primary key: hw.cpufrequency (common on Intel x86_64)
-        if sysctlbyname("hw.cpufrequency", &frequency, &size, nil, 0) == 0 && frequency > 0 {
+        if sysctlbyname("hw.cpufrequency", &frequency, &size, nil, 0) == 0, frequency > 0 {
             return frequency
         }
-
-        // Fallback key: hw.cpufrequency_max
         size = MemoryLayout<UInt64>.size
-        if sysctlbyname("hw.cpufrequency_max", &frequency, &size, nil, 0) == 0 && frequency > 0 {
+        if sysctlbyname("hw.cpufrequency_max", &frequency, &size, nil, 0) == 0, frequency > 0 {
             return frequency
         }
-
-        // On Apple Silicon or architectures where sysctl does not expose frequency (returns ENOENT/ENOTSUP),
-        // cleanly return nil without failing or returning a fake zero (Requirement 1.3, 1.5).
-        return nil
+        return CPUFrequencyReader.shared.performanceHz()
     }
 
     public func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)? {

@@ -92,4 +92,12 @@ final class RedesignCoreTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: PreferencesStore.Keys.categoryLastTabs))
         XCTAssertEqual(defaults.integer(forKey: PreferencesStore.Keys.schemaVersion), 3)
     }
+
+    func testClusterFrequencyWeighsActiveStatesOnly() {
+        let clocks: [UInt32] = [1_000_000, 3_000_000]
+        XCTAssertEqual(ClusterFrequency.averageHz(residencies: [50, 50, 10, 10], frequenciesKHz: clocks), 2_000_000_000)
+        XCTAssertNil(ClusterFrequency.averageHz(residencies: [50, 50, 0, 0], frequenciesKHz: clocks))
+        XCTAssertNil(ClusterFrequency.averageHz(residencies: [10], frequenciesKHz: clocks))
+    }
+
 }

@@ -112,6 +112,7 @@
 		AC55FB73A3E68FA5849BD572 /* PopoverRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB55FB73A3E68FA5849BD572 /* PopoverRootView.swift */; };
 		AC3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift */; };
 		AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2BB584F27115209C7D85E8 /* SystemPages.swift */; };
+		ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -251,6 +252,7 @@
 		AB55FB73A3E68FA5849BD572 /* PopoverRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/PopoverRootView.swift; sourceTree = "<group>"; };
 		AB3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/ProcessIconCache.swift; sourceTree = "<group>"; };
 		AB2BB584F27115209C7D85E8 /* SystemPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/SystemPages.swift; sourceTree = "<group>"; };
+		ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUFrequencyReader.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -338,6 +340,7 @@
 				1100000000000000000000C0 /* GPUSampler.swift */,
 				1100000000000000000001D6 /* ProcessSampler.swift */,
 				110000000000000000000130 /* AppleSMCClient.swift */,
+				ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */,
 			);
 			path = Sampling;
 			sourceTree = "<group>";
@@ -655,6 +658,7 @@
 				AC55FB73A3E68FA5849BD572 /* PopoverRootView.swift in Sources */,
 				AC3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift in Sources */,
 				AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */,
+				ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

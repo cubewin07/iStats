@@ -122,7 +122,7 @@ struct CPUPage: View {
                     )
                 }
                 if let frequency = sample.frequencyHz, frequency > 0 {
-                    ValueRow(label: "Frequency", value: Units.formatFrequencyHz(frequency))
+                    ValueRow(label: "Performance core clock", value: Units.formatFrequencyHz(frequency))
                 }
             }
         }

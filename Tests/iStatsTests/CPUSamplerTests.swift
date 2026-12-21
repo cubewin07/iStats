@@ -179,7 +179,7 @@ final class CPUSamplerTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(load.fifteenMinute, 0.0)
         }
 
-        // Test CPU frequency retrieval (non-negative on Intel, nil on Apple Silicon)
+        // Test CPU frequency retrieval (Apple Silicon needs two IOReport readings, so the first may be nil)
         let frequency = try provider.cpuFrequencyHz()
         if let freq = frequency {
             XCTAssertGreaterThan(freq, 0, "CPU frequency in Hz should be positive")
@@ -194,6 +194,11 @@ final class CPUSamplerTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.1)
 
         let sample2 = try sampler.sample()
+        if let clock = sample2.frequencyHz {
+            print("performance core clock: \(clock) Hz")
+            XCTAssertGreaterThan(clock, 500_000_000)
+            XCTAssertLessThan(clock, 7_000_000_000)
+        }
         XCTAssertGreaterThanOrEqual(sample2.totalUsage, 0.0)
         XCTAssertLessThanOrEqual(sample2.totalUsage, 100.0)
         XCTAssertEqual(sample2.perCore.count, ticks.count)
