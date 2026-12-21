@@ -180,13 +180,14 @@ final class PopoverRenderTests: XCTestCase {
                 VolumeCapacity(name: "Macintosh HD", mountPoint: "/", total: 994 * gb, used: 612 * gb, free: 382 * gb),
                 VolumeCapacity(name: "Backup Drive", mountPoint: "/Volumes/Backup", total: 1863 * gb, used: 1200 * gb, free: 663 * gb),
             ],
-            io: DiskIO(bytesReadPerSec: wave * 24_000_000, bytesWrittenPerSec: wave * 8_000_000, readOpsPerSec: 210, writeOpsPerSec: 80)
+            io: DiskIO(bytesReadPerSec: wave * 24_000_000, bytesWrittenPerSec: wave * 8_000_000, readOpsPerSec: 210, writeOpsPerSec: 80),
+            health: DiskHealth(smartLog: [0, 0x3F, 1, 100, 10, 2] + [UInt8](repeating: 0, count: 506))
         )
         let power = variant.hasBattery
             ? PowerSample(
                 hasBattery: true, charge: 76, state: .discharging, timeRemaining: 4.5 * 3600, cycleCount: 112,
                 condition: "Normal", designCapacity: 6249, currentMaxCapacity: 5890, powerDrawWatts: 12.4,
-                voltageVolts: 12.6, amperageMilliAmps: -980, designCycleCount: 1000
+                voltageVolts: 12.6, amperageMilliAmps: -980, designCycleCount: 1000, systemWatts: 26.3, accessories: [AccessoryBattery(name: "Magic Mouse", percent: 64)]
             )
             : PowerSample(hasBattery: false, state: .acConnected)
 
@@ -204,13 +205,14 @@ final class PopoverRenderTests: XCTestCase {
 
     private func processes() -> ProcessSample {
         let items = [
-            ProcessInfoItem(pid: 1, name: "Xcode", cpuPercent: 42, memoryBytes: 8 * gb, diskBytesPerSec: 6_200_000, energyWatts: 4.2),
+            ProcessInfoItem(pid: 1, name: "Xcode", cpuPercent: 42, memoryBytes: 8 * gb, diskBytesPerSec: 6_200_000, energyWatts: 4.2, gpuPercent: 14),
             ProcessInfoItem(pid: 2, name: "Google Chrome", cpuPercent: 18, memoryBytes: 4 * gb, diskBytesPerSec: 900_000, energyWatts: 1.7),
             ProcessInfoItem(pid: 3, name: "Visual Studio Code", cpuPercent: 7, memoryBytes: 2 * gb, diskBytesPerSec: 120_000, energyWatts: 0.6),
         ]
         return ProcessSample(
             topCPU: items, topMemory: items, topDisk: items, topEnergy: items,
-            sleepBlockers: [SleepBlocker(pid: 4, name: "zoom.us", reason: "Video call", kind: .display)]
+            sleepBlockers: [SleepBlocker(pid: 4, name: "zoom.us", reason: "Video call", kind: .display)],
+            topGPU: items
         )
     }
 }

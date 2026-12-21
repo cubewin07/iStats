@@ -615,6 +615,18 @@ public enum BatteryState: String, Sendable, Equatable, Codable {
 }
 
 /// Battery and power statistics for one sample.
+/// Battery level of a connected accessory such as a keyboard, mouse or trackpad.
+public struct AccessoryBattery: Sendable, Equatable, Codable, Identifiable {
+    public let name: String
+    public let percent: Int
+    public var id: String { name }
+
+    public init(name: String, percent: Int) {
+        self.name = name
+        self.percent = percent
+    }
+}
+
 public struct PowerSample: Sendable, Equatable, Codable {
     public let hasBattery: Bool
     public let charge: Double?
@@ -634,13 +646,14 @@ public struct PowerSample: Sendable, Equatable, Codable {
     public let adapterName: String?
     /// Whole-system power from the SMC, which desktops report too.
     public let systemWatts: Double?
+    public let accessories: [AccessoryBattery]
 
     public init(hasBattery: Bool, charge: Double? = nil, state: BatteryState? = nil,
                 timeRemaining: TimeInterval? = nil, cycleCount: Int? = nil, condition: String? = nil,
                 designCapacity: Int? = nil, currentMaxCapacity: Int? = nil,
                 powerDrawWatts: Double? = nil, adapterWatts: Double? = nil,
                 voltageVolts: Double? = nil, amperageMilliAmps: Double? = nil,
-                designCycleCount: Int? = nil, adapterName: String? = nil, systemWatts: Double? = nil) {
+                designCycleCount: Int? = nil, adapterName: String? = nil, systemWatts: Double? = nil, accessories: [AccessoryBattery] = []) {
         self.hasBattery = hasBattery
         self.charge = charge
         self.state = state
@@ -656,6 +669,7 @@ public struct PowerSample: Sendable, Equatable, Codable {
         self.designCycleCount = designCycleCount
         self.adapterName = adapterName
         self.systemWatts = systemWatts
+        self.accessories = accessories
     }
 
     /// Computed dynamic operational and visual power state variant.

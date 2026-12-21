@@ -332,6 +332,14 @@ struct PowerPage: View {
                 desktop(sample)
             }
 
+            if !sample.accessories.isEmpty {
+                PageBlock("Accessories") {
+                    ForEach(sample.accessories) { accessory in
+                        MeterRow(label: accessory.name, fraction: Double(accessory.percent) / 100, value: "\(accessory.percent)%")
+                    }
+                }
+            }
+
             let processes = coordinator.latestProcesses?.value
             if let blockers = processes?.sleepBlockers, !blockers.isEmpty {
                 PageBlock("Keeping your Mac awake") {

@@ -520,4 +520,14 @@ final class PowerSamplerTests: XCTestCase {
         XCTAssertEqual(desktop.systemWatts, 26)
     }
 
+
+    func testAccessoriesPassThroughForDesktopsAndLaptops() {
+        let mouse = AccessoryBattery(name: "Magic Mouse", percent: 64)
+        let desktop = PowerSampler.calculateSample(
+            powerSource: RawPowerSourceSnapshot(hasBattery: false, isPresent: false),
+            accessories: [mouse]
+        )
+        XCTAssertEqual(desktop.accessories, [mouse])
+    }
+
 }
