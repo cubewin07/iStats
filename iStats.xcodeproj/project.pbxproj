@@ -114,6 +114,7 @@
 		AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2BB584F27115209C7D85E8 /* SystemPages.swift */; };
 		ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */; };
 		AC73D74B892E21012BE9898A /* GPUClientReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB73D74B892E21012BE9898A /* GPUClientReader.swift */; };
+		ACCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -255,6 +256,7 @@
 		AB2BB584F27115209C7D85E8 /* SystemPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/SystemPages.swift; sourceTree = "<group>"; };
 		ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUFrequencyReader.swift; sourceTree = "<group>"; };
 		AB73D74B892E21012BE9898A /* GPUClientReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUClientReader.swift; sourceTree = "<group>"; };
+		ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSDHealthReader.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -344,6 +346,7 @@
 				110000000000000000000130 /* AppleSMCClient.swift */,
 				ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */,
 				AB73D74B892E21012BE9898A /* GPUClientReader.swift */,
+				ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */,
 			);
 			path = Sampling;
 			sourceTree = "<group>";
@@ -663,6 +666,7 @@
 				AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */,
 				ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */,
 				AC73D74B892E21012BE9898A /* GPUClientReader.swift in Sources */,
+				ACCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -252,6 +252,12 @@ struct DiskPage: View {
                 }
             }
 
+            if sample.health?.needsAttention == true {
+                Text("The SSD is reporting a health warning. Check your backups.")
+                    .font(Instrument.Typography.caption)
+                    .foregroundStyle(CategoryPalette.statusColor(for: .warning))
+            }
+
             TopApps(title: "Using the disk", apps: coordinator.latestProcesses?.value.topDisk ?? []) {
                 rate($0.diskBytesPerSec)
             }
@@ -260,6 +266,15 @@ struct DiskPage: View {
                 if let io = sample.io {
                     ValueRow(label: "Read operations", value: "\(Int(io.readOpsPerSec.rounded()))/s")
                     ValueRow(label: "Write operations", value: "\(Int(io.writeOpsPerSec.rounded()))/s")
+                }
+                if let health = sample.health {
+                    ValueRow(label: "SSD wear used", value: "\(health.percentageUsed)%")
+                    ValueRow(label: "Spare blocks", value: "\(health.availableSparePercent)%")
+                    ValueRow(label: "Total written", value: bytes(health.bytesWritten))
+                    ValueRow(label: "Powered on", value: "\(health.powerOnHours) h")
+                    if let celsius = health.temperatureCelsius {
+                        ValueRow(label: "SSD temperature", value: Units.formatTemperature(Double(celsius), unit: preferences.temperatureUnit, fractionDigits: 0))
+                    }
                 }
                 ForEach(sample.volumes, id: \.mountPoint) { volume in
                     ValueRow(label: volume.name, value: volume.mountPoint, copyable: true)

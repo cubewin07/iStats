@@ -118,4 +118,23 @@ final class RedesignCoreTests: XCTestCase {
         XCTAssertTrue(third.sample.topGPU.isEmpty)
     }
 
+
+    func testDiskHealthParsesTheSMARTLog() throws {
+        var log = [UInt8](repeating: 0, count: 512)
+        log[1] = 0x3F; log[2] = 0x01  // 319 K
+        log[3] = 100
+        log[5] = 2
+        log[48] = 2                   // two data units
+        log[128] = 0x10; log[129] = 0x01
+
+        let health = try XCTUnwrap(DiskHealth(smartLog: log))
+        XCTAssertEqual(health.temperatureCelsius, 46)
+        XCTAssertEqual(health.availableSparePercent, 100)
+        XCTAssertEqual(health.percentageUsed, 2)
+        XCTAssertEqual(health.bytesWritten, 1_024_000)
+        XCTAssertEqual(health.powerOnHours, 272)
+        XCTAssertFalse(health.needsAttention)
+        XCTAssertNil(DiskHealth(smartLog: [0, 1]))
+    }
+
 }

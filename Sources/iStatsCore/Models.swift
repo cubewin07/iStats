@@ -566,11 +566,40 @@ public struct DiskIO: Sendable, Equatable, Codable {
 }
 
 /// Disk statistics for one sample.
+/// Wear and temperature of the internal SSD, from the NVMe SMART / Health log page.
+public struct DiskHealth: Sendable, Equatable, Codable {
+    /// Vendor estimate of rated endurance used; can exceed 100.
+    public let percentageUsed: Int
+    public let availableSparePercent: Int
+    public let temperatureCelsius: Int?
+    public let bytesWritten: UInt64
+    public let powerOnHours: UInt64
+    public let needsAttention: Bool
+
+    /// Parses log page 02h. Multi-byte fields are little-endian and only their low 8 bytes are used.
+    public init?(smartLog log: [UInt8]) {
+        guard log.count >= 144 else { return nil }
+        func value(at offset: Int) -> UInt64 {
+            (0..<8).reduce(0) { $0 | UInt64(log[offset + $1]) << (8 * $1) }
+        }
+        let kelvin = Int(log[1]) | Int(log[2]) << 8
+        needsAttention = log[0] != 0
+        temperatureCelsius = kelvin > 0 ? kelvin - 273 : nil
+        availableSparePercent = Int(log[3])
+        percentageUsed = Int(log[5])
+        // One data unit is 1000 blocks of 512 bytes.
+        bytesWritten = value(at: 48).multipliedReportingOverflow(by: 512_000).partialValue
+        powerOnHours = value(at: 128)
+    }
+}
+
 public struct DiskSample: Sendable, Equatable, Codable {
     public let volumes: [VolumeCapacity]
     public let io: DiskIO?
+    public let health: DiskHealth?
 
-    public init(volumes: [VolumeCapacity] = [], io: DiskIO? = nil) {
+    public init(volumes: [VolumeCapacity] = [], io: DiskIO? = nil, health: DiskHealth? = nil) {
+        self.health = health
         self.volumes = volumes
         self.io = io
     }
