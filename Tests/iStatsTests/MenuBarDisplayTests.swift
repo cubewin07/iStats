@@ -161,6 +161,31 @@ final class MenuBarDisplayTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
     }
 
+    func testCombinedModeHoldsEveryWidgetInOneStatusItem() {
+        let suiteName = "test.istats.combined.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let prefs = PreferencesStore(userDefaults: defaults)
+        prefs.menuBarItems = [
+            MenuBarItemConfig(category: .cpu, style: .text),
+            MenuBarItemConfig(category: .memory, style: .text),
+        ]
+        let controller = MenuBarController(preferences: prefs, coordinator: MetricsCoordinator(preferencesStore: prefs))
+        defer {
+            for (_, item) in controller.statusItems { NSStatusBar.system.removeStatusItem(item) }
+        }
+
+        prefs.menuBarCombined = true
+        controller.syncStatusItems()
+        XCTAssertEqual(Array(controller.statusItems.keys), [MenuBarController.combinedStatusItemId])
+        XCTAssertNotNil(controller.statusItems[MenuBarController.combinedStatusItemId]?.button?.image)
+        XCTAssertEqual(controller.destinationForConfigId(MenuBarController.combinedStatusItemId), .overview)
+
+        prefs.menuBarCombined = false
+        controller.syncStatusItems()
+        XCTAssertEqual(Set(controller.statusItems.keys), ["cpu.text", "memory.text"])
+    }
+
     func testCategoryPopoverInstantiation() {
         for category in MetricCategory.allCases {
             let view = PanelFactory.makePanelView(
