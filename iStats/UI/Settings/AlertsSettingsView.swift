@@ -1,8 +1,7 @@
 import SwiftUI
 import iStatsCore
 
-/// Reusable `AlertRule` editor used by both `NotificationsSettingsPage` (all rules)
-/// and `CategorySettingsView` (category-scoped rules).
+/// `AlertRule` editor row used by the Alerts tab.
 public struct AlertRuleEditorRow: View {
     public let kind: AlertKind
     @ObservedObject public var store: PreferencesStore

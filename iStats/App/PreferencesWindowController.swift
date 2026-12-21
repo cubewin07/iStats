@@ -28,7 +28,7 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
         store: PreferencesStore = .shared,
         coordinator: MetricsCoordinator = .shared,
         notificationCenter: NotificationCenter = .default,
-        frameAutosaveName: String? = "iStatsSettingsWindowV1"
+        frameAutosaveName: String? = "iStatsSettingsWindowV2"
     ) {
         self.store = store
         self.coordinator = coordinator
@@ -69,13 +69,11 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
         let hostingController = NSHostingController(rootView: settingsView)
 
         let newWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 920, height: 620),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            contentRect: NSRect(origin: .zero, size: SettingsView.windowSize),
+            styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
-        newWindow.minSize = NSSize(width: 900, height: 560)
-        newWindow.toolbarStyle = .unified
         newWindow.title = "iStats Settings"
         newWindow.center()
         if let frameAutosaveName {

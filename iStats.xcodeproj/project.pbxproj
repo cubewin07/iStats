@@ -13,12 +13,9 @@
 		110000000000000000000017 /* iStatsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 110000000000000000000005 /* iStatsCore */; };
 		110000000000000000000019 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000018 /* MenuBarController.swift */; };
 		110000000000000000000141 /* PreferencesComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000140 /* PreferencesComponents.swift */; };
-		990000000000000000000002 /* SettingsSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000001 /* SettingsSidebar.swift */; };
 		990000000000000000000004 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000003 /* SettingsView.swift */; };
 		990000000000000000000006 /* GeneralSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000005 /* GeneralSettingsPage.swift */; };
-		990000000000000000000008 /* AppearanceSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000007 /* AppearanceSettingsPage.swift */; };
 		9A0000000000000000000002 /* MenuBarSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000001 /* MenuBarSettingsView.swift */; };
-		9A0000000000000000000004 /* CategorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000003 /* CategorySettingsView.swift */; };
 		9A0000000000000000000006 /* AlertsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000005 /* AlertsSettingsView.swift */; };
 		9A0000000000000000000008 /* MenuBarSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000007 /* MenuBarSettingsTests.swift */; };
 		9B0000000000000000000002 /* InfoButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B0000000000000000000001 /* InfoButton.swift */; };
@@ -34,45 +31,13 @@
 		110000000000000000000199 /* MetricPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000198 /* MetricPanel.swift */; };
 		11000000000000000000019B /* PanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11000000000000000000019A /* PanelController.swift */; };
 		11000000000000000000019D /* LiveChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11000000000000000000019C /* LiveChart.swift */; };
-		1100000000000000000001A1 /* Module.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001A0 /* Module.swift */; };
-		1100000000000000000001A3 /* SectionEyebrow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001A2 /* SectionEyebrow.swift */; };
-		1100000000000000000001A5 /* MetricRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001A4 /* MetricRow.swift */; };
-		1100000000000000000001A7 /* Meter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001A6 /* Meter.swift */; };
-		1100000000000000000001A9 /* SplitCapsule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001A8 /* SplitCapsule.swift */; };
-		1100000000000000000001AB /* ArcGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001AA /* ArcGauge.swift */; };
-		1100000000000000000001AD /* RingStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001AC /* RingStack.swift */; };
-		1100000000000000000001AF /* ClusterStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001AE /* ClusterStrip.swift */; };
 		1100000000000000000001B1 /* Copyable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001B0 /* Copyable.swift */; };
-		1100000000000000000001B3 /* InsetEmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001B2 /* InsetEmptyState.swift */; };
-		1100000000000000000001B5 /* PageSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001B4 /* PageSwitcher.swift */; };
-		1100000000000000000001B7 /* StatusRibbon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001B6 /* StatusRibbon.swift */; };
-		1100000000000000000001B9 /* PanelScaffold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001B8 /* PanelScaffold.swift */; };
-		930000000000000000000002 /* PanelChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930000000000000000000001 /* PanelChrome.swift */; };
-		930000000000000000000004 /* PanelScaffoldProbes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930000000000000000000003 /* PanelScaffoldProbes.swift */; };
-		940000000000000000000002 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 940000000000000000000001 /* OverviewView.swift */; };
-		940000000000000000000004 /* OverviewViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 940000000000000000000003 /* OverviewViewTests.swift */; };
 		1100000000000000000001BB /* PanelFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001BA /* PanelFactory.swift */; };
-		1100000000000000000001BF /* CPUPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001BE /* CPUPanel.swift */; };
-		1100000000000000000001C1 /* MemoryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C0 /* MemoryPanel.swift */; };
-		1100000000000000000001C3 /* GPUPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C2 /* GPUPanel.swift */; };
-		1100000000000000000001C5 /* TemperaturePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C4 /* TemperaturePanel.swift */; };
-		1100000000000000000001C7 /* TurbineShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C6 /* TurbineShape.swift */; };
-		1100000000000000000001C9 /* FanPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C8 /* FanPanel.swift */; };
-		1100000000000000000001CB /* SignalBarsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001CA /* SignalBarsView.swift */; };
-		1100000000000000000001CD /* NetworkPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001CC /* NetworkPanel.swift */; };
-		1100000000000000000001CF /* DiskPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001CE /* DiskPanel.swift */; };
-		1100000000000000000001D1 /* BatteryGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001D0 /* BatteryGlyph.swift */; };
-		1100000000000000000001D3 /* PowerFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001D2 /* PowerFlowView.swift */; };
-		1100000000000000000001D5 /* PowerPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001D4 /* PowerPanel.swift */; };
 		1100000000000000000001D7 /* ProcessSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001D6 /* ProcessSampler.swift */; };
-		1100000000000000000001D9 /* TopConsumersModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001D8 /* TopConsumersModule.swift */; };
 		1100000000000000000001DB /* ProcessSamplerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001DA /* ProcessSamplerTests.swift */; };
-		1100000000000000000001DD /* HistoryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001DC /* HistoryPage.swift */; };
 		1100000000000000000001DF /* AccessibilityAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001DE /* AccessibilityAppearanceTests.swift */; };
 		110000000000000000000239 /* TokenLintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000238 /* TokenLintTests.swift */; };
-		960000000000000000000002 /* PanelContentPassBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 960000000000000000000001 /* PanelContentPassBTests.swift */; };
 		110000000000000000000237 /* SymbolAvailabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000236 /* SymbolAvailabilityTests.swift */; };
-		110000000000000000000ff2 /* PanelContentPassATests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000ff1 /* PanelContentPassATests.swift */; };
 		110000000000000000000193 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000192 /* Assets.xcassets */; };
 		11000000000000000000001F /* PreferencesWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11000000000000000000001E /* PreferencesWindowController.swift */; };
 		110000000000000000000031 /* CPUSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000030 /* CPUSampler.swift */; };
@@ -112,7 +77,6 @@
 		110000000000000000000936 /* GraphWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000916 /* GraphWidget.swift */; };
 		110000000000000000000937 /* GlyphWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000917 /* GlyphWidget.swift */; };
 		980000000000000000000002 /* WidgetPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 980000000000000000000001 /* WidgetPreview.swift */; };
-		980000000000000000000004 /* WidgetCatalogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 980000000000000000000003 /* WidgetCatalogView.swift */; };
 		980000000000000000000006 /* WidgetPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 980000000000000000000005 /* WidgetPreviewTests.swift */; };
 		1100000000000000000000F1 /* MenuBarIconRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000000F0 /* MenuBarIconRenderer.swift */; };
 		110000000000000000000045 /* iStatsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 110000000000000000000005 /* iStatsCore */; };
@@ -129,20 +93,25 @@
 		110000000000000000000133 /* PersistentSMCAndHardwareCachingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000132 /* PersistentSMCAndHardwareCachingTests.swift */; };
 		110000000000000000000135 /* MenuBarDirtyCheckingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000134 /* MenuBarDirtyCheckingTests.swift */; };
 		110000000000000000000137 /* CoordinatorBatchingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000136 /* CoordinatorBatchingTests.swift */; };
-		1100000000000000000001BD /* PanelScaffoldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001BC /* PanelScaffoldTests.swift */; };
 		110000000000000000000201 /* PanelControllerLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000200 /* PanelControllerLifecycleTests.swift */; };
 		110000000000000000000203 /* PanelPlacementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000202 /* PanelPlacementTests.swift */; };
-		110000000000000000000221 /* SegmentedControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000220 /* SegmentedControl.swift */; };
-		110000000000000000000223 /* FilterChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000222 /* FilterChip.swift */; };
 		110000000000000000000225 /* InstrumentKitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000224 /* InstrumentKitTests.swift */; };
 		110000000000000000000231 /* NetworkConnectivityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000230 /* NetworkConnectivityMonitor.swift */; };
-		110000000000000000000233 /* ConnectionStatusGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000232 /* ConnectionStatusGridView.swift */; };
 		110000000000000000000235 /* ConnectionStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000234 /* ConnectionStatusTests.swift */; };
 		9C0000000000000000000002 /* UpdateManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000001 /* UpdateManager.swift */; };
 		9C0000000000000000000004 /* UpdateManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000003 /* UpdateManagerTests.swift */; };
 		9C0000000000000000000007 /* UpdaterMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000006 /* UpdaterMain.swift */; };
 		9C0000000000000000000008 /* iStatsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 110000000000000000000005 /* iStatsCore */; };
 		9C0000000000000000000012 /* iStatsUpdater in Embed Updater Helper */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000005 /* iStatsUpdater */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		ACA0ADAFD490A468B57476BE /* ComputePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA0ADAFD490A468B57476BE /* ComputePages.swift */; };
+		ACD752D3985B58D3F1D2CFF0 /* OverviewPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD752D3985B58D3F1D2CFF0 /* OverviewPage.swift */; };
+		AC0907D0D1818EF1221595A3 /* PageChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0907D0D1818EF1221595A3 /* PageChart.swift */; };
+		AC3AD14432C6663D436F8220 /* Phase7RefinementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */; };
+		AC96CFA37861FE53343B67A5 /* PopoverKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB96CFA37861FE53343B67A5 /* PopoverKit.swift */; };
+		ACD151734B47B58AFD363F6B /* PopoverRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD151734B47B58AFD363F6B /* PopoverRenderTests.swift */; };
+		AC55FB73A3E68FA5849BD572 /* PopoverRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB55FB73A3E68FA5849BD572 /* PopoverRootView.swift */; };
+		AC3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift */; };
+		AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2BB584F27115209C7D85E8 /* SystemPages.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -184,12 +153,9 @@
 		110000000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		110000000000000000000018 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
 		110000000000000000000140 /* PreferencesComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesComponents.swift; sourceTree = "<group>"; };
-		990000000000000000000001 /* SettingsSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/SettingsSidebar.swift; sourceTree = "<group>"; };
 		990000000000000000000003 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/SettingsView.swift; sourceTree = "<group>"; };
 		990000000000000000000005 /* GeneralSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/GeneralSettingsPage.swift; sourceTree = "<group>"; };
-		990000000000000000000007 /* AppearanceSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AppearanceSettingsPage.swift; sourceTree = "<group>"; };
 		9A0000000000000000000001 /* MenuBarSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/MenuBarSettingsView.swift; sourceTree = "<group>"; };
-		9A0000000000000000000003 /* CategorySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/CategorySettingsView.swift; sourceTree = "<group>"; };
 		9A0000000000000000000005 /* AlertsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AlertsSettingsView.swift; sourceTree = "<group>"; };
 		9A0000000000000000000007 /* MenuBarSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarSettingsTests.swift; sourceTree = "<group>"; };
 		9B0000000000000000000001 /* InfoButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/InfoButton.swift; sourceTree = "<group>"; };
@@ -205,45 +171,13 @@
 		110000000000000000000198 /* MetricPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricPanel.swift; sourceTree = "<group>"; };
 		11000000000000000000019A /* PanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelController.swift; sourceTree = "<group>"; };
 		11000000000000000000019C /* LiveChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/LiveChart.swift; sourceTree = "<group>"; };
-		1100000000000000000001A0 /* Module.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/Module.swift; sourceTree = "<group>"; };
-		1100000000000000000001A2 /* SectionEyebrow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/SectionEyebrow.swift; sourceTree = "<group>"; };
-		1100000000000000000001A4 /* MetricRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/MetricRow.swift; sourceTree = "<group>"; };
-		1100000000000000000001A6 /* Meter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/Meter.swift; sourceTree = "<group>"; };
-		1100000000000000000001A8 /* SplitCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/SplitCapsule.swift; sourceTree = "<group>"; };
-		1100000000000000000001AA /* ArcGauge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/ArcGauge.swift; sourceTree = "<group>"; };
-		1100000000000000000001AC /* RingStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/RingStack.swift; sourceTree = "<group>"; };
-		1100000000000000000001AE /* ClusterStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/ClusterStrip.swift; sourceTree = "<group>"; };
 		1100000000000000000001B0 /* Copyable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/Copyable.swift; sourceTree = "<group>"; };
-		1100000000000000000001B2 /* InsetEmptyState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/InsetEmptyState.swift; sourceTree = "<group>"; };
-		1100000000000000000001B4 /* PageSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/PageSwitcher.swift; sourceTree = "<group>"; };
-		1100000000000000000001B6 /* StatusRibbon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/StatusRibbon.swift; sourceTree = "<group>"; };
-		1100000000000000000001B8 /* PanelScaffold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/PanelScaffold.swift; sourceTree = "<group>"; };
-		930000000000000000000001 /* PanelChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/PanelChrome.swift; sourceTree = "<group>"; };
-		930000000000000000000003 /* PanelScaffoldProbes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/PanelScaffoldProbes.swift; sourceTree = "<group>"; };
-		940000000000000000000001 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/OverviewView.swift; sourceTree = "<group>"; };
-		940000000000000000000003 /* OverviewViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewViewTests.swift; sourceTree = "<group>"; };
-		1100000000000000000001BA /* PanelFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/PanelFactory.swift; sourceTree = "<group>"; };
-		1100000000000000000001BE /* CPUPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/CPUPanel.swift; sourceTree = "<group>"; };
-		1100000000000000000001C0 /* MemoryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/MemoryPanel.swift; sourceTree = "<group>"; };
-		1100000000000000000001C2 /* GPUPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/GPUPanel.swift; sourceTree = "<group>"; };
-		1100000000000000000001C4 /* TemperaturePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/TemperaturePanel.swift; sourceTree = "<group>"; };
-		1100000000000000000001C6 /* TurbineShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/TurbineShape.swift; sourceTree = "<group>"; };
-		1100000000000000000001C8 /* FanPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/FanPanel.swift; sourceTree = "<group>"; };
-		1100000000000000000001CA /* SignalBarsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/SignalBarsView.swift; sourceTree = "<group>"; };
-		1100000000000000000001CC /* NetworkPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/NetworkPanel.swift; sourceTree = "<group>"; };
-		1100000000000000000001CE /* DiskPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/DiskPanel.swift; sourceTree = "<group>"; };
-		1100000000000000000001D0 /* BatteryGlyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/BatteryGlyph.swift; sourceTree = "<group>"; };
-		1100000000000000000001D2 /* PowerFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/PowerFlowView.swift; sourceTree = "<group>"; };
-		1100000000000000000001D4 /* PowerPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/PowerPanel.swift; sourceTree = "<group>"; };
+		1100000000000000000001BA /* PanelFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/PanelFactory.swift; sourceTree = "<group>"; };
 		1100000000000000000001D6 /* ProcessSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessSampler.swift; sourceTree = "<group>"; };
-		1100000000000000000001D8 /* TopConsumersModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/TopConsumersModule.swift; sourceTree = "<group>"; };
 		1100000000000000000001DA /* ProcessSamplerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessSamplerTests.swift; sourceTree = "<group>"; };
-		1100000000000000000001DC /* HistoryPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/HistoryPage.swift; sourceTree = "<group>"; };
 		1100000000000000000001DE /* AccessibilityAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAppearanceTests.swift; sourceTree = "<group>"; };
 		110000000000000000000238 /* TokenLintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenLintTests.swift; sourceTree = "<group>"; };
-		960000000000000000000001 /* PanelContentPassBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelContentPassBTests.swift; sourceTree = "<group>"; };
 		110000000000000000000236 /* SymbolAvailabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymbolAvailabilityTests.swift; sourceTree = "<group>"; };
-		110000000000000000000ff1 /* PanelContentPassATests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelContentPassATests.swift; sourceTree = "<group>"; };
 		110000000000000000000192 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		11000000000000000000001E /* PreferencesWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindowController.swift; sourceTree = "<group>"; };
 		110000000000000000000030 /* CPUSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUSampler.swift; sourceTree = "<group>"; };
@@ -284,7 +218,6 @@
 		110000000000000000000916 /* GraphWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphWidget.swift; sourceTree = "<group>"; };
 		110000000000000000000917 /* GlyphWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlyphWidget.swift; sourceTree = "<group>"; };
 		980000000000000000000001 /* WidgetPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPreview.swift; sourceTree = "<group>"; };
-		980000000000000000000003 /* WidgetCatalogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/WidgetCatalogView.swift; sourceTree = "<group>"; };
 		980000000000000000000005 /* WidgetPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPreviewTests.swift; sourceTree = "<group>"; };
 		1100000000000000000000F0 /* MenuBarIconRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIconRenderer.swift; sourceTree = "<group>"; };
 		110000000000000000000116 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
@@ -300,19 +233,24 @@
 		110000000000000000000132 /* PersistentSMCAndHardwareCachingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentSMCAndHardwareCachingTests.swift; sourceTree = "<group>"; };
 		110000000000000000000134 /* MenuBarDirtyCheckingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarDirtyCheckingTests.swift; sourceTree = "<group>"; };
 		110000000000000000000136 /* CoordinatorBatchingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinatorBatchingTests.swift; sourceTree = "<group>"; };
-		1100000000000000000001BC /* PanelScaffoldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelScaffoldTests.swift; sourceTree = "<group>"; };
 		110000000000000000000200 /* PanelControllerLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelControllerLifecycleTests.swift; sourceTree = "<group>"; };
 		110000000000000000000202 /* PanelPlacementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelPlacementTests.swift; sourceTree = "<group>"; };
-		110000000000000000000220 /* SegmentedControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/SegmentedControl.swift; sourceTree = "<group>"; };
-		110000000000000000000222 /* FilterChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/FilterChip.swift; sourceTree = "<group>"; };
 		110000000000000000000224 /* InstrumentKitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstrumentKitTests.swift; sourceTree = "<group>"; };
 		110000000000000000000230 /* NetworkConnectivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkConnectivityMonitor.swift; sourceTree = "<group>"; };
-		110000000000000000000232 /* ConnectionStatusGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/ConnectionStatusGridView.swift; sourceTree = "<group>"; };
 		110000000000000000000234 /* ConnectionStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStatusTests.swift; sourceTree = "<group>"; };
 		9C0000000000000000000001 /* UpdateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateManager.swift; sourceTree = "<group>"; };
 		9C0000000000000000000003 /* UpdateManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateManagerTests.swift; sourceTree = "<group>"; };
 		9C0000000000000000000005 /* iStatsUpdater */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = iStatsUpdater; sourceTree = BUILT_PRODUCTS_DIR; };
 		9C0000000000000000000006 /* UpdaterMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterMain.swift; sourceTree = "<group>"; };
+		ABA0ADAFD490A468B57476BE /* ComputePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/ComputePages.swift; sourceTree = "<group>"; };
+		ABD752D3985B58D3F1D2CFF0 /* OverviewPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/OverviewPage.swift; sourceTree = "<group>"; };
+		AB0907D0D1818EF1221595A3 /* PageChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/PageChart.swift; sourceTree = "<group>"; };
+		AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase7RefinementTests.swift; sourceTree = "<group>"; };
+		AB96CFA37861FE53343B67A5 /* PopoverKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/PopoverKit.swift; sourceTree = "<group>"; };
+		ABD151734B47B58AFD363F6B /* PopoverRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverRenderTests.swift; sourceTree = "<group>"; };
+		AB55FB73A3E68FA5849BD572 /* PopoverRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/PopoverRootView.swift; sourceTree = "<group>"; };
+		AB3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/ProcessIconCache.swift; sourceTree = "<group>"; };
+		AB2BB584F27115209C7D85E8 /* SystemPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Popover/SystemPages.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -408,12 +346,9 @@
 			isa = PBXGroup;
 			children = (
 				110000000000000000000140 /* PreferencesComponents.swift */,
-				990000000000000000000001 /* SettingsSidebar.swift */,
 				990000000000000000000003 /* SettingsView.swift */,
 				990000000000000000000005 /* GeneralSettingsPage.swift */,
-				990000000000000000000007 /* AppearanceSettingsPage.swift */,
 				9A0000000000000000000001 /* MenuBarSettingsView.swift */,
-				9A0000000000000000000003 /* CategorySettingsView.swift */,
 				9A0000000000000000000005 /* AlertsSettingsView.swift */,
 				99000000000000000000000B /* NotificationsSettingsPage.swift */,
 				99000000000000000000000D /* AboutSettingsPage.swift */,
@@ -424,43 +359,17 @@
 				110000000000000000000194 /* Motion.swift */,
 				110000000000000000000196 /* LiveNumber.swift */,
 				11000000000000000000019C /* LiveChart.swift */,
-				1100000000000000000001A0 /* Module.swift */,
-				1100000000000000000001A2 /* SectionEyebrow.swift */,
-				1100000000000000000001A4 /* MetricRow.swift */,
-				1100000000000000000001A6 /* Meter.swift */,
-				1100000000000000000001A8 /* SplitCapsule.swift */,
-				1100000000000000000001AA /* ArcGauge.swift */,
-				1100000000000000000001AC /* RingStack.swift */,
-				1100000000000000000001AE /* ClusterStrip.swift */,
 				1100000000000000000001B0 /* Copyable.swift */,
-				1100000000000000000001B2 /* InsetEmptyState.swift */,
-				1100000000000000000001B4 /* PageSwitcher.swift */,
-				1100000000000000000001B6 /* StatusRibbon.swift */,
-				1100000000000000000001B8 /* PanelScaffold.swift */,
-				930000000000000000000001 /* PanelChrome.swift */,
-				930000000000000000000003 /* PanelScaffoldProbes.swift */,
-				940000000000000000000001 /* OverviewView.swift */,
 				1100000000000000000001BA /* PanelFactory.swift */,
-				1100000000000000000001BE /* CPUPanel.swift */,
-				1100000000000000000001C0 /* MemoryPanel.swift */,
-				1100000000000000000001C2 /* GPUPanel.swift */,
-				1100000000000000000001C4 /* TemperaturePanel.swift */,
-				1100000000000000000001C6 /* TurbineShape.swift */,
-				1100000000000000000001C8 /* FanPanel.swift */,
-				1100000000000000000001CA /* SignalBarsView.swift */,
-				110000000000000000000232 /* ConnectionStatusGridView.swift */,
-				1100000000000000000001CC /* NetworkPanel.swift */,
-				1100000000000000000001CE /* DiskPanel.swift */,
-				1100000000000000000001D0 /* BatteryGlyph.swift */,
-				1100000000000000000001D2 /* PowerFlowView.swift */,
-				1100000000000000000001D4 /* PowerPanel.swift */,
-				1100000000000000000001DC /* HistoryPage.swift */,
-				1100000000000000000001D8 /* TopConsumersModule.swift */,
-				110000000000000000000220 /* SegmentedControl.swift */,
-				110000000000000000000222 /* FilterChip.swift */,
 				1100000000000000000000F0 /* MenuBarIconRenderer.swift */,
 				110000000000000000000950 /* MenuBar */,
-				980000000000000000000003 /* WidgetCatalogView.swift */,
+				ABA0ADAFD490A468B57476BE /* ComputePages.swift */,
+				ABD752D3985B58D3F1D2CFF0 /* OverviewPage.swift */,
+				AB0907D0D1818EF1221595A3 /* PageChart.swift */,
+				AB96CFA37861FE53343B67A5 /* PopoverKit.swift */,
+				AB55FB73A3E68FA5849BD572 /* PopoverRootView.swift */,
+				AB3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift */,
+				AB2BB584F27115209C7D85E8 /* SystemPages.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -527,22 +436,20 @@
 				110000000000000000000132 /* PersistentSMCAndHardwareCachingTests.swift */,
 				110000000000000000000134 /* MenuBarDirtyCheckingTests.swift */,
 				110000000000000000000136 /* CoordinatorBatchingTests.swift */,
-				1100000000000000000001BC /* PanelScaffoldTests.swift */,
 				110000000000000000000200 /* PanelControllerLifecycleTests.swift */,
 				110000000000000000000202 /* PanelPlacementTests.swift */,
 				1100000000000000000001DA /* ProcessSamplerTests.swift */,
 				1100000000000000000001DE /* AccessibilityAppearanceTests.swift */,
 				110000000000000000000238 /* TokenLintTests.swift */,
-				960000000000000000000001 /* PanelContentPassBTests.swift */,
 				110000000000000000000236 /* SymbolAvailabilityTests.swift */,
-				110000000000000000000ff1 /* PanelContentPassATests.swift */,
 				110000000000000000000224 /* InstrumentKitTests.swift */,
 				110000000000000000000234 /* ConnectionStatusTests.swift */,
 				980000000000000000000005 /* WidgetPreviewTests.swift */,
-				940000000000000000000003 /* OverviewViewTests.swift */,
 				9A0000000000000000000007 /* MenuBarSettingsTests.swift */,
 				9B0000000000000000000007 /* WelcomeFlowTests.swift */,
 				9C0000000000000000000003 /* UpdateManagerTests.swift */,
+				AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */,
+				ABD151734B47B58AFD363F6B /* PopoverRenderTests.swift */,
 			);
 			path = iStatsTests;
 			sourceTree = "<group>";
@@ -696,12 +603,9 @@
 				1100000000000000000000E3 /* LaunchAtLoginManager.swift in Sources */,
 				110000000000000000000019 /* MenuBarController.swift in Sources */,
 				110000000000000000000141 /* PreferencesComponents.swift in Sources */,
-				990000000000000000000002 /* SettingsSidebar.swift in Sources */,
 				990000000000000000000004 /* SettingsView.swift in Sources */,
 				990000000000000000000006 /* GeneralSettingsPage.swift in Sources */,
-				990000000000000000000008 /* AppearanceSettingsPage.swift in Sources */,
 				9A0000000000000000000002 /* MenuBarSettingsView.swift in Sources */,
-				9A0000000000000000000004 /* CategorySettingsView.swift in Sources */,
 				9A0000000000000000000006 /* AlertsSettingsView.swift in Sources */,
 				9B0000000000000000000002 /* InfoButton.swift in Sources */,
 				9B0000000000000000000004 /* WelcomeView.swift in Sources */,
@@ -715,41 +619,9 @@
 				110000000000000000000199 /* MetricPanel.swift in Sources */,
 				11000000000000000000019B /* PanelController.swift in Sources */,
 				11000000000000000000019D /* LiveChart.swift in Sources */,
-				1100000000000000000001A1 /* Module.swift in Sources */,
-				1100000000000000000001A3 /* SectionEyebrow.swift in Sources */,
-				1100000000000000000001A5 /* MetricRow.swift in Sources */,
-				1100000000000000000001A7 /* Meter.swift in Sources */,
-				1100000000000000000001A9 /* SplitCapsule.swift in Sources */,
-				1100000000000000000001AB /* ArcGauge.swift in Sources */,
-				1100000000000000000001AD /* RingStack.swift in Sources */,
-				1100000000000000000001AF /* ClusterStrip.swift in Sources */,
 				1100000000000000000001B1 /* Copyable.swift in Sources */,
-				1100000000000000000001B3 /* InsetEmptyState.swift in Sources */,
-				1100000000000000000001B5 /* PageSwitcher.swift in Sources */,
-				1100000000000000000001B7 /* StatusRibbon.swift in Sources */,
-				1100000000000000000001B9 /* PanelScaffold.swift in Sources */,
-				930000000000000000000002 /* PanelChrome.swift in Sources */,
-				930000000000000000000004 /* PanelScaffoldProbes.swift in Sources */,
-				940000000000000000000002 /* OverviewView.swift in Sources */,
 				1100000000000000000001BB /* PanelFactory.swift in Sources */,
-				1100000000000000000001BF /* CPUPanel.swift in Sources */,
-				1100000000000000000001C1 /* MemoryPanel.swift in Sources */,
-				1100000000000000000001C3 /* GPUPanel.swift in Sources */,
-				1100000000000000000001C5 /* TemperaturePanel.swift in Sources */,
-				1100000000000000000001C7 /* TurbineShape.swift in Sources */,
-				1100000000000000000001C9 /* FanPanel.swift in Sources */,
-				1100000000000000000001CB /* SignalBarsView.swift in Sources */,
-				110000000000000000000233 /* ConnectionStatusGridView.swift in Sources */,
-				1100000000000000000001CD /* NetworkPanel.swift in Sources */,
-				1100000000000000000001CF /* DiskPanel.swift in Sources */,
-				1100000000000000000001D1 /* BatteryGlyph.swift in Sources */,
-				1100000000000000000001D3 /* PowerFlowView.swift in Sources */,
-				1100000000000000000001D5 /* PowerPanel.swift in Sources */,
 				1100000000000000000001D7 /* ProcessSampler.swift in Sources */,
-				1100000000000000000001D9 /* TopConsumersModule.swift in Sources */,
-				110000000000000000000221 /* SegmentedControl.swift in Sources */,
-				110000000000000000000223 /* FilterChip.swift in Sources */,
-				1100000000000000000001DD /* HistoryPage.swift in Sources */,
 				11000000000000000000001F /* PreferencesWindowController.swift in Sources */,
 				110000000000000000000031 /* CPUSampler.swift in Sources */,
 				110000000000000000000033 /* MemorySampler.swift in Sources */,
@@ -772,11 +644,17 @@
 				110000000000000000000936 /* GraphWidget.swift in Sources */,
 				110000000000000000000937 /* GlyphWidget.swift in Sources */,
 				980000000000000000000002 /* WidgetPreview.swift in Sources */,
-				980000000000000000000004 /* WidgetCatalogView.swift in Sources */,
 				110000000000000000000117 /* NotificationManager.swift in Sources */,
 				110000000000000000000121 /* AlertCoordinator.swift in Sources */,
 				110000000000000000000131 /* AppleSMCClient.swift in Sources */,
 				9C0000000000000000000002 /* UpdateManager.swift in Sources */,
+				ACA0ADAFD490A468B57476BE /* ComputePages.swift in Sources */,
+				ACD752D3985B58D3F1D2CFF0 /* OverviewPage.swift in Sources */,
+				AC0907D0D1818EF1221595A3 /* PageChart.swift in Sources */,
+				AC96CFA37861FE53343B67A5 /* PopoverKit.swift in Sources */,
+				AC55FB73A3E68FA5849BD572 /* PopoverRootView.swift in Sources */,
+				AC3E97B87E2C8BABEA9E9944 /* ProcessIconCache.swift in Sources */,
+				AC2BB584F27115209C7D85E8 /* SystemPages.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -819,22 +697,20 @@
 				110000000000000000000133 /* PersistentSMCAndHardwareCachingTests.swift in Sources */,
 				110000000000000000000135 /* MenuBarDirtyCheckingTests.swift in Sources */,
 				110000000000000000000137 /* CoordinatorBatchingTests.swift in Sources */,
-				1100000000000000000001BD /* PanelScaffoldTests.swift in Sources */,
 				110000000000000000000201 /* PanelControllerLifecycleTests.swift in Sources */,
 				110000000000000000000203 /* PanelPlacementTests.swift in Sources */,
 				1100000000000000000001DB /* ProcessSamplerTests.swift in Sources */,
 				1100000000000000000001DF /* AccessibilityAppearanceTests.swift in Sources */,
 				110000000000000000000239 /* TokenLintTests.swift in Sources */,
-				960000000000000000000002 /* PanelContentPassBTests.swift in Sources */,
 				110000000000000000000237 /* SymbolAvailabilityTests.swift in Sources */,
-				110000000000000000000ff2 /* PanelContentPassATests.swift in Sources */,
 				110000000000000000000225 /* InstrumentKitTests.swift in Sources */,
 				110000000000000000000235 /* ConnectionStatusTests.swift in Sources */,
 				980000000000000000000006 /* WidgetPreviewTests.swift in Sources */,
-				940000000000000000000004 /* OverviewViewTests.swift in Sources */,
 				9A0000000000000000000008 /* MenuBarSettingsTests.swift in Sources */,
 				9B0000000000000000000008 /* WelcomeFlowTests.swift in Sources */,
 				9C0000000000000000000004 /* UpdateManagerTests.swift in Sources */,
+				AC3AD14432C6663D436F8220 /* Phase7RefinementTests.swift in Sources */,
+				ACD151734B47B58AFD363F6B /* PopoverRenderTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

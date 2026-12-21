@@ -1,6 +1,6 @@
 import XCTest
 
-/// Source-level design-system lint (ADR 0011): panels and the Kit read type and spacing from `Instrument` tokens.
+/// Source-level design-system lint (ADR 0011): popover pages and the Kit read type and spacing from `Instrument` tokens.
 final class TokenLintTests: XCTestCase {
     private var repoRoot: URL {
         URL(fileURLWithPath: #filePath)
@@ -30,15 +30,15 @@ final class TokenLintTests: XCTestCase {
         return hits
     }
 
-    func testNoLiteralFontSizesInPanelsAndKit() throws {
-        let panels = try swiftFiles(under: "iStats/UI/Panels")
+    func testNoLiteralFontSizesInPopoverAndKit() throws {
+        let panels = try swiftFiles(under: "iStats/UI/Popover")
         let instrument = try swiftFiles(under: "iStats/UI/Instrument", excluding: ["InstrumentTokens.swift"])
         let hits = offenders(panels + instrument, matching: #"\.system\(size:"#)
         XCTAssertTrue(hits.isEmpty, "Use Instrument.Typography tokens instead of literal sizes: \(hits)")
     }
 
-    func testNoStatusThresholdLiteralsInPanels() throws {
-        let panels = try swiftFiles(under: "iStats/UI/Panels")
+    func testNoStatusThresholdLiteralsInPopover() throws {
+        let panels = try swiftFiles(under: "iStats/UI/Popover")
         let hits = offenders(panels, matching: #"(>=|>) ?(90|75|65)(\.0)?\b.*(\.critical|\.warning|\.elevated)"#)
         XCTAssertTrue(hits.isEmpty, "Use StatusThresholds instead of literal cutoffs: \(hits)")
     }

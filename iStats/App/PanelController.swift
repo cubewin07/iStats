@@ -152,6 +152,7 @@ public final class PanelController: NSObject, ObservableObject {
         currentButton = button
         recordLastDestination(destination)
 
+        panel.canGoBack = false
         panel.destination = destination
         panel.isPinned = false
 
@@ -330,6 +331,36 @@ public final class PanelController: NSObject, ObservableObject {
         }
     }
 
+    /// Retargets an open panel after it navigated in place. Returns false when the target already has
+    /// its own pinned panel, which is brought forward instead.
+    @discardableResult
+    public func navigate(from source: PanelDestination, to target: PanelDestination, drilledIn: Bool = false) -> Bool {
+        guard source != target else { return false }
+        if let existing = pinnedPanels[target], existing.isVisible {
+            existing.makeKeyAndOrderFront(nil)
+            return false
+        }
+        if currentDestination == source, let panel = transientPanel {
+            currentDestination = target
+            panel.destination = target
+            panel.canGoBack = drilledIn
+        } else if let panel = pinnedPanels.removeValue(forKey: source) {
+            panel.destination = target
+            panel.canGoBack = drilledIn
+            pinnedPanels[target] = panel
+            pinnedDestinations.remove(source)
+            pinnedDestinations.insert(target)
+            if let observer = pinnedMoveObservers.removeValue(forKey: source) {
+                pinnedMoveObservers[target] = observer
+            }
+            panel.onUnpinRequested = { [weak self] in self?.unpin(destination: target) }
+            panel.onCloseRequested = { [weak self] in self?.unpin(destination: target) }
+        }
+        recordLastDestination(target)
+        syncNetworkForegroundProbing()
+        return true
+    }
+
     /// Thin wrapper over `swap(to:)` for existing category-only callers (e.g. Fanless state -> Temperature).
     public func swapToCategory(_ category: MetricCategory) {
         swap(to: .category(category))
@@ -428,8 +459,8 @@ public final class PanelController: NSObject, ObservableObject {
             queue: .main
         ) { [weak self, weak panel] _ in
             MainActor.assumeIsolated {
-                guard let self = self, let panel = panel else { return }
-                self.preferencesStore?.setPinnedOrigin(panel.frame.origin, forDestinationKey: storageKey)
+                guard let self = self, let panel = panel, let current = panel.destination else { return }
+                self.preferencesStore?.setPinnedOrigin(panel.frame.origin, forDestinationKey: current.storageKey)
             }
         }
         pinnedMoveObservers[destination] = observer

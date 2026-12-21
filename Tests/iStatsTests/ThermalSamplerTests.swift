@@ -175,11 +175,9 @@ final class ThermalSamplerTests: XCTestCase {
         let coord = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
         coord.handleReading(.thermal(Sample(value: sample)))
 
-        let view = TemperaturePanel(
-            coordinator: coord
-        )
+        let view = PanelFactory.makePanelView(destination: .category(.thermal), coordinator: coord)
 
-        XCTAssertNotNil(view.body)
+        XCTAssertGreaterThan(NSHostingView(rootView: view).fittingSize.height, 0)
     }
 
     @MainActor
@@ -194,11 +192,9 @@ final class ThermalSamplerTests: XCTestCase {
         coord.handleReading(.thermal(Sample(value: sample)))
         PreferencesStore.shared.temperatureUnit = .fahrenheit
 
-        let view = TemperaturePanel(
-            coordinator: coord
-        )
+        let view = PanelFactory.makePanelView(destination: .category(.thermal), coordinator: coord)
 
-        XCTAssertNotNil(view.body)
+        XCTAssertGreaterThan(NSHostingView(rootView: view).fittingSize.height, 0)
         PreferencesStore.shared.temperatureUnit = .celsius
     }
 }

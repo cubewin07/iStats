@@ -16,6 +16,8 @@ public enum PanelCommand: Sendable, Equatable {
     /// Stub hook for Task 9.11 glossary sheet (`?`).
     case showGlossary
     case close
+    /// Esc after drilling in from Overview.
+    case back
 }
 
 extension Notification.Name {
@@ -32,6 +34,9 @@ public final class MetricPanel: NSPanel {
         get { destination?.category }
         set { destination = newValue.map { .category($0) } }
     }
+
+    /// True after drilling from Overview into a page, so Esc returns there first.
+    public var canGoBack: Bool = false
 
     public var isPinned: Bool = false {
         didSet {
@@ -127,6 +132,12 @@ public final class MetricPanel: NSPanel {
             shift: flags.contains(.shift),
             option: flags.contains(.option)
         )
+
+        if canGoBack && event.keyCode == PanelKeyMap.escapeKeyCode {
+            canGoBack = false
+            postCommand(.back)
+            return
+        }
 
         guard let action = PanelKeyMap.action(for: input, isPinned: isPinned) else {
             super.keyDown(with: event)

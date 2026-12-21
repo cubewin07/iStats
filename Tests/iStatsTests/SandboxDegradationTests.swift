@@ -210,60 +210,20 @@ final class SandboxDegradationTests: XCTestCase {
     // MARK: - UI Graceful Unavailable State Rendering
 
     @MainActor
-    func testTemperaturePopoverRendersUnavailableState() {
+    func testPagesRenderWithMissingAndEmptySamples() {
         let coordNil = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        let viewNil = TemperaturePanel(coordinator: coordNil)
-        XCTAssertNotNil(viewNil.body)
-
-        let coordEmpty = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        coordEmpty.handleReading(.thermal(Sample(value: ThermalSample(sensors: [], pressure: nil))))
-        let viewEmpty = TemperaturePanel(coordinator: coordEmpty)
-        XCTAssertNotNil(viewEmpty.body)
-    }
-
-    @MainActor
-    func testFanPopoverRendersUnavailableState() {
-        let coordNil = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        let viewNil = FanPanel(coordinator: coordNil)
-        XCTAssertNotNil(viewNil.body)
-
-        let coordEmpty = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        coordEmpty.handleReading(.fan(Sample(value: FanSample(fans: []))))
-        let viewEmpty = FanPanel(coordinator: coordEmpty)
-        XCTAssertNotNil(viewEmpty.body)
-    }
-
-    @MainActor
-    func testGPUPopoverRendersUnavailableState() {
-        let coordNil = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        let viewNil = GPUPanel(coordinator: coordNil)
-        XCTAssertNotNil(viewNil.body)
-
-        let coordEmpty = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        coordEmpty.handleReading(.gpu(Sample(value: GPUSample())))
-        let viewEmpty = GPUPanel(coordinator: coordEmpty)
-        XCTAssertNotNil(viewEmpty.body)
-    }
-
-    @MainActor
-    func testCategoryPopoversRenderAllUnavailablePhase5CategoriesGracefully() {
-        let coordNil = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        let gpuPopover = GPUPanel(coordinator: coordNil)
-        let tempPopover = TemperaturePanel(coordinator: coordNil)
-        let fanPopover = FanPanel(coordinator: coordNil)
-        XCTAssertNotNil(gpuPopover.body)
-        XCTAssertNotNil(tempPopover.body)
-        XCTAssertNotNil(fanPopover.body)
-
         let coordEmpty = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
         coordEmpty.handleReading(.gpu(Sample(value: GPUSample())))
         coordEmpty.handleReading(.thermal(Sample(value: ThermalSample(sensors: [], pressure: nil))))
         coordEmpty.handleReading(.fan(Sample(value: FanSample(fans: []))))
-        let gpuEmpty = GPUPanel(coordinator: coordEmpty)
-        let tempEmpty = TemperaturePanel(coordinator: coordEmpty)
-        let fanEmpty = FanPanel(coordinator: coordEmpty)
-        XCTAssertNotNil(gpuEmpty.body)
-        XCTAssertNotNil(tempEmpty.body)
-        XCTAssertNotNil(fanEmpty.body)
+
+        for coordinator in [coordNil, coordEmpty] {
+            for category in [MetricCategory.gpu, .thermal] {
+                let view = PanelFactory.makePanelView(destination: .category(category), coordinator: coordinator)
+                let hosting = NSHostingView(rootView: view)
+                hosting.layoutSubtreeIfNeeded()
+                XCTAssertGreaterThan(hosting.fittingSize.height, 0)
+            }
+        }
     }
 }

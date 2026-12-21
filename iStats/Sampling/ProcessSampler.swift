@@ -1,9 +1,10 @@
 import Foundation
 import Darwin
 import AppKit
+import IOKit.pwr_mgt
 import iStatsCore
 
-/// Background process rusage sampler using proc_listpids and proc_pid_rusage (ADR 0009 / Task 8.9).
+/// Background process rusage sampler using proc_listpids, proc_pid_rusage and IOKit power assertions (ADR 0009 / Task 8.9).
 /// Runs on the background queue only when demand is active; skips unprivileged processes silently.
 public final class ProcessSampler: @unchecked Sendable {
     private var previousRecords: [Int32: ProcessCPURecord] = [:]
@@ -53,10 +54,10 @@ public final class ProcessSampler: @unchecked Sendable {
             let pid = pids[i]
             guard pid > 0 else { continue }
 
-            var rusage = rusage_info_v4()
+            var rusage = rusage_info_v6()
             let res = withUnsafeMutablePointer(to: &rusage) { ptr in
                 ptr.withMemoryRebound(to: (rusage_info_t?).self, capacity: 1) { reboundPtr in
-                    proc_pid_rusage(pid, RUSAGE_INFO_V4, reboundPtr)
+                    proc_pid_rusage(pid, RUSAGE_INFO_V6, reboundPtr)
                 }
             }
 
@@ -105,6 +106,8 @@ public final class ProcessSampler: @unchecked Sendable {
                         bundleID: bundleID,
                         totalCpuTimeNs: totalCpuNs,
                         physicalFootprintBytes: memBytes,
+                        diskBytes: rusage.ri_diskio_bytesread &+ rusage.ri_diskio_byteswritten,
+                        energyNanojoules: rusage.ri_energy_nj,
                         timestamp: now
                     )
                 )
@@ -121,7 +124,43 @@ public final class ProcessSampler: @unchecked Sendable {
             skippedCount: skippedCount
         )
         self.previousRecords = newRecords
-        return sample
+        return ProcessSample(
+            topCPU: sample.topCPU,
+            topMemory: sample.topMemory,
+            topDisk: sample.topDisk,
+            topEnergy: sample.topEnergy,
+            sleepBlockers: Self.sleepBlockers(appMap: effectiveAppMap),
+            skippedCount: sample.skippedCount
+        )
+    }
+
+    /// Apps holding a sleep-preventing power assertion (public IOKit API, same data as `pmset -g assertions`).
+    private static func sleepBlockers(appMap: [pid_t: (name: String, bundleID: String?)]) -> [SleepBlocker] {
+        var unmanaged: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&unmanaged) == kIOReturnSuccess,
+              let byProcess = unmanaged?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else {
+            return []
+        }
+        var result: [SleepBlocker] = []
+        for (number, assertions) in byProcess {
+            let pid = number.int32Value
+            // One row per process; a system assertion outranks a display one.
+            let held = assertions.compactMap { assertion -> (kind: SleepBlocker.Kind, reason: String)? in
+                guard let type = assertion[kIOPMAssertionTypeKey] as? String,
+                      let kind = SleepBlocker.Kind(assertionType: type) else { return nil }
+                return (kind, assertion[kIOPMAssertionNameKey] as? String ?? type)
+            }.min { $0.kind < $1.kind }
+            guard let held else { continue }
+            var name = appMap[pid]?.name
+            if name == nil {
+                var buffer = [CChar](repeating: 0, count: 256)
+                let length = proc_name(pid, &buffer, UInt32(buffer.count))
+                if length > 0 {
+                    name = String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+                }
+            }
+            result.append(SleepBlocker(pid: pid, name: name ?? "Process \(pid)", reason: held.reason, kind: held.kind))
+        }
+        return result.sorted { ($0.kind, $0.name) < ($1.kind, $1.name) }
     }
 }
-

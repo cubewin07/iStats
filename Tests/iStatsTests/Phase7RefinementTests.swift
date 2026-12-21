@@ -20,45 +20,6 @@ final class Phase7RefinementTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
     }
 
-    // MARK: - 1. PanelFactory View & Tab Persistence
-
-    func testPanelFactoryHostingControllerPassesRememberLastTab() {
-        let (defaults, prefs, coord, suiteName) = makeContext()
-        defer { cleanup(defaults: defaults, suiteName: suiteName) }
-
-        for category in MetricCategory.allCases {
-            var item = MenuBarItemConfig(category: category, style: .text)
-            item.popover = PopoverConfig(openingTab: .overview)
-
-            let view = PanelFactory.makePanelView(config: item, coordinator: coord, preferences: prefs)
-            let hosting = NSHostingView(rootView: AnyView(view))
-            XCTAssertNotNil(hosting, "Panel view should have a valid hosting view for \(category)")
-        }
-    }
-
-    // MARK: - 2. PanelScaffold Clamps Unsupported Tab
-
-    func testPanelScaffoldClampsUnsupportedTab() {
-        let (defaults, prefs, coord, suiteName) = makeContext()
-        defer { cleanup(defaults: defaults, suiteName: suiteName) }
-
-        var capturedTab: PopoverTab = .detail
-        let glance = PanelGlance(value: 12.0, headline: "Processor Idle")
-        let view = PanelScaffold(
-            chrome: PanelChrome(category: .cpu, status: .fine),
-            glance: glance,
-            pages: [.overview, .history],
-            selection: Binding(get: { capturedTab }, set: { capturedTab = $0 })
-        ) { page in
-            Text("Content for \(page.title(for: .cpu))")
-        }
-
-        let hosting = NSHostingView(rootView: view)
-        hosting.frame = CGRect(x: 0, y: 0, width: 352, height: 400)
-        hosting.layoutSubtreeIfNeeded()
-        XCTAssertNotNil(hosting)
-    }
-
     // MARK: - 3. Scalar Time Span Calculation
 
     func testScalarTimeSpanCalculation() {

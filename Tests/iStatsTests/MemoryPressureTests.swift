@@ -87,34 +87,4 @@ final class MemoryPressureTests: XCTestCase {
         monitor.stop()
         monitor.stop() // idempotent
     }
-
-    @MainActor
-    func testMemoryPressureUIViewsRendering() {
-        let normalRibbon = StatusRibbon(status: .fine, message: "Pressure Nominal")
-        let warningRibbon = StatusRibbon(status: .warning, message: "Pressure Elevated")
-        let criticalRibbon = StatusRibbon(status: .critical, message: "Pressure Critical")
-
-        XCTAssertNotNil(normalRibbon.body)
-        XCTAssertNotNil(warningRibbon.body)
-        XCTAssertNotNil(criticalRibbon.body)
-
-        for pressure in [MemoryPressure.normal, MemoryPressure.warning, MemoryPressure.critical] {
-            let sample = MemorySample(
-                total: 16 * 1024 * 1024 * 1024,
-                used: 12 * 1024 * 1024 * 1024,
-                free: 4 * 1024 * 1024 * 1024,
-                wired: 3 * 1024 * 1024 * 1024,
-                compressed: 1 * 1024 * 1024 * 1024,
-                cached: 2 * 1024 * 1024 * 1024,
-                swapUsed: 0,
-                pressure: pressure
-            )
-
-            let coord = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-            coord.handleReading(.memory(Sample(value: sample)))
-
-            let memoryPanel = MemoryPanel(coordinator: coord)
-            XCTAssertNotNil(memoryPanel.body)
-        }
-    }
 }

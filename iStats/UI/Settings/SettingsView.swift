@@ -25,8 +25,53 @@ public final class SettingsNavigationModel: ObservableObject {
     }
 }
 
-/// The Settings window content: sidebar on the left, one native grouped `Form` page on the right.
+/// The four Settings tabs. A `SettingsSection` deep link lands on one of them.
+public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
+    case general, menuBar, alerts, about
+
+    public var id: String { rawValue }
+
+    public init(section: SettingsSection) {
+        switch section {
+        case .general, .appearance: self = .general
+        case .menuBar, .category: self = .menuBar
+        case .notifications: self = .alerts
+        case .about: self = .about
+        }
+    }
+
+    var section: SettingsSection {
+        switch self {
+        case .general: return .general
+        case .menuBar: return .menuBar
+        case .alerts: return .notifications
+        case .about: return .about
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .general: return "General"
+        case .menuBar: return "Menu Bar"
+        case .alerts: return "Alerts"
+        case .about: return "About"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .general: return "gearshape"
+        case .menuBar: return "menubar.rectangle"
+        case .alerts: return "bell"
+        case .about: return "info.circle"
+        }
+    }
+}
+
+/// The Settings window content: a tab bar over one native grouped `Form` page.
 public struct SettingsView: View {
+    public static let windowSize = CGSize(width: 620, height: 620)
+
     @ObservedObject public var store: PreferencesStore
     @ObservedObject public var coordinator: MetricsCoordinator
     @ObservedObject public var navigation: SettingsNavigationModel
@@ -41,47 +86,60 @@ public struct SettingsView: View {
         self.navigation = navigation
     }
 
-    private var hasBattery: Bool {
-        coordinator.latestPower?.value.hasBattery ?? true
-    }
-
-    private var selectionBinding: Binding<SettingsSection?> {
-        Binding(
-            get: { navigation.selection },
-            set: { newValue in
-                if let newValue { navigation.select(newValue) }
-            }
-        )
-    }
-
     public var body: some View {
-        NavigationSplitView {
-            SettingsSidebar(selection: selectionBinding, hasBattery: hasBattery)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
-        } detail: {
-            detail(for: navigation.selection)
-                .id(navigation.selection)
-                .navigationSubtitle(navigation.selection.title(hasBattery: hasBattery))
+        let tab = SettingsTab(section: navigation.selection)
+        VStack(spacing: 0) {
+            HStack(spacing: Instrument.Space.xs) {
+                ForEach(SettingsTab.allCases) { item in
+                    Button {
+                        navigation.select(item.section)
+                    } label: {
+                        VStack(spacing: Instrument.Space.xxs) {
+                            Image(systemName: item.symbolName)
+                                .font(.system(size: 18))
+                                .frame(height: 22)
+                            Text(item.title)
+                                .font(.caption)
+                        }
+                        .foregroundStyle(item == tab ? Color.accentColor : Color.secondary)
+                        .frame(width: 76, height: 48)
+                        .background(
+                            RoundedRectangle(cornerRadius: Instrument.Radius.control)
+                                .fill(Color.primary.opacity(item == tab ? 0.07 : 0))
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(item == tab ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, Instrument.Space.s)
+
+            Divider()
+
+            page(for: tab)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationSplitViewStyle(.balanced)
-        .frame(minWidth: 900, minHeight: 560)
+        .frame(width: Self.windowSize.width, height: Self.windowSize.height)
     }
 
     @ViewBuilder
-    private func detail(for section: SettingsSection) -> some View {
-        switch section {
+    private func page(for tab: SettingsTab) -> some View {
+        switch tab {
         case .general:
             GeneralSettingsPage(store: store, coordinator: coordinator)
-        case .appearance:
-            AppearanceSettingsPage(store: store, hasBattery: hasBattery)
         case .menuBar:
-            MenuBarSettingsView(store: store, coordinator: coordinator)
-        case .category(let category):
-            CategorySettingsView(category: category, store: store, coordinator: coordinator, hasBattery: hasBattery)
-        case .notifications:
+            MenuBarSettingsView(store: store, coordinator: coordinator, focus: focusedCategory)
+                .id(focusedCategory)
+        case .alerts:
             NotificationsSettingsPage(store: store, coordinator: coordinator)
         case .about:
             AboutSettingsPage(coordinator: coordinator)
         }
+    }
+
+    private var focusedCategory: MetricCategory? {
+        if case .category(let category) = navigation.selection { return category }
+        return nil
     }
 }

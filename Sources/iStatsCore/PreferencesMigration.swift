@@ -8,8 +8,11 @@ import Foundation
 /// - folds `widgetPopoverStyles` / per-item `popoverStyle` into per-item `popover` configs;
 /// - drops `widgetPopoverStyles` and `menuBarDisplayMode`.
 /// Unknown keys and unknown values inside `menuBarItems` are preserved.
+///
+/// v2 -> v3 (ADR 0013): panels have no tabs and fans live on the Thermals page, so
+/// tab memory is dropped and a saved "fan" destination becomes "thermal".
 public enum PreferencesMigration {
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public enum Keys {
         public static let schemaVersion = "iStats.preferencesSchemaVersion"
@@ -57,9 +60,20 @@ public enum PreferencesMigration {
         }
 
         if fromVersion < 2 { migrateV1ToV2(defaults, isExistingUser: hadKeys) }
+        if fromVersion < 3 { migrateV2ToV3(defaults) }
 
         defaults.set(currentVersion, forKey: Keys.schemaVersion)
         return Result(fromVersion: fromVersion, toVersion: currentVersion, isExistingUser: hadKeys)
+    }
+
+    // MARK: - v2 -> v3
+
+    private static func migrateV2ToV3(_ defaults: UserDefaults) {
+        defaults.removeObject(forKey: "iStats.categoryLastTabs")
+        let destinationKey = PreferencesStore.Keys.lastPanelDestination
+        if defaults.string(forKey: destinationKey) == MetricCategory.fan.rawValue {
+            defaults.set(MetricCategory.thermal.rawValue, forKey: destinationKey)
+        }
     }
 
     // MARK: - v1 -> v2

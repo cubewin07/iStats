@@ -92,25 +92,23 @@ final class WidgetPreviewTests: XCTestCase {
         XCTAssertFalse(MenuBarIconRenderer.image(for: WidgetModel.make(config: cpuBar, snapshot: criticalCPU, options: WidgetOptions(appearance: .statusTint))).isTemplate)
     }
 
-    func testWidgetCatalogViewHostsAndPerformsAddReplace() {
-        let suiteName = "test.istats.catalogview.\(UUID().uuidString)"
+    func testMenuBarStylePickerReplacesInPlaceAndHides() {
+        let suiteName = "test.istats.stylepicker.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let store = PreferencesStore(userDefaults: defaults)
-        let coord = MetricsCoordinator(preferencesStore: store)
-        let view = WidgetCatalogView(store: store, category: .cpu, hasBattery: true, coordinator: coord)
+        let view = MenuBarSettingsView(store: store, coordinator: MetricsCoordinator(preferencesStore: store))
+        let others = store.menuBarItems.filter { $0.category != .cpu }
+        let position = store.menuBarItems.firstIndex { $0.category == .cpu }
 
-        let hosting = NSHostingView(rootView: view)
-        hosting.frame = CGRect(x: 0, y: 0, width: 520, height: 420)
-        hosting.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(hosting.fittingSize.width, 100)
-        XCTAssertGreaterThan(hosting.fittingSize.height, 100)
+        let gauge = WidgetCatalog.entry(for: .cpu, style: .gauge, hasBattery: true)
+        view.setStyle(gauge, for: .cpu)
+        XCTAssertEqual(store.items(for: .cpu).map(\.style), [.gauge])
+        XCTAssertEqual(store.menuBarItems.firstIndex { $0.category == .cpu }, position ?? others.count)
 
-        // Replace CPU widgets preserves slot 0 and swaps .bar -> .gauge
-        let replacement = MenuBarItemConfig(category: .cpu, style: .gauge)
-        view.replaceCategoryWidgets(with: replacement)
-        XCTAssertEqual(store.menuBarItems.first, replacement)
-        XCTAssertEqual(store.items(for: .cpu), [replacement])
+        view.setStyle(nil, for: .cpu)
+        XCTAssertTrue(store.items(for: .cpu).isEmpty)
+        XCTAssertEqual(store.menuBarItems, others)
     }
 }

@@ -254,35 +254,6 @@ final class WelcomeFlowTests: XCTestCase {
         }
     }
 
-    func testPanelScaffoldRoutesShowGlossaryShortcutToCallback() {
-        var selected = PopoverTab.overview
-        let binding = Binding(get: { selected }, set: { selected = $0 })
-        var callbackCount = 0
-
-        let scaffold = PanelScaffold(
-            chrome: PanelChrome(
-                category: .memory,
-                onShowGlossary: { callbackCount += 1 }
-            ),
-            glance: PanelGlance(value: 50, headline: "of 16 GiB"),
-            selection: binding
-        ) { _ in
-            MetricRow(label: "Swap Used", valueText: "0 B", glossaryKey: .swap)
-        }
-
-        let hosting = NSHostingView(rootView: scaffold)
-        hosting.frame = CGRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 400)
-        hosting.layoutSubtreeIfNeeded()
-
-        NotificationCenter.default.post(
-            name: .panelCommandReceived,
-            object: PanelCommand.showGlossary,
-            userInfo: ["destination": PanelDestination.category(.memory)]
-        )
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        XCTAssertEqual(callbackCount, 1)
-    }
-
     func testAlertsSettingsViewRendersWithGlossaryInfoButtons() {
         let (defaults, prefs, coord, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }

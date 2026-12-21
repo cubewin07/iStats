@@ -42,6 +42,7 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         public static let lastSettingsSection = "iStats.lastSettingsSection"
         public static let menuBarAppearance = "iStats.menuBarAppearance"
         public static let networkInterfaceSelection = "iStats.networkInterfaceSelection"
+        public static let menuBarCombined = "iStats.menuBarCombined"
 
         // Notification keys that are not part of an `AlertRule`
         public static let notificationsEnabled = "iStats.notificationsEnabled"
@@ -270,6 +271,11 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
     }
 
     /// Network interface to chart (BSD name such as "en0"); nil means automatic.
+    /// Draws every menu bar widget into one status item (for notched or crowded menu bars).
+    @Published public var menuBarCombined: Bool {
+        didSet { userDefaults.set(menuBarCombined, forKey: Keys.menuBarCombined) }
+    }
+
     @Published public var networkInterfaceSelection: String? {
         didSet { Self.setOptionalString(networkInterfaceSelection, forKey: Keys.networkInterfaceSelection, in: userDefaults) }
     }
@@ -428,6 +434,7 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
 
         // Schema v2 settings
         self.hasCompletedOnboarding = userDefaults.bool(forKey: Keys.hasCompletedOnboarding)
+        self.menuBarCombined = userDefaults.bool(forKey: Keys.menuBarCombined)
         self.lastPanelDestination = userDefaults.string(forKey: Keys.lastPanelDestination)
             .flatMap(PanelDestination.init(storageKey:)) ?? .overview
         self.lastSettingsSection = userDefaults.string(forKey: Keys.lastSettingsSection)
@@ -646,6 +653,7 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.lastPanelDestination = .overview
         self.lastSettingsSection = nil
         self.menuBarAppearance = .statusTint
+        self.menuBarCombined = false
         self.networkInterfaceSelection = nil
 
         self.automaticallyChecksForUpdates = true

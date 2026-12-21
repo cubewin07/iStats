@@ -134,39 +134,6 @@ final class FanSamplerTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testFanPopoverRendersWithData() {
-        let sample = FanSample(fans: [
-            FanReading(name: "Left Fan", rpm: 1850, minRPM: 1200, maxRPM: 5500),
-            FanReading(name: "Right Fan", rpm: 1920, minRPM: 1200, maxRPM: 5500)
-        ])
-        let coord = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        coord.handleReading(.fan(Sample(value: sample)))
-
-        let view = FanPanel(coordinator: coord)
-        XCTAssertNotNil(view.body)
-    }
-
-    @MainActor
-    func testFanPopoverRendersFanless() {
-        let sample = FanSample(fans: [])
-        let coord = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        coord.handleReading(.fan(Sample(value: sample)))
-
-        let view = FanPanel(coordinator: coord)
-        XCTAssertNotNil(view.body)
-    }
-
-    @MainActor
-    func testFanPopoverRendersCleanly() {
-        let coord = MetricsCoordinator(scheduler: SampleScheduler(), store: MetricsStore(), preferencesStore: PreferencesStore.shared)
-        coord.handleReading(.fan(Sample(value: FanSample(fans: [
-            FanReading(name: "System Fan", rpm: 1500, minRPM: 1000, maxRPM: 5000)
-        ]))))
-        let popover = FanPanel(coordinator: coord)
-        XCTAssertNotNil(popover.body)
-    }
-
     // MARK: - Fan Policy & Safety Bounds Integration (Requirements 4.3, 4.4, 13.2, ADR 0004)
 
     func testFanPolicyDefaultAndDescriptions() {

@@ -211,21 +211,18 @@ public struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 featureCard(
                     symbol: "lock.shield",
-                    tint: .green,
                     title: "Private by Design (In-Memory Only)",
                     detail: "Metrics stay in memory while iStats runs. Nothing is written to disk or sent over the network. Only your preferences are saved."
                 )
 
                 featureCard(
                     symbol: "menubar.rectangle",
-                    tint: .accentColor,
                     title: "At-a-Glance Menu Bar & Panels",
                     detail: "Pick the exact sensors you care about in the menu bar, or open Overview anytime to inspect every subsystem."
                 )
 
                 featureCard(
                     symbol: "info.circle",
-                    tint: .orange,
                     title: "Explained in Context",
                     detail: "Click any info button or press ? inside a panel to read plain-English explanations and typical ranges."
                 )
@@ -233,11 +230,11 @@ public struct WelcomeView: View {
         }
     }
 
-    private func featureCard(symbol: String, tint: Color, title: String, detail: String) -> some View {
+    private func featureCard(symbol: String, title: String, detail: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(tint)
+                .foregroundStyle(.secondary)
                 .frame(width: 28, height: 28)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -249,12 +246,9 @@ public struct WelcomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(12)
+        .padding(.vertical, Instrument.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
-        )
+        .overlay(alignment: .top) { Hairline() }
     }
 
     // MARK: - Step 2: Preset + Live Menu Bar Preview

@@ -55,6 +55,17 @@ struct GeneralSettingsPage: View {
             }
 
             SwiftUI.Section {
+                Picker("Start page", selection: $store.lastPanelDestination) {
+                    Text("Overview").tag(PanelDestination.overview)
+                    ForEach(PanelDestination.pageCategories(enabled: store.enabledCategories)) { category in
+                        Text(category.pageTitle()).tag(PanelDestination.category(category))
+                    }
+                }
+            } footer: {
+                Text("The page shown when the popover is not opened from a specific menu bar item. It follows the last page you viewed.")
+            }
+
+            SwiftUI.Section {
                 Toggle("Pause sampling", isOn: $store.isSamplingPaused)
                     .accessibilityLabel("Pause sampling")
 

@@ -225,6 +225,131 @@ final class PerformancePassTests: XCTestCase {
 
     // MARK: - Phase 8.5 LiveChart v3 60-Frame & Single-Panel 1 Hz CPU Budgets (R8.5.6 / Task 8.5.9)
 
+    func testSinglePanel1HzRefreshTotalAppCPUBudget() throws {
+        let suiteName = "test.istats.perf.1hz.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let prefs = PreferencesStore(userDefaults: defaults)
+        prefs.refreshInterval = 1.0
+        let coord = MetricsCoordinator(preferencesStore: prefs, lowPowerModeProvider: { false })
+
+        let cpuSampler = CPUSampler()
+        let memSampler = MemorySampler()
+        let netSampler = NetworkSampler()
+        let diskSampler = DiskSampler()
+        let powerSampler = PowerSampler()
+        let thermalSampler = ThermalSampler()
+        let fanSampler = FanSampler()
+        let gpuSampler = GPUSampler()
+
+        func sampleAll() -> [MetricReading] {
+            let now = Date()
+            var out: [MetricReading] = []
+            out.reserveCapacity(8)
+            out.append((try? cpuSampler.sample()).map { .cpu(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .cpu, reason: "n/a", timestamp: now))
+            out.append((try? memSampler.sample()).map { .memory(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .memory, reason: "n/a", timestamp: now))
+            out.append((try? netSampler.sample()).map { .network(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .network, reason: "n/a", timestamp: now))
+            out.append((try? diskSampler.sample()).map { .disk(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .disk, reason: "n/a", timestamp: now))
+            out.append((try? powerSampler.sample()).map { .power(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .power, reason: "n/a", timestamp: now))
+            out.append((try? thermalSampler.sample()).map { .thermal(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .thermal, reason: "n/a", timestamp: now))
+            out.append((try? fanSampler.sample()).map { .fan(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .fan, reason: "n/a", timestamp: now))
+            out.append((try? gpuSampler.sample()).map { .gpu(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .gpu, reason: "n/a", timestamp: now))
+            return out
+        }
+
+        // Seed 60 seconds of history so hero chart and insights operate at full steady-state load
+        let baseDate = Date()
+        for i in 0..<60 {
+            let ts = baseDate.addingTimeInterval(-Double(59 - i))
+            coord.handleReadings([
+                .cpu(Sample(value: CPUSample(totalUsage: 32.0, perCore: [28, 36, 30, 34], user: 20, system: 12, idle: 68, efficiencyCoreCount: 2, performanceCoreCount: 2), timestamp: ts)),
+                .memory(Sample(value: MemorySample(total: 16_000_000_000, used: 9_000_000_000, free: 7_000_000_000, wired: 2_000_000_000, compressed: 1_000_000_000, cached: 2_000_000_000, swapUsed: 0, pressure: .normal), timestamp: ts))
+            ])
+        }
+
+        // Open the CPU page in a real NSWindow hosting view
+        let panelView = PanelFactory.makePanelView(destination: .category(.cpu), coordinator: coord, preferences: prefs)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 420),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        let hosting = NSHostingView(rootView: panelView)
+        hosting.frame = NSRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 420)
+        window.contentView = hosting
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+
+        // Warmup 1 pass
+        _ = sampleAll()
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+
+        let chartModel = ChartModel(sampleInterval: 1.0)
+        let simulatedSeconds = 5
+
+        let wallStart = CFAbsoluteTimeGetCurrent()
+        let cpuStart = Self.processCPUTimeSeconds()
+
+        for sec in 0..<simulatedSeconds {
+            // 1. Background 1 Hz sampling across all 8 categories
+            let readings = sampleAll()
+            coord.handleReadings(readings)
+
+            // 2. Single-panel SwiftUI layout + display refresh at 1 Hz
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+
+            // 3. 60-frame chart stepping for the 1 s window
+            let cpuPoints = coord.timedDualScalarHistory(primary: .cpuUser, secondary: .cpuSystem, duration: 60.0)
+            for frame in 0..<60 {
+                let now = Date().timeIntervalSince1970 + Double(sec) + Double(frame) / 60.0
+                let resolved = chartModel.step(
+                    now: now,
+                    mode: .stacked(points: cpuPoints, primaryColor: .blue, secondaryColor: .red, fixedMax: 100.0),
+                    category: .cpu,
+                    sampleInterval: 1.0,
+                    explicitWindow: 60.0,
+                    isScrubbing: false,
+                    motionPolicy: .full
+                )
+                let range = ChartRenderer.VerticalRange(floor: 0, ceiling: 100, topY: 0, baselineY: 72, inverted: false)
+                _ = ChartRenderer.buildSeriesGeometry(
+                    points: resolved.totalPoints,
+                    timeline: chartModel.timeline,
+                    windowDuration: resolved.windowDuration,
+                    plotWidth: 347.0,
+                    verticalRange: range
+                )
+            }
+        }
+
+        let cpuElapsed = Self.processCPUTimeSeconds() - cpuStart
+        let wallElapsed = CFAbsoluteTimeGetCurrent() - wallStart
+
+        // CPU % per simulated 1 Hz second (1000 ms budget per second)
+        let cpuMsPerSecond = (cpuElapsed / Double(simulatedSeconds)) * 1000.0
+        let wallMsPerSecond = (wallElapsed / Double(simulatedSeconds)) * 1000.0
+        let totalAppCPUPercent = cpuMsPerSecond / 10.0
+
+        print(String(
+            format: "Performance Benchmark (Single-panel 1 Hz total app): wall=%.2f ms/s, cpu=%.2f ms/s, totalAppCPU=%.3f%% (budget <= 3.0%%)",
+            wallMsPerSecond,
+            cpuMsPerSecond,
+            totalAppCPUPercent
+        ))
+
+        XCTAssertLessThanOrEqual(
+            totalAppCPUPercent,
+            3.0,
+            "Single-panel 1 Hz refresh exceeded <= 3.0% total app CPU budget (R8.5.6)"
+        )
+    }
+
     private static func processCPUTimeSeconds() -> Double {
         var usage = rusage()
         guard getrusage(RUSAGE_SELF, &usage) == 0 else { return 0.0 }
@@ -378,131 +503,6 @@ final class PerformancePassTests: XCTestCase {
             singleChartCPUPercent,
             1.5,
             "60-frame LiveChart v3 rendering exceeded <= 1.5% CPU budget (R8.5.6)"
-        )
-    }
-
-    func testSinglePanel1HzRefreshTotalAppCPUBudget() throws {
-        let suiteName = "test.istats.perf.1hz.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let prefs = PreferencesStore(userDefaults: defaults)
-        prefs.refreshInterval = 1.0
-        let coord = MetricsCoordinator(preferencesStore: prefs, lowPowerModeProvider: { false })
-
-        let cpuSampler = CPUSampler()
-        let memSampler = MemorySampler()
-        let netSampler = NetworkSampler()
-        let diskSampler = DiskSampler()
-        let powerSampler = PowerSampler()
-        let thermalSampler = ThermalSampler()
-        let fanSampler = FanSampler()
-        let gpuSampler = GPUSampler()
-
-        func sampleAll() -> [MetricReading] {
-            let now = Date()
-            var out: [MetricReading] = []
-            out.reserveCapacity(8)
-            out.append((try? cpuSampler.sample()).map { .cpu(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .cpu, reason: "n/a", timestamp: now))
-            out.append((try? memSampler.sample()).map { .memory(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .memory, reason: "n/a", timestamp: now))
-            out.append((try? netSampler.sample()).map { .network(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .network, reason: "n/a", timestamp: now))
-            out.append((try? diskSampler.sample()).map { .disk(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .disk, reason: "n/a", timestamp: now))
-            out.append((try? powerSampler.sample()).map { .power(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .power, reason: "n/a", timestamp: now))
-            out.append((try? thermalSampler.sample()).map { .thermal(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .thermal, reason: "n/a", timestamp: now))
-            out.append((try? fanSampler.sample()).map { .fan(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .fan, reason: "n/a", timestamp: now))
-            out.append((try? gpuSampler.sample()).map { .gpu(Sample(value: $0, timestamp: now)) } ?? .unavailable(category: .gpu, reason: "n/a", timestamp: now))
-            return out
-        }
-
-        // Seed 60 seconds of history so hero chart and insights operate at full steady-state load
-        let baseDate = Date()
-        for i in 0..<60 {
-            let ts = baseDate.addingTimeInterval(-Double(59 - i))
-            coord.handleReadings([
-                .cpu(Sample(value: CPUSample(totalUsage: 32.0, perCore: [28, 36, 30, 34], user: 20, system: 12, idle: 68, efficiencyCoreCount: 2, performanceCoreCount: 2), timestamp: ts)),
-                .memory(Sample(value: MemorySample(total: 16_000_000_000, used: 9_000_000_000, free: 7_000_000_000, wired: 2_000_000_000, compressed: 1_000_000_000, cached: 2_000_000_000, swapUsed: 0, pressure: .normal), timestamp: ts))
-            ])
-        }
-
-        // Open one panel (CPUPanel) in a real NSWindow hosting view
-        let panelView = CPUPanel(initialTab: .overview, rememberLastTab: false, coordinator: coord, preferences: prefs)
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 420),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        let hosting = NSHostingView(rootView: panelView)
-        hosting.frame = NSRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 420)
-        window.contentView = hosting
-        window.orderFront(nil)
-        defer { window.orderOut(nil) }
-
-        // Warmup 1 pass
-        _ = sampleAll()
-        hosting.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-
-        let chartModel = ChartModel(sampleInterval: 1.0)
-        let simulatedSeconds = 5
-
-        let wallStart = CFAbsoluteTimeGetCurrent()
-        let cpuStart = Self.processCPUTimeSeconds()
-
-        for sec in 0..<simulatedSeconds {
-            // 1. Background 1 Hz sampling across all 8 categories
-            let readings = sampleAll()
-            coord.handleReadings(readings)
-
-            // 2. Single-panel SwiftUI layout + display refresh at 1 Hz
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-
-            // 3. 60-frame chart stepping for the 1 s window
-            let cpuPoints = coord.timedDualScalarHistory(primary: .cpuUser, secondary: .cpuSystem, duration: 60.0)
-            for frame in 0..<60 {
-                let now = Date().timeIntervalSince1970 + Double(sec) + Double(frame) / 60.0
-                let resolved = chartModel.step(
-                    now: now,
-                    mode: .stacked(points: cpuPoints, primaryColor: .blue, secondaryColor: .red, fixedMax: 100.0),
-                    category: .cpu,
-                    sampleInterval: 1.0,
-                    explicitWindow: 60.0,
-                    isScrubbing: false,
-                    motionPolicy: .full
-                )
-                let range = ChartRenderer.VerticalRange(floor: 0, ceiling: 100, topY: 0, baselineY: 72, inverted: false)
-                _ = ChartRenderer.buildSeriesGeometry(
-                    points: resolved.totalPoints,
-                    timeline: chartModel.timeline,
-                    windowDuration: resolved.windowDuration,
-                    plotWidth: 347.0,
-                    verticalRange: range
-                )
-            }
-        }
-
-        let cpuElapsed = Self.processCPUTimeSeconds() - cpuStart
-        let wallElapsed = CFAbsoluteTimeGetCurrent() - wallStart
-
-        // CPU % per simulated 1 Hz second (1000 ms budget per second)
-        let cpuMsPerSecond = (cpuElapsed / Double(simulatedSeconds)) * 1000.0
-        let wallMsPerSecond = (wallElapsed / Double(simulatedSeconds)) * 1000.0
-        let totalAppCPUPercent = cpuMsPerSecond / 10.0
-
-        print(String(
-            format: "Performance Benchmark (Single-panel 1 Hz total app): wall=%.2f ms/s, cpu=%.2f ms/s, totalAppCPU=%.3f%% (budget <= 3.0%%)",
-            wallMsPerSecond,
-            cpuMsPerSecond,
-            totalAppCPUPercent
-        ))
-
-        XCTAssertLessThanOrEqual(
-            totalAppCPUPercent,
-            3.0,
-            "Single-panel 1 Hz refresh exceeded <= 3.0% total app CPU budget (R8.5.6)"
         )
     }
 }

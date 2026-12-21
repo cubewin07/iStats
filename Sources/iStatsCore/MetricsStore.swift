@@ -27,6 +27,19 @@ public enum ScalarSeriesKey: String, CaseIterable, Identifiable, Sendable, Codab
     case powerChargePercent
 
     public var id: String { rawValue }
+
+    public var category: MetricCategory {
+        switch self {
+        case .cpuUser, .cpuSystem: return .cpu
+        case .memoryUsedPercent: return .memory
+        case .gpuUtilization: return .gpu
+        case .thermalPeakCelsius: return .thermal
+        case .fanMaxRPM: return .fan
+        case .networkInBytesPerSec, .networkOutBytesPerSec: return .network
+        case .diskReadBytesPerSec, .diskWriteBytesPerSec: return .disk
+        case .powerWatts, .powerChargePercent: return .power
+        }
+    }
 }
 
 /// An in-memory, fixed-capacity ring buffer store per metric category holding the
@@ -47,6 +60,7 @@ public struct MetricsStore: Sendable, Equatable {
     private var buffers: [MetricCategory: RingBuffer<MetricReading>]
     private var scalarBuffers: [ScalarSeriesKey: RingBuffer<ScalarPoint>]
     private var connectionStatusBuffer: RingBuffer<ConnectionStatusPoint>
+    private var minuteSeries: [ScalarSeriesKey: MinuteSeries] = [:]
     public let defaultBufferCapacity: Int
     public let categoryCapacities: [MetricCategory: Int]
     public let scalarCapacity: Int
@@ -105,27 +119,27 @@ public struct MetricsStore: Sendable, Equatable {
     private mutating func recordScalarPoints(for reading: MetricReading) {
         switch reading {
         case .cpu(let s):
-            scalarBuffers[.cpuUser]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.user))
-            scalarBuffers[.cpuSystem]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.system))
+            record(.cpuUser, at: s.timestamp, s.value.user)
+            record(.cpuSystem, at: s.timestamp, s.value.system)
         case .memory(let s):
             if s.value.total > 0 {
                 let ratio = (Double(s.value.used) / Double(s.value.total)) * 100.0
-                scalarBuffers[.memoryUsedPercent]?.append(ScalarPoint(timestamp: s.timestamp, value: ratio))
+                record(.memoryUsedPercent, at: s.timestamp, ratio)
             }
         case .gpu(let s):
             if let u = s.value.utilization {
-                scalarBuffers[.gpuUtilization]?.append(ScalarPoint(timestamp: s.timestamp, value: u))
+                record(.gpuUtilization, at: s.timestamp, u)
             }
         case .thermal(let s):
             if let peak = s.value.peakTemperatureCelsius {
-                scalarBuffers[.thermalPeakCelsius]?.append(ScalarPoint(timestamp: s.timestamp, value: peak))
+                record(.thermalPeakCelsius, at: s.timestamp, peak)
             }
         case .fan(let s):
             let maxRPM = Double(s.value.fans.map(\.rpm).max() ?? 0)
-            scalarBuffers[.fanMaxRPM]?.append(ScalarPoint(timestamp: s.timestamp, value: maxRPM))
+            record(.fanMaxRPM, at: s.timestamp, maxRPM)
         case .network(let s):
-            scalarBuffers[.networkInBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.totalBytesInPerSec))
-            scalarBuffers[.networkOutBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.totalBytesOutPerSec))
+            record(.networkInBytesPerSec, at: s.timestamp, s.value.totalBytesInPerSec)
+            record(.networkOutBytesPerSec, at: s.timestamp, s.value.totalBytesOutPerSec)
             if let health = s.value.connectionHealth, !health.isProbing {
                 connectionStatusBuffer.append(
                     ConnectionStatusPoint(
@@ -139,19 +153,34 @@ public struct MetricsStore: Sendable, Equatable {
             }
         case .disk(let s):
             if let io = s.value.io {
-                scalarBuffers[.diskReadBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: io.bytesReadPerSec))
-                scalarBuffers[.diskWriteBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: io.bytesWrittenPerSec))
+                record(.diskReadBytesPerSec, at: s.timestamp, io.bytesReadPerSec)
+                record(.diskWriteBytesPerSec, at: s.timestamp, io.bytesWrittenPerSec)
             }
         case .power(let s):
             if let draw = s.value.powerDrawWatts {
-                scalarBuffers[.powerWatts]?.append(ScalarPoint(timestamp: s.timestamp, value: draw))
+                record(.powerWatts, at: s.timestamp, draw)
             }
             if let charge = s.value.charge {
-                scalarBuffers[.powerChargePercent]?.append(ScalarPoint(timestamp: s.timestamp, value: charge))
+                record(.powerChargePercent, at: s.timestamp, charge)
             }
         case .unavailable:
             break
         }
+    }
+
+    private mutating func record(_ key: ScalarSeriesKey, at timestamp: Date, _ value: Double) {
+        scalarBuffers[key]?.append(ScalarPoint(timestamp: timestamp, value: value))
+        minuteSeries[key, default: MinuteSeries()].add(timestamp: timestamp.timeIntervalSince1970, value: value)
+    }
+
+    /// Long-range history (up to 24 h since launch) from the one-minute buckets.
+    public func longHistory(
+        for key: ScalarSeriesKey,
+        duration: TimeInterval,
+        bucketWidth: TimeInterval,
+        referenceDate: Date = Date()
+    ) -> [BucketPoint] {
+        minuteSeries[key]?.buckets(duration: duration, bucketWidth: bucketWidth, referenceDate: referenceDate) ?? []
     }
 
     /// Appends multiple readings in chronological order.
@@ -591,6 +620,9 @@ public struct MetricsStore: Sendable, Equatable {
     /// Clears all readings stored for a specific category.
     public mutating func clear(category: MetricCategory) {
         buffers[category]?.clear()
+        for key in ScalarSeriesKey.allCases where key.category == category {
+            minuteSeries[key]?.clear()
+        }
         switch category {
         case .cpu:
             scalarBuffers[.cpuUser]?.clear()
@@ -625,5 +657,6 @@ public struct MetricsStore: Sendable, Equatable {
             scalarBuffers[key]?.clear()
         }
         connectionStatusBuffer.clear()
+        minuteSeries = [:]
     }
 }

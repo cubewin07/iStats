@@ -2,26 +2,31 @@ import SwiftUI
 import UniformTypeIdentifiers
 import iStatsCore
 
-/// Menu Bar Settings page: live preview strip, drag-to-reorder active widget list
-/// (synced with `⌘`-drag via `MenuBarOrdering.observedOrder` and `PreferencesStore.menuBarItems`),
-/// appearance mode selector, and catalog browser to add/remove widgets.
+/// Menu Bar tab: a live preview, then one draggable row per category with its monitoring switch,
+/// menu bar style and extras.
 public struct MenuBarSettingsView: View {
     @ObservedObject public var store: PreferencesStore
     @ObservedObject public var coordinator: MetricsCoordinator
 
-    @State private var selectedCatalogCategory: MetricCategory = .cpu
-    @State private var draggingItemID: String?
+    @State private var expanded: Set<MetricCategory>
+    @State private var dragging: MetricCategory?
 
     public init(
         store: PreferencesStore = .shared,
-        coordinator: MetricsCoordinator = .shared
+        coordinator: MetricsCoordinator = .shared,
+        focus: MetricCategory? = nil
     ) {
         self.store = store
         self.coordinator = coordinator
+        _expanded = State(initialValue: focus.map { [$0] } ?? [])
     }
 
     private var hasBattery: Bool {
         coordinator.latestPower?.value.hasBattery ?? true
+    }
+
+    private var hasFans: Bool {
+        !(coordinator.latestFan?.value.isFanless ?? false)
     }
 
     private var widgetOptions: WidgetOptions {
@@ -33,226 +38,288 @@ public struct MenuBarSettingsView: View {
         )
     }
 
+    /// Categories in menu bar order, then the ones without a widget.
+    var orderedCategories: [MetricCategory] {
+        var seen: [MetricCategory] = []
+        for item in store.menuBarItems where !seen.contains(item.category) {
+            seen.append(item.category)
+        }
+        let rest = MetricCategory.allCases.filter { !seen.contains($0) }
+        return (seen + rest).filter { hasFans || $0 != .fan }
+    }
+
     public var body: some View {
         Form {
             previewSection
-            activeWidgetsSection
-            addWidgetsSection
+            SwiftUI.Section {
+                ForEach(orderedCategories) { category in
+                    categoryRow(category)
+                        .onDrop(
+                            of: [UTType.text],
+                            delegate: CategoryReorderDropDelegate(target: category, dragging: $dragging) {
+                                moveCategory($0, before: $1)
+                            }
+                        )
+                }
+            } header: {
+                HStack {
+                    Text("Widgets")
+                    Spacer()
+                    Text("Menu bar")
+                        .frame(width: 170, alignment: .leading)
+                    Text("Monitor")
+                }
+            } footer: {
+                Text("Drag rows to reorder, or hold ⌘ and drag icons in the menu bar. Turning Monitor off also removes the category from Overview.")
+            }
         }
         .formStyle(.grouped)
     }
 
-    // MARK: - Live Menu Bar Preview
+    // MARK: - Preview
 
     private var previewSection: some View {
         SwiftUI.Section {
-            VStack(alignment: .leading, spacing: Instrument.Space.m) {
-                HStack {
-                    if store.isSamplingPaused {
-                        Label("Sampling Paused (Minimal Icon)", systemImage: "pause.circle.fill")
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(.orange)
-                        Spacer()
-                        Button("Resume") {
-                            coordinator.resumeSampling()
-                        }
-                        .controlSize(.small)
-                    } else {
-                        let count = store.activeMenuBarItems.count
-                        Text("\(count) \(count == 1 ? "widget" : "widgets") active")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Instrument.Space.s) {
-                        if store.isSamplingPaused {
-                            HStack(spacing: Instrument.Space.xs) {
-                                Image(systemName: "gauge.with.dots.needle.bottom.50percent")
-                                Text("Paused")
-                                    .font(.caption)
-                            }
-                            .padding(.horizontal, Instrument.Space.m)
-                            .padding(.vertical, Instrument.Space.xs)
-                            .background(Instrument.Surface.inset)
-                            .clipShape(RoundedRectangle(cornerRadius: Instrument.Radius.chip))
-                        } else if store.activeMenuBarItems.isEmpty {
-                            Text("No active menu bar widgets. Add one from the catalog below.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .padding(.vertical, Instrument.Space.xs)
-                        } else {
-                            ForEach(store.activeMenuBarItems) { item in
-                                WidgetPreview(
-                                    config: item,
-                                    snapshot: previewSnapshot(for: item),
-                                    options: widgetOptions,
-                                    scale: 2.0
-                                )
-                            }
-                        }
-                    }
-                    .padding(.vertical, Instrument.Space.xxs)
-                }
-                .padding(.horizontal, Instrument.Space.m)
-                .padding(.vertical, Instrument.Space.s)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Instrument.Surface.inset)
-                .clipShape(RoundedRectangle(cornerRadius: Instrument.Radius.control))
-
-                Picker("Widget color", selection: $store.menuBarAppearance) {
-                    ForEach(MenuBarAppearance.allCases) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
-                }
-                .accessibilityLabel("Menu bar widget color")
-            }
-        } header: {
-            Text("Menu Bar Preview")
-        } footer: {
-            Text("Hold ⌘ and drag icons in the macOS menu bar to reorder, or drag rows below. Both stay in sync.")
-        }
-    }
-
-    // MARK: - Active Widgets (Drag Reorder + Remove)
-
-    private var activeWidgetsSection: some View {
-        SwiftUI.Section {
-            if store.menuBarItems.isEmpty {
-                Text("No widgets configured.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(store.menuBarItems) { item in
-                    activeWidgetRow(item)
-                        .onDrag {
-                            draggingItemID = item.id
-                            return NSItemProvider(object: item.id as NSString)
-                        }
-                        .onDrop(
-                            of: [UTType.text],
-                            delegate: WidgetReorderDropDelegate(
-                                targetItemID: item.id,
-                                draggingItemID: $draggingItemID,
-                                onMove: { fromID, toID in
-                                    moveItem(id: fromID, beforeItemWithID: toID)
-                                }
-                            )
-                        )
-                }
-                .onMove(perform: moveItems)
-            }
-        } header: {
-            Text("Active Widgets")
-        } footer: {
-            Text("Drag rows to change their order. Removing all widgets shows the Overview menu bar icon.")
-        }
-    }
-
-    private func activeWidgetRow(_ item: MenuBarItemConfig) -> some View {
-        let isCategoryEnabled = store.isCategoryEnabled(item.category)
-        let title = item.category.identity.displayName(hasBattery: hasBattery)
-        let styleName = item.style.displayName(for: item.category, hasBattery: hasBattery)
-
-        return HStack(spacing: Instrument.Space.m) {
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-
-            WidgetPreview(
-                config: item,
-                snapshot: previewSnapshot(for: item),
-                options: widgetOptions,
-                scale: 2.0
-            )
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Instrument.Space.s) {
-                    Text(title)
-                        .font(.body.weight(.medium))
-                    Text(styleName)
-                        .font(.callout)
+            HStack(spacing: Instrument.Space.m) {
+                Spacer(minLength: 0)
+                if store.isSamplingPaused {
+                    Text("Sampling is paused")
                         .foregroundStyle(.secondary)
-                    if let source = item.source, item.category == .thermal {
-                        MetricSourceBadge(source: source)
+                    Button("Resume") { coordinator.resumeSampling() }
+                        .controlSize(.small)
+                } else if store.activeMenuBarItems.isEmpty {
+                    Image(systemName: "gauge.with.dots.needle.bottom.50percent")
+                    Text("No widgets: the iStats icon opens Overview")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Instrument.Space.m) {
+                            ForEach(store.activeMenuBarItems) { item in
+                                preview(item)
+                            }
+                        }
                     }
                 }
+            }
+            .frame(minHeight: 28)
 
-                if !isCategoryEnabled {
-                    Text("Hidden in menu bar (\(title) monitoring is off)")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+            Picker("Color", selection: $store.menuBarAppearance) {
+                ForEach(MenuBarAppearance.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
                 }
             }
+            .pickerStyle(.segmented)
 
-            Spacer()
-
-            Button {
-                moveItem(id: item.id, offset: -1)
-            } label: {
-                Image(systemName: "chevron.up")
-            }
-            .buttonStyle(.borderless)
-            .disabled(store.menuBarItems.first?.id == item.id)
-            .accessibilityLabel("Move \(title) \(styleName) left")
-
-            Button {
-                moveItem(id: item.id, offset: 1)
-            } label: {
-                Image(systemName: "chevron.down")
-            }
-            .buttonStyle(.borderless)
-            .disabled(store.menuBarItems.last?.id == item.id)
-            .accessibilityLabel("Move \(title) \(styleName) right")
-
-            Button(role: .destructive) {
-                removeItem(item)
-            } label: {
-                Image(systemName: "minus.circle")
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Remove \(title) \(styleName)")
-            .help("Remove from menu bar")
-        }
-        .padding(.vertical, 2)
-    }
-
-    // MARK: - Add Widgets via Catalog
-
-    private var addWidgetsSection: some View {
-        SwiftUI.Section {
-            Picker("Category", selection: $selectedCatalogCategory) {
-                ForEach(MetricCategory.allCases) { cat in
-                    Label(
-                        cat.identity.displayName(hasBattery: hasBattery),
-                        systemImage: cat.identity.symbol(hasBattery: hasBattery)
-                    )
-                    .tag(cat)
-                }
-            }
-            .accessibilityLabel("Catalog category")
-
-            WidgetCatalogView(
-                store: store,
-                category: selectedCatalogCategory,
-                hasBattery: hasBattery,
-                coordinator: coordinator,
-                showAppearanceControl: false
-            )
-            .padding(.vertical, Instrument.Space.xs)
-        } header: {
-            Text("Widget Catalog")
+            Toggle("Combine into one menu bar item", isOn: $store.menuBarCombined)
         }
     }
 
-    // MARK: - Actions & Reordering
+    private func preview(_ item: MenuBarItemConfig) -> some View {
+        WidgetPreview(config: item, snapshot: previewSnapshot(for: item), options: widgetOptions, scale: 2.0)
+    }
 
-    /// Moves items in `store.menuBarItems` and syncs active ordering cleanly.
-    public func moveItems(fromOffsets source: IndexSet, toOffset destination: Int) {
-        var updated = store.menuBarItems
-        updated.move(fromOffsets: source, toOffset: destination)
-        applyOrderedItems(updated)
+    // MARK: - Category Row
+
+    private func entries(for category: MetricCategory) -> [WidgetCatalogEntry] {
+        WidgetCatalog.entries(for: category, hasBattery: hasBattery)
+    }
+
+    private func categoryRow(_ category: MetricCategory) -> some View {
+        let name = category.identity.displayName(hasBattery: hasBattery)
+        let items = store.items(for: category)
+        let isOpen = expanded.contains(category)
+
+        return VStack(alignment: .leading, spacing: Instrument.Space.m) {
+            HStack(spacing: Instrument.Space.m) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.tertiary)
+                    .onDrag {
+                        dragging = category
+                        return NSItemProvider(object: category.rawValue as NSString)
+                    }
+                    .accessibilityHidden(true)
+                Button {
+                    if isOpen { expanded.remove(category) } else { expanded.insert(category) }
+                } label: {
+                    HStack(spacing: Instrument.Space.m) {
+                        Image(systemName: category.identity.symbol(hasBattery: hasBattery))
+                            .frame(width: 20)
+                            .foregroundStyle(.secondary)
+                        Text(name)
+                        Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(name) options")
+
+                Spacer()
+
+                styleMenu(category, items: items)
+                    .frame(width: 170, alignment: .leading)
+
+                Toggle("Monitor \(name)", isOn: Binding(
+                    get: { store.isCategoryEnabled(category) },
+                    set: { store.setCategory(category, isEnabled: $0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            if isOpen {
+                extras(category, items: items)
+                    .padding(.leading, 44)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func styleMenu(_ category: MetricCategory, items: [MenuBarItemConfig]) -> some View {
+        let title: String
+        switch items.count {
+        case 0: title = "Hidden"
+        case 1: title = items[0].style.displayName(for: category, hasBattery: hasBattery)
+        default: title = "\(items.count) widgets"
+        }
+        return Menu {
+            Button("Hidden") { setStyle(nil, for: category) }
+            Divider()
+            ForEach(entries(for: category)) { entry in
+                Button {
+                    setStyle(entry, for: category)
+                } label: {
+                    Label {
+                        Text(entry.title)
+                    } icon: {
+                        Image(nsImage: thumbnail(entry))
+                    }
+                    .labelStyle(.titleAndIcon)
+                }
+            }
+        } label: {
+            Text(title)
+        }
+        .disabled(!store.isCategoryEnabled(category))
+        .accessibilityLabel("Menu bar style for \(category.identity.displayName(hasBattery: hasBattery))")
+    }
+
+    private func thumbnail(_ entry: WidgetCatalogEntry) -> NSImage {
+        let config = entry.makeConfig()
+        let model = WidgetModel.make(config: config, snapshot: previewSnapshot(for: config), options: widgetOptions)
+        return MenuBarIconRenderer.image(for: model)
+    }
+
+    @ViewBuilder
+    private func extras(_ category: MetricCategory, items: [MenuBarItemConfig]) -> some View {
+        ForEach(items) { item in
+            HStack(spacing: Instrument.Space.m) {
+                preview(item)
+                Text(item.style.displayName(for: category, hasBattery: hasBattery))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if category == .thermal, item.source != nil {
+                    Picker("Sensor", selection: sourceBinding(item)) {
+                        ForEach(MetricSource.allCases.filter { $0 != .battery || hasBattery }) { source in
+                            Text(source.displayName).tag(source)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 130)
+                }
+                if item.style == .gauge || item.style == .sparkline {
+                    Toggle("Label", isOn: labelBinding(item))
+                        .controlSize(.small)
+                }
+                Button {
+                    removeItem(item)
+                } label: {
+                    Image(systemName: "minus.circle")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Remove widget")
+            }
+        }
+
+        if !items.isEmpty {
+            Menu("Add another widget") {
+                ForEach(entries(for: category)) { entry in
+                    Button(entry.title) { addItem(entry.makeConfig()) }
+                }
+            }
+            .fixedSize()
+        }
+
+        if category == .network {
+            let interfaces = (coordinator.latestNetwork?.value.interfaces ?? [])
+                .sorted { $0.interfaceName < $1.interfaceName }
+            Picker("Interface", selection: $store.networkInterfaceSelection) {
+                Text("Automatic").tag(String?.none)
+                ForEach(interfaces, id: \.interfaceName) { item in
+                    Text("\(item.interfaceName) (\(item.type.displayName))").tag(Optional(item.interfaceName))
+                }
+                if let saved = store.networkInterfaceSelection, !interfaces.contains(where: { $0.interfaceName == saved }) {
+                    Text("\(saved) (unavailable)").tag(Optional(saved))
+                }
+            }
+        }
+
+        if category == .fan {
+            Text("macOS manages fan speed automatically.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func sourceBinding(_ item: MenuBarItemConfig) -> Binding<MetricSource> {
+        Binding(
+            get: { item.source ?? .peak },
+            set: { source in
+                guard let index = store.menuBarItems.firstIndex(where: { $0.id == item.id }) else { return }
+                store.menuBarItems[index].source = source
+            }
+        )
+    }
+
+    private func labelBinding(_ item: MenuBarItemConfig) -> Binding<Bool> {
+        Binding(
+            get: { item.showLabel },
+            set: { value in
+                guard let index = store.menuBarItems.firstIndex(where: { $0.id == item.id }) else { return }
+                store.menuBarItems[index].showLabel = value
+            }
+        )
+    }
+
+    // MARK: - Actions
+
+    /// Replaces the category's widgets with one of `entry`'s style, keeping its place in the bar.
+    public func setStyle(_ entry: WidgetCatalogEntry?, for category: MetricCategory) {
+        var items = store.menuBarItems
+        let position = items.firstIndex { $0.category == category } ?? items.count
+        items.removeAll { $0.category == category }
+        if let entry {
+            items.insert(entry.makeConfig(), at: min(position, items.count))
+        }
+        store.menuBarItems = items
+    }
+
+    /// Moves every widget of `source` to where `target`'s widgets start.
+    public func moveCategory(_ source: MetricCategory, before target: MetricCategory) {
+        guard source != target else { return }
+        var items = store.menuBarItems
+        let from = items.firstIndex { $0.category == source }
+        let to = items.firstIndex { $0.category == target }
+        guard let from, let to else { return }
+        let moved = items.filter { $0.category == source }
+        items.removeAll { $0.category == source }
+        let anchor = items.firstIndex { $0.category == target } ?? items.count
+        // Moving rightwards lands after the target, so a row can reach the end of the list.
+        let width = items.filter { $0.category == target }.count
+        items.insert(contentsOf: moved, at: from < to ? anchor + width : anchor)
+        applyOrderedItems(items)
     }
 
     /// Moves a single item before `targetID`.
@@ -268,35 +335,17 @@ public struct MenuBarSettingsView: View {
         applyOrderedItems(updated)
     }
 
-    /// Moves a single item by `offset` (-1 or +1) in the menu bar order.
-    public func moveItem(id: String, offset: Int) {
-        guard let idx = store.menuBarItems.firstIndex(where: { $0.id == id }) else { return }
-        let target = idx + offset
-        guard target >= 0 && target < store.menuBarItems.count else { return }
-        var updated = store.menuBarItems
-        let moved = updated.remove(at: idx)
-        updated.insert(moved, at: target)
-        applyOrderedItems(updated)
-    }
-
     private func applyOrderedItems(_ updated: [MenuBarItemConfig]) {
         let activeIds = updated.filter { store.isCategoryEnabled($0.category) }.map(\.id)
+        store.menuBarItems = updated
         if !store.isSamplingPaused, activeIds.count == store.activeMenuBarItems.count {
-            store.menuBarItems = updated
             store.setActiveMenuBarOrder(activeIds)
-        } else {
-            store.menuBarItems = updated
         }
     }
 
     /// Removes `item` from the menu bar configuration.
     public func removeItem(_ item: MenuBarItemConfig) {
-        store.setItemEnabled(
-            category: item.category,
-            style: item.style,
-            source: item.source,
-            isEnabled: false
-        )
+        store.setItemEnabled(category: item.category, style: item.style, source: item.source, isEnabled: false)
     }
 
     /// Adds a catalog widget configuration to the menu bar.
@@ -326,25 +375,24 @@ public struct MenuBarSettingsView: View {
         if hasLive {
             return MenuBarIconRenderer.snapshot(config: config, coordinator: coordinator)
         }
-        if let entry = WidgetCatalog.entry(for: config.category, style: config.style, hasBattery: hasBattery) {
-            return entry.sampleSnapshot(hasBattery: hasBattery)
-        }
-        return WidgetCatalog.defaultEntry(for: config.category, hasBattery: hasBattery).sampleSnapshot(hasBattery: hasBattery)
+        let entry = WidgetCatalog.entry(for: config.category, style: config.style, hasBattery: hasBattery)
+            ?? WidgetCatalog.defaultEntry(for: config.category, hasBattery: hasBattery)
+        return entry.sampleSnapshot(hasBattery: hasBattery)
     }
 }
 
-private struct WidgetReorderDropDelegate: DropDelegate {
-    let targetItemID: String
-    @Binding var draggingItemID: String?
-    let onMove: (String, String) -> Void
+private struct CategoryReorderDropDelegate: DropDelegate {
+    let target: MetricCategory
+    @Binding var dragging: MetricCategory?
+    let onMove: (MetricCategory, MetricCategory) -> Void
 
     func dropEntered(info: DropInfo) {
-        guard let draggingItemID, draggingItemID != targetItemID else { return }
-        onMove(draggingItemID, targetItemID)
+        guard let dragging, dragging != target else { return }
+        onMove(dragging, target)
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        draggingItemID = nil
+        dragging = nil
         return true
     }
 

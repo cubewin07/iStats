@@ -56,7 +56,7 @@ final class PreferencesMigrationTests: XCTestCase {
         XCTAssertEqual(result.toVersion, PreferencesMigration.currentVersion)
         XCTAssertTrue(result.didMigrate)
         XCTAssertTrue(result.isExistingUser)
-        XCTAssertEqual(defaults.integer(forKey: PreferencesStore.Keys.schemaVersion), 2)
+        XCTAssertEqual(defaults.integer(forKey: PreferencesStore.Keys.schemaVersion), 3)
         XCTAssertTrue(defaults.bool(forKey: PreferencesStore.Keys.hasCompletedOnboarding))
 
         // Dead keys removed, unknown keys and untouched settings preserved.
@@ -64,7 +64,7 @@ final class PreferencesMigrationTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "iStats.widgetPopoverStyles"))
         XCTAssertEqual(defaults.bool(forKey: "iStats.someFutureKey"), true)
         XCTAssertEqual(defaults.double(forKey: PreferencesStore.Keys.refreshInterval), 5.0)
-        XCTAssertEqual(defaults.dictionary(forKey: PreferencesStore.Keys.categoryLastTabs) as? [String: String], ["cpu": "history"])
+        XCTAssertNil(defaults.object(forKey: PreferencesStore.Keys.categoryLastTabs), "v3 drops tab memory")
 
         // Alert rules built from legacy keys; legacy keys remain readable.
         let rules = try! JSONDecoder().decode([AlertRule].self, from: defaults.data(forKey: PreferencesStore.Keys.alertRules)!)
@@ -101,7 +101,7 @@ final class PreferencesMigrationTests: XCTestCase {
     func testFreshInstallIsNotMarkedOnboarded() {
         let result = PreferencesMigration.migrate(defaults: defaults)
         XCTAssertFalse(result.isExistingUser)
-        XCTAssertEqual(defaults.integer(forKey: PreferencesStore.Keys.schemaVersion), 2)
+        XCTAssertEqual(defaults.integer(forKey: PreferencesStore.Keys.schemaVersion), 3)
         XCTAssertFalse(defaults.bool(forKey: PreferencesStore.Keys.hasCompletedOnboarding))
         XCTAssertFalse(PreferencesStore(userDefaults: defaults).hasCompletedOnboarding)
     }
@@ -144,7 +144,7 @@ final class PreferencesMigrationTests: XCTestCase {
         XCTAssertEqual(store.alertRule(for: .batteryLow).threshold, 10)
         XCTAssertEqual(store.alertRule(for: .cpu).cooldownSeconds, 900)
         XCTAssertEqual(store.pinnedOrigin(for: MetricCategory.cpu), CGPoint(x: 100, y: 200))
-        XCTAssertEqual(store.lastSelectedTab(for: .cpu), .history)
+        XCTAssertNil(store.lastSelectedTab(for: .cpu))
 
         XCTAssertEqual(store.menuBarItems.map(\.id), ["cpu.bar", "memory.gauge", "network.throughput"])
         XCTAssertEqual(store.menuBarItems[0].popover?.openingTab, .detail)

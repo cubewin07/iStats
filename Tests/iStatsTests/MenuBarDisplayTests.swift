@@ -163,8 +163,8 @@ final class MenuBarDisplayTests: XCTestCase {
 
     func testCategoryPopoverInstantiation() {
         for category in MetricCategory.allCases {
-            let view = PanelFactory.makeCategoryPanelView(
-                category: category,
+            let view = PanelFactory.makePanelView(
+                destination: .category(category),
                 coordinator: .shared,
                 preferences: .shared
             )
