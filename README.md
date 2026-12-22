@@ -1,4 +1,8 @@
-# iStats
+<p align="center">
+  <img src="iStats/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" height="128" alt="iStats app icon: a small beige computer glancing sideways">
+</p>
+
+<h1 align="center">iStats</h1>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square&logo=apple" alt="macOS 13.0+">
@@ -121,7 +125,12 @@ iStats/
 │       ├── MenuBarItemConfig.swift     # Menu bar widget definitions & styles
 │       ├── Units.swift                 # Unit formatting & localization
 │       └── PreferencesStore.swift      # User settings persistence
+├── scripts/
+│   ├── make-app-icon.swift             # Draws the app icon at every size
+│   ├── package-release.sh              # Packages and signs a release
+│   └── ed25519-tool.swift              # Update signing helper
 ├── iStats/
+│   ├── Assets.xcassets/                # App icon (generated)
 │   ├── App/                            # Application layer
 │   │   ├── iStatsApp.swift             # SwiftUI App lifecycle
 │   │   ├── AppDelegate.swift           # AppKit application delegate
@@ -186,6 +195,17 @@ xcodebuild -scheme iStatsApp -configuration Debug build
 
 # Run complete test suite (190 tests)
 xcodebuild test -scheme iStatsApp -destination 'platform=macOS'
+```
+
+### App Icon
+The icon is drawn in code by [`scripts/make-app-icon.swift`](./scripts/make-app-icon.swift). Edit the colors or shapes there instead of the PNG files, then rebuild the app:
+
+```bash
+# Regenerate every size in AppIcon.appiconset
+swift scripts/make-app-icon.swift
+
+# Preview all sizes on light and dark without changing the app
+swift scripts/make-app-icon.swift --preview /tmp/icon-preview.png
 ```
 
 ---
