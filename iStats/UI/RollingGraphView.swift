@@ -10,6 +10,13 @@ public struct RollingGraphView: View {
     public let capacity: Int
     public let height: CGFloat
     public let showGrid: Bool
+    public let showsBackground: Bool
+    public let fillsArea: Bool
+    /// Sample to mark with a vertical rule and dot, such as the one under the pointer.
+    public let highlightedIndex: Int?
+
+    /// Space between the graph's edge and its plotting area.
+    static let inset: CGFloat = 3
 
     public init(
         values: [Double],
@@ -18,7 +25,10 @@ public struct RollingGraphView: View {
         tintColor: Color = .blue,
         capacity: Int = 60,
         height: CGFloat = 44,
-        showGrid: Bool = true
+        showGrid: Bool = true,
+        showsBackground: Bool = true,
+        fillsArea: Bool = true,
+        highlightedIndex: Int? = nil
     ) {
         self.values = values
         self.minValue = minValue
@@ -27,17 +37,17 @@ public struct RollingGraphView: View {
         self.capacity = max(capacity, 2)
         self.height = height
         self.showGrid = showGrid
+        self.showsBackground = showsBackground
+        self.fillsArea = fillsArea
+        self.highlightedIndex = highlightedIndex
     }
 
     public var body: some View {
         ZStack {
-            // Background container with dark glass styling
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.55))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-                )
+            if showsBackground {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.primary.opacity(0.04))
+            }
 
             if showGrid {
                 gridLines
@@ -50,44 +60,31 @@ public struct RollingGraphView: View {
                 let points = calculatePoints(width: width, height: h)
 
                 if points.count >= 2 {
-                    // Filled Area with glowing vertical gradient
-                    fillPath(points: points, height: h)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    tintColor.opacity(0.38),
-                                    tintColor.opacity(0.12),
-                                    tintColor.opacity(0.01)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
+                    if fillsArea {
+                        fillPath(points: points, height: h)
+                            .fill(
+                                LinearGradient(
+                                    colors: [tintColor.opacity(0.28), tintColor.opacity(0.03)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
                             )
-                        )
-
-                    // Line Stroke
-                    strokePath(points: points)
-                        .stroke(
-                            LinearGradient(
-                                colors: [tintColor.opacity(0.85), tintColor],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            ),
-                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
-                        )
-
-                    // Latest Value Dot & Glow Ring
-                    if let last = points.last {
-                        ZStack {
-                            Circle()
-                                .stroke(tintColor.opacity(0.4), lineWidth: 2)
-                                .frame(width: 7, height: 7)
-                            Circle()
-                                .fill(tintColor)
-                                .frame(width: 3.5, height: 3.5)
-                        }
-                        .position(last)
                     }
-                } else {
+
+                    strokePath(points: points)
+                        .stroke(tintColor, style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+
+                    if let index = highlightedIndex, points.indices.contains(index) {
+                        Path { path in
+                            path.move(to: CGPoint(x: points[index].x, y: 0))
+                            path.addLine(to: CGPoint(x: points[index].x, y: h))
+                        }
+                        .stroke(Color.primary.opacity(0.35), lineWidth: 1)
+                        marker(at: points[index])
+                    } else if let last = points.last {
+                        marker(at: last)
+                    }
+                } else if showsBackground {
                     // Baseline placeholder
                     Path { path in
                         path.move(to: CGPoint(x: 4, y: h - 3))
@@ -96,10 +93,18 @@ public struct RollingGraphView: View {
                     .stroke(Color.secondary.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
             }
-            .padding(3)
+            .padding(Self.inset)
         }
         .frame(height: height)
         .clipped()
+    }
+
+    private func marker(at point: CGPoint) -> some View {
+        Circle()
+            .fill(tintColor)
+            .frame(width: 6, height: 6)
+            .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+            .position(point)
     }
 
     // MARK: - Grid Lines

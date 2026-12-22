@@ -1,16 +1,11 @@
 import SwiftUI
 import iStatsCore
 
-/// A Fans & Cooling metrics card view:
-/// 1. Rotating Fan Blades Illustration (% of max speed mapping)
-/// 2. Primary fan speed / % of max hero with prominent font
-/// 3. 60-sample RPM history sparkline & collapsible diagnostics.
+/// Fan overview: speed, how hard the fans are working, trend and each fan.
 public struct FanSummaryView: View {
     public let sample: FanSample?
     public let history: [Sample<FanSample>]
     public let refreshInterval: TimeInterval
-
-    @State private var isDetailsExpanded: Bool = false
 
     public init(sample: FanSample? = nil, history: [Sample<FanSample>] = [], refreshInterval: TimeInterval = 2.0) {
         self.sample = sample
@@ -18,175 +13,145 @@ public struct FanSummaryView: View {
         self.refreshInterval = refreshInterval
     }
 
-    private var verdict: MetricVerdict {
-        VerdictEvaluator.evaluateFan(sample)
-    }
-
-    private var primaryFan: FanReading? {
-        sample?.fans.first
-    }
-
-    private var historyRPMs: [Double] {
-        history.compactMap { hist in
-            let fans = hist.value.fans
-            guard !fans.isEmpty else { return nil }
-            return Double(fans.map(\.rpm).max() ?? 0)
-        }
-    }
-
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // MARK: - Hero Row: Fan Blades + Fan Speed Metrics
-            HStack(alignment: .center, spacing: 14) {
-                // Live Rotating Fan Blades Illustration
-                FanBladesIllustrationView(sample: sample, size: 68)
-
-                // High-Readability Fan Speed Metrics
-                VStack(alignment: .leading, spacing: 3) {
-                    if let sample = sample {
-                        if sample.isFanless {
-                            Text("Passive Cooling")
-                                .font(.system(size: 20, weight: .bold, design: .rounded))
-                                .foregroundColor(.green)
-
-                            Text("No mechanical fans")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
-                        } else {
-                            // Primary % of Max or RPM Hero
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Text(verdict.primaryValue)
-                                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                                    .foregroundColor(.primary)
-
-                                Text("cooling effort")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.secondary)
-                            }
-
-                            // Secondary RPM & Fan Count
-                            if let sec = verdict.secondaryValue {
-                                Text(sec)
-                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(.secondary)
-                            }
-
-                            Text("Automatic Firmware Control")
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundColor(.secondary.opacity(0.85))
-                        }
-                    } else {
-                        Text("Sampling cooling telemetry...")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(.secondary)
-                    }
+        VStack(alignment: .leading, spacing: PopoverMetrics.sectionSpacing) {
+            if let sample = sample {
+                if let fastest = sample.fastest {
+                    FanHero(sample: sample, fastest: fastest, illustrationSize: 60)
+                        .popoverCard()
+                    FanTrendCard(sample: sample, history: history, interval: refreshInterval)
+                    FanMeterList(sample: sample)
+                    FanControlRow()
+                } else {
+                    FanlessCard()
                 }
-
-                Spacer(minLength: 0)
-            }
-
-            // MARK: - 60-Sample Fan Speed History Sparkline (if has fans)
-            if let sample = sample, !sample.isFanless, !historyRPMs.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    let maxRange = Double(sample.fans.compactMap(\.maxRPM).max() ?? 6000)
-
-                    RollingGraphView(
-                        values: historyRPMs,
-                        minValue: 0.0,
-                        maxValue: maxRange,
-                        tintColor: verdict.level.color,
-                        capacity: 60,
-                        height: 44,
-                        showGrid: true
-                    )
-
-                    HStack {
-                        Text("last \(Units.formatHistoryDuration(sampleCount: 60, interval: refreshInterval))")
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundColor(.secondary)
-
-                        Spacer()
-
-                        if let maxHist = historyRPMs.max() {
-                            Text(String(format: "peak %.0f RPM", maxHist))
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    .padding(.horizontal, 2)
-                }
-            }
-
-            // MARK: - Collapsible Diagnostics (Per-Fan Hardware Ranges)
-            if let sample = sample, !sample.isFanless, !sample.fans.isEmpty {
-                CollapsibleSection(
-                    title: "Fans",
-                    count: sample.fans.count,
-                    isExpanded: $isDetailsExpanded
-                ) {
-                    diagnosticsContent(sample: sample)
-                }
-                .padding(.horizontal, 4)
+            } else {
+                PopoverEmptyState(systemName: MetricCategory.fan.popoverIconName, title: "Waiting for the first fan reading")
             }
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-        )
+    }
+}
+
+// MARK: - Shared Fan Pieces
+
+extension FanReading {
+    /// Position between the fan's slowest and fastest speed, 0...1. `nil` when the Mac does not
+    /// report a maximum, because there is nothing honest to compare against.
+    var effort: Double? {
+        guard let maxRPM = maxRPM, maxRPM > 0 else { return nil }
+        let floor = minRPM ?? 0
+        guard maxRPM > floor else { return min(Double(rpm) / Double(maxRPM), 1) }
+        return min(max(Double(rpm - floor) / Double(maxRPM - floor), 0), 1)
+    }
+}
+
+extension FanReading {
+    /// Whole percent, truncated like the fan verdict so both always show the same number.
+    var effortText: String? {
+        effort.map { "\(Int($0 * 100))%" }
+    }
+}
+
+extension FanSample {
+    var fastest: FanReading? {
+        fans.max { $0.rpm < $1.rpm }
+    }
+}
+
+struct FanHero: View {
+    let sample: FanSample
+    let fastest: FanReading
+    let illustrationSize: CGFloat
+
+    private var detail: String {
+        if fastest.rpm == 0 { return "Fans are stopped" }
+        guard let effort = fastest.effortText else { return "Maximum speed not reported" }
+        return "\(effort) of the way to full speed"
     }
 
-    // MARK: - Diagnostics Content
+    var body: some View {
+        HeroReadout(
+            label: sample.fans.count > 1 ? "Fastest fan" : "Fan speed",
+            value: Units.formatRPM(fastest.rpm),
+            detail: detail
+        ) {
+            FanBladesIllustrationView(sample: sample, size: illustrationSize)
+        }
+    }
+}
 
-    @ViewBuilder
-    private func diagnosticsContent(sample: FanSample) -> some View {
-        VStack(spacing: 4) {
-            ForEach(sample.fans, id: \.name) { fan in
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(fan.name)
-                            .font(.system(size: 9.5, weight: .medium))
-                            .foregroundColor(.primary)
+struct FanTrendCard: View {
+    let sample: FanSample
+    let history: [Sample<FanSample>]
+    let interval: TimeInterval
+    var height: CGFloat = 56
 
-                        if let minR = fan.minRPM, let maxR = fan.maxRPM {
-                            Text("Range: \(minR)–\(maxR) RPM")
-                                .font(.system(size: 8, weight: .regular, design: .monospaced))
-                                .foregroundColor(.secondary)
-                        }
-                    }
+    private static let colors = [PopoverPalette.series1, PopoverPalette.series2, PopoverPalette.series3, PopoverPalette.series4]
 
-                    Spacer()
+    private var series: [TrendSeries] {
+        // More than four lines stop being readable, so larger sets show the fastest fan only.
+        guard (2...Self.colors.count).contains(sample.fans.count) else {
+            return [TrendSeries("Speed", points: history.trend { $0.fastest.map { Double($0.rpm) } }, color: Self.colors[0])]
+        }
+        return sample.fans.enumerated().map { index, fan in
+            TrendSeries(
+                fan.name,
+                points: history.trend { $0.fans.indices.contains(index) ? Double($0.fans[index].rpm) : nil },
+                color: Self.colors[index]
+            )
+        }
+    }
 
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text("\(fan.rpm) RPM")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundColor(.primary)
+    var body: some View {
+        let series = self.series
+        let maximum = sample.fans.compactMap(\.maxRPM).max().map(Double.init)
+        TrendCard(
+            "Fan speed",
+            series: series,
+            range: maximum.map { 0...max($0, 1) } ?? TrendCard.autoRange(series, floor: 1000),
+            interval: interval,
+            height: height,
+            format: { Units.formatRPM(Int($0)) }
+        )
+    }
+}
 
-                        if let minR = fan.minRPM, let maxR = fan.maxRPM, maxR > minR {
-                            let pct = Swift.max(0.0, Swift.min(100.0, Double(fan.rpm - minR) / Double(maxR - minR) * 100.0))
-                            Text(String(format: "%.0f%% effort", pct))
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundColor(.secondary)
-                        } else if let maxR = fan.maxRPM, maxR > 0 {
-                            let pct = Double(fan.rpm) / Double(maxR) * 100.0
-                            Text(String(format: "%.0f%%", pct))
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundColor(.secondary)
-                        }
-                    }
+/// A meter per fan between its own slowest and fastest speed.
+struct FanMeterList: View {
+    let sample: FanSample
+
+    var body: some View {
+        BoundedList(count: sample.fans.count, rowHeight: 48) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(sample.fans.enumerated()), id: \.offset) { _, fan in
+                    MeterRow(
+                        fan.name,
+                        value: Units.formatRPM(fan.rpm),
+                        detail: Units.formatFanBounds(min: fan.minRPM, max: fan.maxRPM),
+                        fraction: fan.effort,
+                        color: PopoverPalette.series1
+                    )
                 }
-                .padding(.vertical, 2)
-                .padding(.horizontal, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.secondary.opacity(0.04))
-                )
             }
         }
-        .padding(.top, 4)
+        .popoverCard()
+    }
+}
+
+struct FanControlRow: View {
+    var body: some View {
+        KeyValueRow("Speed control", value: "Automatic, by macOS")
+            .popoverCard()
+            .help(FanControlPolicy.readOnlyExplanation)
+    }
+}
+
+struct FanlessCard: View {
+    var body: some View {
+        PopoverEmptyState(
+            systemName: "leaf.fill",
+            title: "This Mac has no fans",
+            message: "It cools itself silently through its case, so there is no fan speed to show."
+        )
     }
 }

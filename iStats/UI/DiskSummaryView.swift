@@ -1,17 +1,13 @@
 import SwiftUI
+import AppKit
 import iStatsCore
 
-/// A Disk metrics card view:
-/// 1. Boot volume Storage Reservoir Tank + Large free space hero
-/// 2. Live Read/Write speed cards + 60-sample I/O sparkline
-/// 3. Collapsible diagnostics (IOPS, additional mounted backup/external volumes).
+/// Disk overview: free space, activity, trend and each volume.
 public struct DiskSummaryView: View {
     public let sample: DiskSample?
     public let history: [Sample<DiskSample>]
     public let byteStandard: Units.ByteUnitStandard
     public let refreshInterval: TimeInterval
-
-    @State private var isVolumesExpanded: Bool = false
 
     public init(
         sample: DiskSample? = nil,
@@ -25,253 +21,199 @@ public struct DiskSummaryView: View {
         self.refreshInterval = refreshInterval
     }
 
-    private var verdict: MetricVerdict {
-        VerdictEvaluator.evaluateDisk(sample, standard: byteStandard)
-    }
-
-    private var bootVolume: VolumeCapacity? {
-        sample?.volumes.first(where: { $0.mountPoint == "/" }) ?? sample?.volumes.first
-    }
-
-    private var historyReadRates: [Double] {
-        history.map { $0.value.io?.bytesReadPerSec ?? 0.0 }
-    }
-
-    private var historyWriteRates: [Double] {
-        history.map { $0.value.io?.bytesWrittenPerSec ?? 0.0 }
-    }
-
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // MARK: - Boot Volume Capacity Hero
-            HStack(alignment: .center, spacing: 14) {
-                // Live Storage Tank Illustration
-                DiskStorageTankIllustrationView(
-                    sample: sample,
-                    byteStandard: byteStandard,
-                    width: 38,
-                    height: 64
-                )
-
-                // High-Readability Capacity Metrics
-                VStack(alignment: .leading, spacing: 3) {
-                    if let vol = bootVolume {
-                        // Large Free Space Hero
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(Units.formatBytes(vol.free, standard: byteStandard, fractionDigits: 0))
-                                .font(.system(size: 26, weight: .bold, design: .rounded))
-                                .foregroundColor(.primary)
-
-                            Text("free")
-                                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                .foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: PopoverMetrics.sectionSpacing) {
+            if let sample = sample {
+                if let volume = sample.bootVolume {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HeroReadout(
+                            label: "Free on \(volume.name)",
+                            value: volume.freeText(byteStandard),
+                            detail: volume.usageText(standard: byteStandard)
+                        ) {
+                            DiskStorageTankIllustrationView(sample: sample, byteStandard: byteStandard, width: 36, height: 58)
                         }
+                        LevelMeter(fraction: volume.usedFraction, color: volume.fillColor)
+                    }
+                    .popoverCard()
+                }
 
-                        // Used of Total & Used %
-                        let usedPct = vol.total > 0 ? (Double(vol.used) / Double(vol.total)) * 100.0 : 0.0
-                        Text("Used \(Units.formatBytes(vol.used, standard: byteStandard, fractionDigits: 0)) of \(Units.formatBytes(vol.total, standard: byteStandard, fractionDigits: 0)) (\(String(format: "%.0f%%", usedPct)))")
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.secondary)
+                DiskActivityTiles(sample: sample, byteStandard: byteStandard)
 
-                        // Volume Name & Mount
-                        Text("\(vol.name) · \(vol.mountPoint)")
-                            .font(.system(size: 9.5, weight: .medium))
-                            .foregroundColor(.secondary.opacity(0.85))
-                    } else {
-                        Text("Sampling storage...")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(.secondary)
+                if sample.io != nil {
+                    DiskTrendCard(history: history, interval: refreshInterval, byteStandard: byteStandard)
+                }
+
+                if sample.volumes.count > 1 {
+                    CollapsibleSection(title: "Volumes", count: sample.volumes.count) {
+                        VolumeList(volumes: sample.volumes, byteStandard: byteStandard)
                     }
                 }
-
-                Spacer(minLength: 0)
-            }
-
-            // MARK: - Live I/O Activity Cards (Read & Write)
-            if let io = sample?.io {
-                HStack(spacing: 8) {
-                    ioRateCard(title: "Read", rate: io.bytesReadPerSec, icon: "arrow.down", color: .cyan)
-                    ioRateCard(title: "Write", rate: io.bytesWrittenPerSec, icon: "arrow.up", color: .orange)
-                }
-
-                // 60-Sample Dual Read/Write Sparkline
-                VStack(alignment: .leading, spacing: 4) {
-                    DualTraceRollingGraphView(
-                        primaryValues: historyReadRates,
-                        secondaryValues: historyWriteRates,
-                        primaryColor: .cyan,
-                        secondaryColor: .orange,
-                        primaryLabel: "Read",
-                        secondaryLabel: "Write",
-                        height: 40,
-                        capacity: 60
-                    )
-
-                    HStack {
-                        HStack(spacing: 8) {
-                            HStack(spacing: 3) {
-                                Circle().fill(Color.cyan).frame(width: 5, height: 5)
-                                Text("Read")
-                                    .font(.system(size: 8.5, weight: .medium))
-                                    .foregroundColor(.secondary)
-                            }
-                            HStack(spacing: 3) {
-                                Circle().fill(Color.orange).frame(width: 5, height: 5)
-                                Text("Write")
-                                    .font(.system(size: 8.5, weight: .medium))
-                                    .foregroundColor(.secondary)
-                            }
-                            Text("· last \(Units.formatHistoryDuration(sampleCount: 60, interval: refreshInterval))")
-                                .font(.system(size: 8.5, weight: .medium))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        let peakR = historyReadRates.max() ?? 0
-                        let peakW = historyWriteRates.max() ?? 0
-                        HStack(spacing: 5) {
-                            Text("Peak:")
-                                .font(.system(size: 8.5, weight: .medium))
-                                .foregroundColor(.secondary)
-                            Text("R:" + Units.formatDiskRate(peakR, standard: byteStandard))
-                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(.cyan)
-                            Text("W:" + Units.formatDiskRate(peakW, standard: byteStandard))
-                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(.orange)
-                        }
-                    }
-                    .padding(.horizontal, 2)
-                }
-            }
-
-            // MARK: - Collapsible Diagnostics (All Mounted Volumes & IOPS)
-            if let sample = sample, !sample.volumes.isEmpty {
-                CollapsibleSection(
-                    title: "Volumes",
-                    count: sample.volumes.count,
-                    isExpanded: $isVolumesExpanded
-                ) {
-                    diagnosticsContent(sample: sample)
-                }
-                .padding(.horizontal, 4)
+            } else {
+                PopoverEmptyState(systemName: MetricCategory.disk.popoverIconName, title: "Waiting for the first disk reading")
             }
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-        )
+    }
+}
+
+// MARK: - Shared Disk Pieces
+
+extension DiskSample {
+    var bootVolume: VolumeCapacity? {
+        volumes.first { $0.mountPoint == "/" } ?? volumes.first
+    }
+}
+
+extension VolumeCapacity {
+    var usedFraction: Double? {
+        total > 0 ? Double(used) / Double(total) : nil
     }
 
-    // MARK: - I/O Rate Card
+    /// Same thresholds as the disk verdict: 85% is getting full, 95% is nearly out of space.
+    var fillLevel: StatusLevel {
+        guard let fraction = usedFraction else { return .fine }
+        if fraction >= 0.95 { return .critical }
+        if fraction >= 0.85 { return .elevated }
+        return .fine
+    }
 
-    private func ioRateCard(title: String, rate: Double, icon: String, color: Color) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 9, weight: .bold))
-                .foregroundColor(color)
+    /// Neutral series color until space runs low, then the status color.
+    var fillColor: Color {
+        fillLevel == .fine ? PopoverPalette.series1 : fillLevel.fillColor
+    }
 
-            VStack(alignment: .leading, spacing: 0.5) {
-                Text(title)
-                    .font(.system(size: 8.5, weight: .medium))
+    /// Whole gigabytes, but two decimals from a terabyte up, where rounding would hide
+    /// hundreds of gigabytes.
+    static func size(_ bytes: UInt64, _ standard: Units.ByteUnitStandard) -> String {
+        Units.formatBytes(bytes, standard: standard, fractionDigits: bytes >= 1_000_000_000_000 ? 2 : 0)
+    }
+
+    func freeText(_ standard: Units.ByteUnitStandard) -> String {
+        Self.size(free, standard)
+    }
+
+    func usageText(standard: Units.ByteUnitStandard) -> String {
+        let sizes = "\(Self.size(used, standard)) of \(Self.size(total, standard)) used"
+        return usedFraction.map { "\(sizes) (\(PopoverFormat.percent($0 * 100)))" } ?? sizes
+    }
+}
+
+/// Read and write speed with operation counts.
+struct DiskActivityTiles: View {
+    let sample: DiskSample
+    let byteStandard: Units.ByteUnitStandard
+
+    private func operations(_ rate: Double) -> String {
+        String(format: "%.0f operations/s", rate)
+    }
+
+    var body: some View {
+        StatTileRow {
+            StatTile(
+                "Read",
+                value: sample.io.map { Units.formatDiskRate($0.bytesReadPerSec, standard: byteStandard, fractionDigits: 1) },
+                detail: sample.io.map { operations($0.readOpsPerSec) },
+                swatch: PopoverPalette.series1
+            )
+            StatTile(
+                "Write",
+                value: sample.io.map { Units.formatDiskRate($0.bytesWrittenPerSec, standard: byteStandard, fractionDigits: 1) },
+                detail: sample.io.map { operations($0.writeOpsPerSec) },
+                swatch: PopoverPalette.series2
+            )
+        }
+    }
+}
+
+struct DiskTrendCard: View {
+    let history: [Sample<DiskSample>]
+    let interval: TimeInterval
+    let byteStandard: Units.ByteUnitStandard
+    var height: CGFloat = 56
+
+    var body: some View {
+        let series = [
+            TrendSeries("Read", points: history.trend { $0.io?.bytesReadPerSec }, color: PopoverPalette.series1),
+            TrendSeries("Write", points: history.trend { $0.io?.bytesWrittenPerSec }, color: PopoverPalette.series2)
+        ]
+        TrendCard(
+            "Disk activity",
+            series: series,
+            range: TrendCard.autoRange(series, floor: 100_000),
+            interval: interval,
+            height: height,
+            format: { [byteStandard] in Units.formatDiskRate($0, standard: byteStandard, fractionDigits: 1) }
+        )
+    }
+}
+
+/// Every volume with its fill level. Click one to open it in Finder.
+struct VolumeList: View {
+    let volumes: [VolumeCapacity]
+    let byteStandard: Units.ByteUnitStandard
+
+    var body: some View {
+        BoundedList(count: volumes.count, rowHeight: 52) {
+            VStack(spacing: 4) {
+                ForEach(volumes, id: \.mountPoint) { volume in
+                    VolumeRow(volume: volume, byteStandard: byteStandard)
+                }
+            }
+        }
+        .popoverCard(padding: 6)
+    }
+}
+
+private struct VolumeRow: View {
+    let volume: VolumeCapacity
+    let byteStandard: Units.ByteUnitStandard
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button {
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: volume.mountPoint)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(volume.name)
+                        .font(PopoverFont.section)
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if volume.fillLevel != .fine {
+                        Image(systemName: volume.fillLevel.iconName)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(volume.fillLevel.textColor)
+                    }
+                    Spacer(minLength: 4)
+                    Text("\(volume.freeText(byteStandard)) free")
+                        .font(PopoverFont.rowValue)
+                        .foregroundColor(.primary)
+                        .layoutPriority(1)
+                    Image(systemName: "arrow.up.forward.square")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                        .opacity(isHovering ? 1 : 0.45)
+                }
+                LevelMeter(fraction: volume.usedFraction, color: volume.fillColor)
+                Text(volume.usageText(standard: byteStandard))
+                    .font(PopoverFont.caption)
                     .foregroundColor(.secondary)
-
-                Text(Units.formatBytes(UInt64(max(0, rate)), standard: byteStandard, fractionDigits: 1) + "/s")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(.primary)
                     .lineLimit(1)
             }
-
-            Spacer(minLength: 0)
+            .padding(5)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.primary.opacity(isHovering ? 0.07 : 0))
+            )
+            .contentShape(Rectangle())
         }
-        .padding(6)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.secondary.opacity(0.05))
-        )
-    }
-
-    // MARK: - Diagnostics Content
-
-    @ViewBuilder
-    private func diagnosticsContent(sample: DiskSample) -> some View {
-        VStack(spacing: 4) {
-            // IOPS Read / Write
-            if let io = sample.io {
-                HStack {
-                    Text("I/O Operations")
-                        .font(.system(size: 9.5, weight: .medium))
-                        .foregroundColor(.secondary)
-
-                    Spacer()
-
-                    Text(String(format: "Read: %.0f IOPS · Write: %.0f IOPS", io.readOpsPerSec, io.writeOpsPerSec))
-                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                        .foregroundColor(.primary)
-                }
-                .padding(.vertical, 2)
-                .padding(.horizontal, 6)
-                .background(RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.04)))
-            }
-
-            // All Mounted Volumes (Click to open in Finder)
-            ScrollView(.vertical, showsIndicators: sample.volumes.count > 4) {
-                VStack(spacing: 4) {
-                    ForEach(sample.volumes, id: \.mountPoint) { vol in
-                        Button(action: {
-                            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: vol.mountPoint)
-                        }) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "internaldrive")
-                                            .font(.system(size: 8, weight: .semibold))
-                                            .foregroundColor(.cyan)
-                                        Text(vol.name)
-                                            .font(.system(size: 9.5, weight: .medium))
-                                            .foregroundColor(.primary)
-                                            .lineLimit(1)
-                                    }
-
-                                    Text(vol.mountPoint)
-                                        .font(.system(size: 8, weight: .regular, design: .monospaced))
-                                        .foregroundColor(.secondary)
-                                }
-
-                                Spacer()
-
-                                let usedPct = vol.total > 0 ? (Double(vol.used) / Double(vol.total)) * 100.0 : 0.0
-                                VStack(alignment: .trailing, spacing: 1) {
-                                    Text("\(Units.formatBytes(vol.free, standard: byteStandard)) free")
-                                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                                        .foregroundColor(.primary)
-
-                                    Text("of \(Units.formatBytes(vol.total, standard: byteStandard)) (\(String(format: "%.0f%%", usedPct)))")
-                                        .font(.system(size: 8, weight: .regular))
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                            .padding(.vertical, 3)
-                            .padding(.horizontal, 6)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.secondary.opacity(0.04))
-                            )
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Click to open \(vol.name) in Finder")
-                    }
-                }
-            }
-            .frame(maxHeight: min(CGFloat(sample.volumes.count) * 36 + 8, 180))
-        }
-        .padding(.top, 4)
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .help("Open \(volume.name) in Finder")
+        .accessibilityLabel(volume.name)
+        .accessibilityValue("\(volume.freeText(byteStandard)) free, \(volume.usageText(standard: byteStandard))")
+        .accessibilityHint("Opens the volume in Finder")
     }
 }

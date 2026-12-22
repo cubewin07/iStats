@@ -2,6 +2,8 @@
 
 **Scope:** source-code review only. No screenshots, runtime observation, or visual comparison build was used for this report. Findings describe the layout and behavior implied by the Swift/AppKit source; final pixel-level judgments still need an on-device review at the end.
 
+> **Later change:** task 6.9 rebuilt the popovers. The findings and line links below describe the code before that. See [`docs/progress.md`](../progress.md) for its status.
+
 **Target:** an iStat Menus-like monitor: compact, stable menu-bar instruments; one clearly prioritized reading per popover; dense secondary detail; and no misleading state when telemetry is missing.
 
 ## Executive assessment

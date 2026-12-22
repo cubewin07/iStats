@@ -27,7 +27,9 @@ public struct DetailPopoverView: View {
     private let overrideFanHistory: [Sample<FanSample>]?
 
     // Expanded category rows in the instrument cluster
-    @State private var expandedCategory: MetricCategory? = nil
+    @State private var expandedCategory: MetricCategory?
+    @State private var hoveredCategory: MetricCategory?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         coordinator: MetricsCoordinator = .shared,
@@ -89,38 +91,13 @@ public struct DetailPopoverView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Header
-            HStack(spacing: 8) {
-                Image(systemName: "gauge.with.dots.needle.bottom.50percent")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(preferences.isSamplingPaused ? .orange : .accentColor)
-                Text("iStats")
-                    .font(.system(size: 14, weight: .bold))
-                Spacer()
-                if preferences.isSamplingPaused {
-                    HStack(spacing: 4) {
-                        Image(systemName: "pause.circle.fill")
-                            .font(.system(size: 10, weight: .bold))
-                        Text("Sampling Paused")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundColor(.orange)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.orange.opacity(0.14))
-                    .clipShape(Capsule())
-                } else {
-                    Text("Instrument Cluster")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.secondary)
-                }
-            }
-            .padding(.bottom, 2)
-
-            Divider()
+            header
 
             if preferences.isSamplingPaused {
-                samplingPausedBanner
+                SamplingPausedBanner(
+                    isAutomatic: coordinator.isAutoPausedByLowPowerMode,
+                    resume: { coordinator.resumeSampling() }
+                )
             }
 
             // 8-Row Instrument Cluster
@@ -132,7 +109,7 @@ public struct DetailPopoverView: View {
                             title: "CPU",
                             verdict: VerdictEvaluator.evaluateCPU(currentCPUSample)
                         ) {
-                            CPUSummaryView(sample: currentCPUSample, history: currentCPUHistory)
+                            CPUSummaryView(sample: currentCPUSample, history: currentCPUHistory, refreshInterval: preferences.refreshInterval)
                         }
                     }
 
@@ -159,7 +136,7 @@ public struct DetailPopoverView: View {
                     if preferences.isCategoryEnabled(.thermal) {
                         instrumentRow(
                             category: .thermal,
-                            title: "Heat",
+                            title: "Temp",
                             verdict: VerdictEvaluator.evaluateThermal(currentThermalSample, unit: preferences.temperatureUnit)
                         ) {
                             ThermalSummaryView(sample: currentThermalSample, history: currentThermalHistory, temperatureUnit: preferences.temperatureUnit, refreshInterval: preferences.refreshInterval)
@@ -179,7 +156,7 @@ public struct DetailPopoverView: View {
                     if preferences.isCategoryEnabled(.network) {
                         instrumentRow(
                             category: .network,
-                            title: "Net",
+                            title: "Network",
                             verdict: VerdictEvaluator.evaluateNetwork(currentNetworkSample, unit: preferences.networkUnit, standard: preferences.byteUnitStandard)
                         ) {
                             NetworkSummaryView(sample: currentNetworkSample, history: currentNetworkHistory, networkUnit: preferences.networkUnit, byteStandard: preferences.byteUnitStandard, refreshInterval: preferences.refreshInterval)
@@ -190,7 +167,8 @@ public struct DetailPopoverView: View {
                         instrumentRow(
                             category: .disk,
                             title: "Disk",
-                            verdict: VerdictEvaluator.evaluateDisk(currentDiskSample, standard: preferences.byteUnitStandard)
+                            verdict: VerdictEvaluator.evaluateDisk(currentDiskSample, standard: preferences.byteUnitStandard),
+                            shortValue: currentDiskSample?.bootVolume?.usedFraction.map { "\(PopoverFormat.percent($0 * 100)) used" }
                         ) {
                             DiskSummaryView(sample: currentDiskSample, history: currentDiskHistory, byteStandard: preferences.byteUnitStandard, refreshInterval: preferences.refreshInterval)
                         }
@@ -211,43 +189,10 @@ public struct DetailPopoverView: View {
 
             Divider()
 
-            // Footer / Actions
-            HStack(spacing: 6) {
-                Button(action: {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
-                }) {
-                    Label("Activity Monitor", systemImage: "chart.line.uptrend.xyaxis")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                Spacer()
-
-                Button(action: {
-                    coordinator.toggleSamplingPaused()
-                }) {
-                    Image(systemName: preferences.isSamplingPaused ? "play.fill" : "pause.fill")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help(preferences.isSamplingPaused ? "Resume background sampling" : "Pause sampling to save battery")
-                .accessibilityLabel(preferences.isSamplingPaused ? "Resume Sampling" : "Pause Sampling")
-
-                Button("Preferences...") {
-                    PreferencesWindowController.shared.showPreferences()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                Button("Quit") {
-                    NSApplication.shared.terminate(nil)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
+            PopoverFooter(coordinator: coordinator, preferences: preferences, showsQuit: true)
         }
-        .padding(14)
-        .frame(width: 330)
+        .padding(PopoverMetrics.padding)
+        .frame(width: PopoverMetrics.width)
         .onAppear {
             if !coordinator.isRunning && !preferences.isSamplingPaused && overrideCPUSample == nil && overrideMemorySample == nil && overrideGPUSample == nil && overrideNetworkSample == nil && overrideDiskSample == nil && overridePowerSample == nil && overrideThermalSample == nil && overrideFanSample == nil {
                 coordinator.start()
@@ -255,168 +200,160 @@ public struct DetailPopoverView: View {
         }
     }
 
-    // MARK: - Sampling Paused Banner (Issue #12)
+    // MARK: - Header
 
-    private var samplingPausedBanner: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: "leaf.circle.fill")
-                    .font(.system(size: 24))
-                    .foregroundColor(.orange)
+    /// The most serious verdict among enabled categories that have a reading.
+    private var worstVerdict: (title: String, verdict: MetricVerdict)? {
+        var verdicts: [(category: MetricCategory, verdict: MetricVerdict)] = []
+        if let sample = currentCPUSample { verdicts.append((.cpu, VerdictEvaluator.evaluateCPU(sample))) }
+        if let sample = currentMemorySample { verdicts.append((.memory, VerdictEvaluator.evaluateMemory(sample))) }
+        if let sample = currentGPUSample { verdicts.append((.gpu, VerdictEvaluator.evaluateGPU(sample))) }
+        if let sample = currentThermalSample { verdicts.append((.thermal, VerdictEvaluator.evaluateThermal(sample))) }
+        if let sample = currentFanSample { verdicts.append((.fan, VerdictEvaluator.evaluateFan(sample))) }
+        if let sample = currentNetworkSample { verdicts.append((.network, VerdictEvaluator.evaluateNetwork(sample))) }
+        if let sample = currentDiskSample { verdicts.append((.disk, VerdictEvaluator.evaluateDisk(sample))) }
+        if let sample = currentPowerSample { verdicts.append((.power, VerdictEvaluator.evaluatePower(sample))) }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(
-                        coordinator.isAutoPausedByLowPowerMode
-                            ? "Auto-Paused (Low Power Mode)"
-                            : "Battery Saver Active"
-                    )
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.primary)
-                    Text(
-                        coordinator.isAutoPausedByLowPowerMode
-                            ? "macOS Low Power Mode was detected. Sampling stays paused until you turn it back on."
-                            : "All background samplers are stopped to conserve energy."
-                    )
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.secondary)
-                }
+        let severity = StatusLevel.allCases
+        return verdicts
+            .filter { preferences.isCategoryEnabled($0.category) }
+            .max { (severity.firstIndex(of: $0.verdict.level) ?? 0) < (severity.firstIndex(of: $1.verdict.level) ?? 0) }
+            .map { (title: $0.category.popoverTitle, verdict: $0.verdict) }
+    }
 
-                Spacer()
-            }
-
-            Button(action: {
-                coordinator.resumeSampling()
-            }) {
-                HStack {
-                    Spacer()
-                    Label("Resume Sampling", systemImage: "play.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                    Spacer()
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+    private var headline: String {
+        if preferences.isSamplingPaused { return "Live updates are stopped" }
+        guard let worst = worstVerdict else { return "Taking the first readings…" }
+        switch worst.verdict.level {
+        case .warning, .critical: return "\(worst.title): \(worst.verdict.dadSentence)"
+        case .fine, .elevated: return "Everything looks normal"
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.orange.opacity(0.08))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Color.orange.opacity(0.25), lineWidth: 1)
-        )
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "gauge.medium")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(.accentColor)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(0.15)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("iStats")
+                    .font(PopoverFont.title)
+                    .foregroundColor(.primary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(headline)
+                    .font(PopoverFont.row)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     // MARK: - Instrument Cluster Row
+
+    private func hasReading(_ category: MetricCategory) -> Bool {
+        switch category {
+        case .cpu: return currentCPUSample != nil
+        case .memory: return currentMemorySample != nil
+        case .gpu: return currentGPUSample != nil
+        case .thermal: return currentThermalSample != nil
+        case .fan: return currentFanSample != nil
+        case .network: return currentNetworkSample != nil
+        case .disk: return currentDiskSample != nil
+        case .power: return currentPowerSample != nil
+        }
+    }
+
+    /// Without a reading, a row says so instead of showing a green "Ready".
+    private func rowState(_ category: MetricCategory, verdict: MetricVerdict) -> PopoverState {
+        if hasReading(category) { return .live(verdict) }
+        if preferences.isSamplingPaused { return .paused }
+        if let reason = coordinator.categoryAvailability[category]?.unavailableReason {
+            return .unavailable(reason: reason)
+        }
+        return .waiting
+    }
 
     private func instrumentRow<DetailContent: View>(
         category: MetricCategory,
         title: String,
         verdict: MetricVerdict,
+        shortValue: String? = nil,
         @ViewBuilder detailContent: @escaping () -> DetailContent
     ) -> some View {
         let isExpanded = expandedCategory == category
+        let state = rowState(category, verdict: verdict)
+        let value = hasReading(category) ? (shortValue ?? verdict.primaryValue) : "—"
 
-        return VStack(spacing: 0) {
-            Button(action: {
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    if expandedCategory == category {
-                        expandedCategory = nil
-                    } else {
-                        expandedCategory = category
-                    }
+        return VStack(spacing: 6) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                    expandedCategory = isExpanded ? nil : category
                 }
-            }) {
-                HStack(spacing: 8) {
-                    // Category Thumbnail Icon
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(categoryColor(for: category).opacity(0.15))
-                            .frame(width: 22, height: 22)
-
-                        Image(systemName: iconName(for: category))
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(categoryColor(for: category))
-                    }
-
-                    // Category Name
-                    Text(title)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: category.popoverIconName)
                         .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(category.accentColor)
+                        .frame(width: 24, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(category.accentColor.opacity(0.15)))
+
+                    Text(title)
+                        .font(PopoverFont.section)
                         .foregroundColor(.primary)
-                        .frame(width: 48, alignment: .leading)
+                        .frame(width: 52, alignment: .leading)
 
-                    // Status Verdict Badge (Green, Yellow, Orange, Red)
-                    HStack(spacing: 3) {
-                        Circle()
-                            .fill(verdict.level.color)
-                            .frame(width: 5, height: 5)
+                    PopoverStatusBadge(state: state)
 
-                        Text(verdict.badgeText)
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundColor(verdict.level.color)
-                    }
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(verdict.level.color.opacity(0.1))
-                    .clipShape(Capsule())
+                    Spacer(minLength: 4)
 
-                    Spacer()
-
-                    // Primary Metric Value
-                    Text(verdict.primaryValue)
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    Text(value)
+                        .font(PopoverFont.rowValue)
                         .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
 
-                    // Expansion Chevron
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 8, weight: .bold))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundColor(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .frame(width: 10)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
                 .background(
-                    RoundedRectangle(cornerRadius: 7)
-                        .fill(isExpanded ? Color.secondary.opacity(0.1) : Color.secondary.opacity(0.04))
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.primary.opacity(isExpanded || hoveredCategory == category ? 0.08 : 0.04))
                 )
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-
-            // In-place Expanded Detail View
-            if isExpanded {
-                detailContent()
-                    .padding(.top, 4)
-                    .padding(.bottom, 2)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+            .onHover { isHovering in
+                if isHovering {
+                    hoveredCategory = category
+                } else if hoveredCategory == category {
+                    hoveredCategory = nil
+                }
             }
-        }
-    }
+            .accessibilityLabel(category.popoverTitle)
+            .accessibilityValue("\(value), \(state.badgeText), \(isExpanded ? "expanded" : "collapsed")")
 
-    private func categoryColor(for category: MetricCategory) -> Color {
-        switch category {
-        case .cpu: return .blue
-        case .memory: return .green
-        case .gpu: return .purple
-        case .thermal: return .orange
-        case .fan: return .cyan
-        case .network: return .teal
-        case .disk: return .indigo
-        case .power: return .green
-        }
-    }
-
-    private func iconName(for category: MetricCategory) -> String {
-        switch category {
-        case .cpu: return "cpu"
-        case .memory: return "memorychip"
-        case .thermal: return "thermometer.medium"
-        case .fan: return "fan"
-        case .gpu: return "display"
-        case .network: return "network"
-        case .disk: return "internaldrive"
-        case .power: return "bolt.fill"
+            if isExpanded {
+                if case .unavailable(let reason) = state {
+                    PopoverEmptyState(
+                        systemName: category.popoverIconName,
+                        title: "\(category.popoverTitle) not available",
+                        message: reason
+                    )
+                } else {
+                    detailContent()
+                        .padding(.bottom, 4)
+                        .transition(.opacity)
+                }
+            }
         }
     }
 }

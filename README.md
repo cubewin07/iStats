@@ -143,7 +143,11 @@ iStats/
 │       ├── MenuBarIconRenderer.swift   # High-resolution vector icon renderer
 │       ├── MetricVerdict.swift         # 4-stage human verdict evaluator
 │       ├── DetailPopoverView.swift     # Main aggregated metric popover
-│       ├── CategoryDetailPopoverView.swift # Dedicated category popovers
+│       ├── CategoryDetailPopoverView.swift # Picks the popover for a category and style
+│       ├── *Popovers.swift # The popovers of each category (CPU, memory, GPU, …)
+│       ├── PopoverDesign.swift # Shared colors, type sizes, cards, meters and rings
+│       ├── PopoverScaffold.swift # Shared header, state, footer and live data for popovers
+│       ├── TrendCard.swift # History chart with hover readout
 │       ├── PopoverCommonComponents.swift # Shared popover UI components
 │       ├── RollingGraphView.swift      # Historical sparklines and graphs
 │       ├── PreferencesView.swift       # Settings & customization UI

@@ -7,6 +7,8 @@ public struct FanBladesIllustrationView: View {
     public let sample: FanSample?
     public let size: CGFloat
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public init(sample: FanSample?, size: CGFloat = 68) {
         self.sample = sample
         self.size = size
@@ -18,7 +20,8 @@ public struct FanBladesIllustrationView: View {
     }
 
     public var body: some View {
-        TimelineView(.animation(paused: !isSpinning)) { timeline in
+        // 30 frames per second is smooth for a rotating symbol and halves the redraw cost.
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isSpinning || reduceMotion)) { timeline in
             let elapsed = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
                 // Housing container

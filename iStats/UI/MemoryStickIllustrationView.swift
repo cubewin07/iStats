@@ -67,10 +67,10 @@ public struct MemoryStickIllustrationView: View {
             if showLabels && width >= 30 {
                 VStack(alignment: .leading, spacing: 2.5) {
                     legendItem(label: "Free", color: Color.secondary.opacity(0.35))
-                    legendItem(label: "Reusable", color: Color.secondary.opacity(0.6))
-                    legendItem(label: "Squeezed", color: Color.orange)
-                    legendItem(label: "System", color: Color.purple)
-                    legendItem(label: "Apps", color: Color.blue)
+                    legendItem(label: "Reusable", color: PopoverPalette.series4)
+                    legendItem(label: "Squeezed", color: PopoverPalette.series3)
+                    legendItem(label: "System", color: PopoverPalette.series2)
+                    legendItem(label: "Apps", color: PopoverPalette.series1)
                 }
                 .font(.system(size: 8.5, weight: .medium))
             }
@@ -80,7 +80,7 @@ public struct MemoryStickIllustrationView: View {
     @ViewBuilder
     private func layersView(sample: MemorySample) -> some View {
         let total = Double(sample.total)
-        let app = Double(sample.appMemory ?? (sample.used >= (sample.wired + sample.compressed) ? sample.used - sample.wired - sample.compressed : sample.used))
+        let app = Double(sample.resolvedAppMemory)
         let wired = Double(sample.wired)
         let compressed = Double(sample.compressed)
         let cached = Double(sample.cached)
@@ -100,34 +100,24 @@ public struct MemoryStickIllustrationView: View {
                 .fill(Color.clear)
                 .frame(height: max(0, height * CGFloat(freeFrac)))
 
-            // Layer 4: Cached Files (Reusable - Light Gray striped/translucent)
+            // Layer 4: Cached Files (Reusable)
             Rectangle()
-                .fill(
-                    LinearGradient(
-                        colors: [Color.secondary.opacity(0.28), Color.secondary.opacity(0.18)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .fill(PopoverPalette.series4)
                 .frame(height: max(0, height * CGFloat(cachedFrac)))
-                .overlay(
-                    Rectangle()
-                        .strokeBorder(Color.secondary.opacity(0.2), lineWidth: 0.5)
-                )
 
-            // Layer 3: Compressed (Squeezed - Orange)
+            // Layer 3: Compressed (Squeezed)
             Rectangle()
-                .fill(Color.orange.opacity(0.9))
+                .fill(PopoverPalette.series3)
                 .frame(height: max(0, height * CGFloat(compFrac)))
 
-            // Layer 2: Wired (System - Purple)
+            // Layer 2: Wired (System)
             Rectangle()
-                .fill(Color.purple.opacity(0.9))
+                .fill(PopoverPalette.series2)
                 .frame(height: max(0, height * CGFloat(wiredFrac)))
 
-            // Layer 1: App Memory (Apps - Blue)
+            // Layer 1: App Memory (Apps)
             Rectangle()
-                .fill(Color.blue.opacity(0.95))
+                .fill(PopoverPalette.series1)
                 .frame(height: max(0, height * CGFloat(appFrac)))
         }
     }

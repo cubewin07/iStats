@@ -44,12 +44,12 @@ public struct ThermalHeatMapIllustrationView: View {
             // 4 Heat Zones (2x2 Grid)
             VStack(spacing: 4) {
                 HStack(spacing: 4) {
-                    zoneTile(title: "CPU", temp: cpuMedianTemp)
-                    zoneTile(title: "GPU", temp: gpuMedianTemp)
+                    zoneTile(title: "CPU", temp: cpuPeakTemp)
+                    zoneTile(title: "GPU", temp: gpuPeakTemp)
                 }
                 HStack(spacing: 4) {
-                    zoneTile(title: "RAM", temp: ramMedianTemp)
-                    zoneTile(title: "SSD", temp: ssdMedianTemp)
+                    zoneTile(title: "RAM", temp: ramPeakTemp)
+                    zoneTile(title: "SSD", temp: ssdPeakTemp)
                 }
             }
             .padding(5)
@@ -57,33 +57,36 @@ public struct ThermalHeatMapIllustrationView: View {
         .frame(width: size.width, height: size.height)
     }
 
-    // MARK: - Zone Calculation (Medians)
+    // MARK: - Zone Calculation (hottest sensor, to match the lists beside it)
 
-    private var cpuMedianTemp: Double? {
-        calculateMedian(for: ["CPU", "Package", "SoC", "Core", "Cluster A", "Cluster B"])
+    private var cpuPeakTemp: Double? {
+        hottest(.cpu, otherwise: ["Package", "SoC", "Core", "Cluster"])
     }
 
-    private var gpuMedianTemp: Double? {
-        calculateMedian(for: ["GPU"])
+    private var gpuPeakTemp: Double? {
+        hottest(.gpu)
     }
 
-    private var ramMedianTemp: Double? {
-        calculateMedian(for: ["Memory", "RAM", "Module"])
+    private var ramPeakTemp: Double? {
+        hottest(.memory, otherwise: ["Module"])
     }
 
-    private var ssdMedianTemp: Double? {
-        calculateMedian(for: ["Flash", "NAND", "SSD", "Storage", "Battery", "Palm"])
+    private var ssdPeakTemp: Double? {
+        hottest(.storage, otherwise: ["Flash"])
     }
 
-    private func calculateMedian(for keywords: [String]) -> Double? {
-        guard let sensors = sample?.sensors, !sensors.isEmpty else { return nil }
-        let matches = sensors.filter { sensor in
-            keywords.contains { kw in sensor.name.localizedCaseInsensitiveContains(kw) }
-        }
-        guard !matches.isEmpty else { return nil }
-        let temps = matches.map(\.celsius).sorted()
-        let mid = temps.count / 2
-        return temps.count % 2 == 0 ? (temps[mid - 1] + temps[mid]) / 2.0 : temps[mid]
+    /// Uses the same matching as the per-part popovers. The looser keywords only apply when that
+    /// finds nothing, and never claim a GPU sensor ("GPU Core") for another zone.
+    private func hottest(_ subsystem: ThermalSubsystem, otherwise keywords: [String] = []) -> Double? {
+        guard let sample else { return nil }
+        if let peak = subsystem.peak(in: sample) { return peak }
+        return sample.sensors
+            .filter { sensor in
+                !ThermalSubsystem.gpu.matches(sensor: sensor)
+                    && keywords.contains { sensor.name.localizedCaseInsensitiveContains($0) }
+            }
+            .map(\.celsius)
+            .max()
     }
 
     // MARK: - Zone Tile
@@ -111,7 +114,7 @@ public struct ThermalHeatMapIllustrationView: View {
             VStack(spacing: 2) {
                 Text(title)
                     .font(.system(size: size.width > 100 ? 10 : 8.5, weight: .bold, design: .rounded))
-                    .foregroundColor(color)
+                    .foregroundColor(.secondary)
 
                 if showLabels {
                     if let t = temp {
