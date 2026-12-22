@@ -39,11 +39,6 @@ public struct OverviewView: View {
     @State private var scrollVisibleHeight: CGFloat = 0
     @State private var isShowingGlossary: Bool = false
 
-    private static let columns: [GridItem] = [
-        GridItem(.flexible(), spacing: Instrument.Space.m),
-        GridItem(.flexible(), spacing: Instrument.Space.m)
-    ]
-
     public init(
         coordinator: MetricsCoordinator = .shared,
         preferences: PreferencesStore = .shared,
@@ -240,9 +235,14 @@ public struct OverviewView: View {
         } else {
             let bodyFits = (measuredBodyHeight ?? 0) <= scrollVisibleHeight + 0.5
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: Self.columns, spacing: Instrument.Space.m) {
-                    ForEach(tiles) { model in
-                        tileButton(for: model)
+                // Rows of two. A tile left alone in the last row takes the full width.
+                VStack(spacing: Instrument.Space.m) {
+                    ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
+                        HStack(spacing: Instrument.Space.m) {
+                            ForEach(tiles[start..<min(start + 2, tiles.count)]) { model in
+                                tileButton(for: model)
+                            }
+                        }
                     }
                 }
                 .padding(.vertical, Instrument.Space.xxs)
@@ -326,7 +326,7 @@ public struct OverviewView: View {
             return (coordinator.latestThermal?.value.pressure).map { "\($0.displayName) pressure" }
         case .fan:
             let count = coordinator.latestFan?.value.fans.count ?? 0
-            return count > 0 ? "\(count) \(count == 1 ? "fan" : "fans")" : nil
+            return count > 0 ? "\(count) \(count == 1 ? "fan" : "fans")" : "This Mac has no fans"
         case .memory, .network, .disk, .power:
             return nil
         }
@@ -477,7 +477,8 @@ public struct OverviewTile: View {
                 Image(systemName: "info.circle")
                     .font(Instrument.Typography.icon(Instrument.Icon.small))
                     .foregroundStyle(.secondary)
-            } else {
+            } else if !model.status.isQuiet {
+                // Shown only when something needs attention, so it stands out.
                 Circle()
                     .fill(CategoryPalette.statusColor(for: model.status))
                     .frame(width: 6, height: 6)
@@ -525,6 +526,8 @@ public struct OverviewTile: View {
         } else if let visual {
             CategoryVisualView(visual: visual, isCompact: true)
                 .frame(height: 24)
+        } else if model.category == .fan, model.hasData {
+            Color.clear.frame(height: 24) // Fanless: nothing to plot.
         } else {
             OverviewSparkline(
                 values: model.spark,

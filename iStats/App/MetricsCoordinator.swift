@@ -66,6 +66,8 @@ public final class MetricsCoordinator: ObservableObject {
     private let processSampler = ProcessSampler()
     private var processDemandCount: Int = 0
     private var isPanelOpen = false
+    /// Tests that render fixture apps turn this off, so real apps never replace them.
+    internal var samplesProcessesOnDemand = true
     private var processSamplingTask: Task<Void, Never>?
 
     /// Rolling chronological history of CPU samples queried on-demand from backing store.
@@ -589,7 +591,7 @@ public final class MetricsCoordinator: ObservableObject {
 
     public func startProcessDemand() {
         processDemandCount += 1
-        guard processDemandCount == 1 else { return }
+        guard processDemandCount == 1, samplesProcessesOnDemand else { return }
         startProcessSamplingLoop()
     }
 

@@ -95,6 +95,12 @@ public struct PowerPanel: View {
                 preferences.setLastSelectedTab(newTab, for: .power)
             }
         }
+        .onAppear {
+            coordinator.startProcessDemand()
+        }
+        .onDisappear {
+            coordinator.stopProcessDemand()
+        }
     }
 
     // MARK: - Memoised Derived State (B8 + B9 + B14)
@@ -309,26 +315,34 @@ public struct PowerPanel: View {
                 }
             }
 
-            // Section 2: Time & Source
-            Section("Time & Source") {
-                VStack(spacing: 0) {
-                    MetricRow(
-                        label: sample.state == .charging ? "Time to Full" : "Time Remaining",
-                        valueText: formattedTimeRemaining(for: sample),
-                        showHairline: true
-                    )
+            // Section 2: what is using the battery. Time left and the charger are already shown above.
+            appSections
+        }
+    }
 
-                    MetricRow(
-                        label: "Adapter Wattage",
-                        valueText: sample.adapterWatts.map { "\(Int(round($0))) W" } ?? "Not Connected",
-                        showHairline: true
-                    )
+    @ViewBuilder
+    private var appSections: some View {
+        TopConsumersModule(criterion: .energy, processes: coordinator.latestProcesses?.value.topEnergy)
 
-                    MetricRow(
-                        label: "Power Source",
-                        valueText: powerSourceLabel(for: sample),
-                        showHairline: false
-                    )
+        let blockers = PowerPageContent.visibleBlockers(coordinator.latestProcesses?.value.sleepBlockers ?? [])
+        if !blockers.isEmpty {
+            Section("Keeping Your Mac Awake", glossaryKey: .keepingAwake) {
+                VStack(spacing: Instrument.Space.s) {
+                    ForEach(blockers) { blocker in
+                        HStack(spacing: Instrument.Space.m) {
+                            ProcessIconView(pid: blocker.pid)
+                            Text(blocker.name)
+                                .font(Instrument.Typography.body)
+                                .lineLimit(1)
+                            Spacer(minLength: Instrument.Space.s)
+                            Text(blocker.kind.label)
+                                .font(Instrument.Typography.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(height: 20)
+                        .help(blocker.reason)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
             }
         }
@@ -340,6 +354,7 @@ public struct PowerPanel: View {
         let ratedMax = max(100.0, sample.adapterWatts ?? 150.0, (drawWatts ?? 0.0) * 1.2)
         let scaleCeiling = ChartScale.niceCeiling(for: ratedMax, floorVal: 0.0, minSpan: 50.0).ceiling
 
+        VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
         Section("System Power Draw") {
             if let drawWatts {
                 Text(String(format: "%.1f W", drawWatts))
@@ -399,6 +414,9 @@ public struct PowerPanel: View {
                     }
                 }
             }
+        }
+
+        appSections
         }
     }
 
@@ -470,6 +488,10 @@ public struct PowerPanel: View {
 
                 // Section 2: Electrical Diagnostics
                 electricalDiagnosticsSection(sample: s, batteryTempCelsius: batteryTemp)
+
+                if !s.accessories.isEmpty {
+                    accessoriesSection(s.accessories)
+                }
             }
         } else {
             InsetEmptyState(
@@ -534,7 +556,7 @@ public struct PowerPanel: View {
                                 InfoButton(term: .maxCapacity)
                             }
                             Spacer()
-                            Text("\(cur) / \(des) mAh")
+                            Text(verbatim: "\(cur) / \(des) mAh")
                                 .font(Instrument.Typography.caption.monospacedDigit().weight(.medium))
                                 .foregroundStyle(.primary)
                         }
@@ -558,13 +580,31 @@ public struct PowerPanel: View {
         }
     }
 
+    private func accessoriesSection(_ accessories: [AccessoryBattery]) -> some View {
+        Section("Accessories") {
+            VStack(spacing: 0) {
+                ForEach(Array(accessories.enumerated()), id: \.element.id) { index, accessory in
+                    MetricRow(
+                        label: accessory.name,
+                        valueText: "\(accessory.percent)%",
+                        statusLevel: StatusThresholds.battery(chargePercent: Double(accessory.percent), isCharging: false),
+                        showHairline: index < accessories.count - 1
+                    )
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func electricalDiagnosticsSection(
         sample: PowerSample,
         batteryTempCelsius: Double?
     ) -> some View {
-        Section("Electrical Diagnostics") {
+        Section("Electrical") {
             VStack(spacing: 0) {
+                if let watts = sample.systemWatts {
+                    MetricRow(label: "Whole Mac", valueText: String(format: "%.1f W", watts), showHairline: true)
+                }
                 MetricRow(
                     label: "Voltage",
                     valueText: sample.voltageVolts.map { String(format: "%.2f V", $0) } ?? "Unavailable",
@@ -572,7 +612,7 @@ public struct PowerPanel: View {
                 )
 
                 MetricRow(
-                    label: "Amperage",
+                    label: "Current",
                     valueText: sample.amperageMilliAmps.map { String(format: "%+.0f mA", $0) } ?? "Unavailable",
                     showHairline: true
                 )
@@ -586,13 +626,21 @@ public struct PowerPanel: View {
                 )
 
                 MetricRow(
-                    label: "Charger ID",
+                    label: "Charger",
                     valueText: adapterDisplayText(for: sample),
                     isCopyable: sample.adapterName != nil,
                     showHairline: false
                 )
             }
         }
+    }
+}
+
+/// Pure content rules for the Battery panel, kept testable without rendering.
+enum PowerPageContent {
+    /// macOS itself holds an assertion whenever the display is on, which says nothing about an app.
+    static func visibleBlockers(_ blockers: [SleepBlocker], limit: Int = 3) -> [SleepBlocker] {
+        Array(blockers.filter { $0.name != "powerd" }.prefix(limit))
     }
 }
 

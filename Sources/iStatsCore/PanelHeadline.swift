@@ -139,38 +139,19 @@ public enum PanelHeadline {
             parts.append("Stopped")
         }
 
-        if s.fans.count == 1 {
-            parts.append(Units.formatRPM(maxRpm))
-        } else {
-            parts.append("\(s.fans.count) fans · \(Units.formatRPM(maxRpm)) max")
-        }
+        // The hero is the fastest fan's speed, so it is not repeated here.
+        parts.append(s.fans.count == 1 ? "1 fan" : "fastest of \(s.fans.count) fans")
 
         return parts.joined(separator: " · ")
     }
 
     // MARK: - Network
-    public static func network(sample: NetworkSample?, standard: Units.ByteUnitStandard = .si) -> String {
+    /// State and link. The speeds are the hero and the address has its own row.
+    public static func network(sample: NetworkSample?) -> String {
         guard let s = sample else { return "Network telemetry unavailable" }
-        var parts: [String] = []
-
-        let down = s.totalBytesInPerSec
-        let up = s.totalBytesOutPerSec
-        let total = down + up
-
-        if total > 500_000 { // > 500 KB/s
-            parts.append("Active")
-        } else {
-            parts.append("Idle")
-        }
-
-        parts.append("↓ \(Units.formatBytes(UInt64(max(0, down)), standard: standard, fractionDigits: 1))/s")
-        parts.append("↑ \(Units.formatBytes(UInt64(max(0, up)), standard: standard, fractionDigits: 1))/s")
-
-        if let ip = s.localIPv4 {
-            parts.append(ip)
-        }
-
-        return parts.joined(separator: " · ")
+        if s.connectionHealth?.status == .disconnected { return "Offline" }
+        let state = s.totalBytesInPerSec + s.totalBytesOutPerSec > 500_000 ? "Active" : "Idle"
+        return [state, s.primaryType?.displayName].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - Disk

@@ -440,7 +440,7 @@ public struct WidgetModel: Hashable, Sendable {
         case .memory:
             let mem = s.memory
             let ratio = (mem != nil && mem!.total > 0) ? Double(mem!.used) / Double(mem!.total) * 100.0 : 0.0
-            m.status = StatusThresholds.memory(pressure: mem?.pressure ?? .normal, swapUsedBytes: mem?.swapUsed ?? 0)
+            m.status = StatusThresholds.memory(pressure: mem?.pressure ?? .normal)
             m.colorRole = resolvedColorRole(appearance: o.appearance, status: m.status)
             switch config.style {
             case .gauge, .glyph:

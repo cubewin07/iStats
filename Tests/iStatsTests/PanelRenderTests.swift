@@ -153,6 +153,7 @@ final class PanelRenderTests: XCTestCase {
             store: MetricsStore(),
             preferencesStore: preferences
         )
+        coordinator.samplesProcessesOnDemand = false
         guard variant.hasData else { return (preferences, coordinator) }
 
         // An hour of readings: a build 23 minutes ago, a GPU job 48 minutes ago, a download 40 minutes ago.
@@ -184,7 +185,8 @@ final class PanelRenderTests: XCTestCase {
         let memory = MemorySample(
             total: 48 * gb, used: UInt64((29 + build * 9) * Double(gb)), free: 6 * gb, wired: 5 * gb, compressed: 4 * gb,
             cached: 11 * gb, swapUsed: 2 * gb, pressure: variant.isUnderPressure && tick > -300 ? .critical : .normal, appMemory: 20 * gb,
-            swapTotal: 4 * gb, swapFree: 2 * gb
+            swapTotal: 4 * gb, swapFree: 2 * gb,
+            pageInBytesPerSec: 80_000, pageOutBytesPerSec: 0, swapInBytesPerSec: 1_200_000, swapOutBytesPerSec: 340_000
         )
         let gpu = GPUSample(
             utilization: 9 + wave * 30 + (tick > -40 && tick < -15 ? 45 * noise : 0), tempCelsius: 48, powerWatts: 3.4, coreCount: 20,
@@ -224,15 +226,17 @@ final class PanelRenderTests: XCTestCase {
                 VolumeCapacity(name: "Macintosh HD", mountPoint: "/", total: 994 * gb, used: 612 * gb, free: 382 * gb),
                 VolumeCapacity(name: "Backup Drive", mountPoint: "/Volumes/Backup", total: 1863 * gb, used: 1200 * gb, free: 663 * gb),
             ],
-            io: DiskIO(bytesReadPerSec: (tick > -55 && tick < -30 ? 40_000_000 * noise : 0) + noise * 60_000 + build * 300_000_000, bytesWrittenPerSec: 30_000 + noise * 90_000 + build * 120_000_000, readOpsPerSec: 210, writeOpsPerSec: 80)
+            io: DiskIO(bytesReadPerSec: (tick > -55 && tick < -30 ? 40_000_000 * noise : 0) + noise * 60_000 + build * 300_000_000, bytesWrittenPerSec: 30_000 + noise * 90_000 + build * 120_000_000, readOpsPerSec: 210, writeOpsPerSec: 80),
+            health: DiskHealth(smartLog: smartLog)
         )
         let power = variant.hasBattery
             ? PowerSample(
                 hasBattery: true, charge: 76 - tick / 60 * 0.3, state: .discharging, timeRemaining: 4.5 * 3600, cycleCount: 112,
                 condition: "Normal", designCapacity: 6249, currentMaxCapacity: 5890, powerDrawWatts: 12.4,
-                voltageVolts: 12.6, amperageMilliAmps: -980, designCycleCount: 1000
+                voltageVolts: 12.6, amperageMilliAmps: -980, designCycleCount: 1000, systemWatts: 11.8,
+                accessories: [AccessoryBattery(name: "Magic Keyboard", percent: 82), AccessoryBattery(name: "Magic Mouse", percent: 14)]
             )
-            : PowerSample(hasBattery: false, state: .acConnected)
+            : PowerSample(hasBattery: false, state: .acConnected, powerDrawWatts: 38, systemWatts: 38)
 
         return [
             .cpu(Sample(value: cpu, timestamp: date)),
@@ -246,15 +250,37 @@ final class PanelRenderTests: XCTestCase {
         ]
     }
 
+    /// SMART log of a healthy drive: 3% used, 38 °C, 42 TB written, 190 days powered on.
+    private var smartLog: [UInt8] {
+        var log = [UInt8](repeating: 0, count: 512)
+        func put(_ value: UInt64, at offset: Int, bytes: Int) {
+            for i in 0..<bytes { log[offset + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
+        }
+        put(311, at: 1, bytes: 2)
+        log[3] = 100
+        log[5] = 3
+        put(82_000_000, at: 48, bytes: 8)
+        put(4560, at: 128, bytes: 8)
+        return log
+    }
+
     private func processes(building: Bool) -> ProcessSample {
-        let xcode = ProcessInfoItem(pid: 1, name: "Xcode", bundleID: "com.apple.dt.Xcode", cpuPercent: building ? 980 : 12, memoryBytes: (building ? 14 : 8) * gb)
-        let others = [
-            ProcessInfoItem(pid: 2, name: "Safari", bundleID: "com.apple.Safari", cpuPercent: 84, memoryBytes: 4 * gb),
-            ProcessInfoItem(pid: 3, name: "Music", bundleID: "com.apple.Music", cpuPercent: 24, memoryBytes: gb),
-            ProcessInfoItem(pid: 4, name: "Mail", bundleID: "com.apple.mail", cpuPercent: 18, memoryBytes: gb / 2),
+        func app(_ pid: Int32, _ name: String, _ path: String, cpu: Double, memory: UInt64, disk: Double = 0, watts: Double = 0, gpu: Double = 0) -> ProcessInfoItem {
+            ProcessInfoItem(pid: pid, name: name, cpuPercent: cpu, memoryBytes: memory, diskBytesPerSec: disk, energyWatts: watts, gpuPercent: gpu, appPath: path)
+        }
+        let apps = [
+            app(1, "Xcode", "/Applications/Xcode.app", cpu: building ? 980 : 12, memory: 8 * gb, disk: 2_400_000, watts: 1.9, gpu: 2),
+            app(2, "Safari", "/Applications/Safari.app", cpu: 84, memory: 4 * gb, disk: 380_000, watts: 1.24, gpu: 9),
+            app(3, "Music", "/System/Applications/Music.app", cpu: 24, memory: gb, disk: 24_000, watts: 0.31, gpu: 1),
+            app(4, "Mail", "/System/Applications/Mail.app", cpu: 18, memory: gb / 2, watts: 0.12),
+            app(5, "Notes", "/System/Applications/Notes.app", cpu: 3.2, memory: gb / 4, watts: 0.04),
         ]
+        func top(_ value: (ProcessInfoItem) -> Double) -> [ProcessInfoItem] { apps.sorted { value($0) > value($1) } }
         return ProcessSample(
-            topCPU: building ? [xcode] + others : others + [xcode], topMemory: [xcode] + others
+            topCPU: top(\.cpuPercent), topMemory: apps,
+            topDisk: top(\.diskBytesPerSec), topEnergy: top(\.energyWatts),
+            sleepBlockers: [SleepBlocker(pid: 3, name: "Music", reason: "Playing audio", kind: .system)],
+            topGPU: top(\.gpuPercent)
         )
     }
 }

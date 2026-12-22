@@ -150,6 +150,7 @@
 		ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */; };
 		AC73D74B892E21012BE9898A /* GPUClientReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB73D74B892E21012BE9898A /* GPUClientReader.swift */; };
 		ACCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */; };
+		AC8DE60F7F53472756C65AC7 /* PanelItemsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB8DE60F7F53472756C65AC7 /* PanelItemsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -327,6 +328,7 @@
 		ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUFrequencyReader.swift; sourceTree = "<group>"; };
 		AB73D74B892E21012BE9898A /* GPUClientReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUClientReader.swift; sourceTree = "<group>"; };
 		ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSDHealthReader.swift; sourceTree = "<group>"; };
+		AB8DE60F7F53472756C65AC7 /* PanelItemsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelItemsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -564,6 +566,7 @@
 				AB562BDCA902FD351CF37E0D /* PanelRenderTests.swift */,
 				AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */,
 				AB08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift */,
+				AB8DE60F7F53472756C65AC7 /* PanelItemsTests.swift */,
 			);
 			path = iStatsTests;
 			sourceTree = "<group>";
@@ -863,6 +866,7 @@
 				AC562BDCA902FD351CF37E0D /* PanelRenderTests.swift in Sources */,
 				AC3AD14432C6663D436F8220 /* Phase7RefinementTests.swift in Sources */,
 				AC08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift in Sources */,
+				AC8DE60F7F53472756C65AC7 /* PanelItemsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

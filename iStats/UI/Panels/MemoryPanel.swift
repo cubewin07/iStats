@@ -184,13 +184,12 @@ public struct MemoryPanel: View {
             referenceDate: referenceDate
         )
         let insight = InsightEngine.insights(series: usedPoints.map(\.value), interval: refreshInterval, unit: .percent).first?.text
-        let bands = [
-            ChartBand(threshold: StatusThresholds.memoryChartWarningPercent, color: CategoryPalette.statusColor(for: .warning), label: "Warning"),
-            ChartBand(threshold: StatusThresholds.memoryChartCriticalPercent, color: CategoryPalette.statusColor(for: .critical), label: "Critical")
-        ]
-        let chartMode = LiveChartMode.banded(
+        // Colored by memory pressure, not by how full it is: macOS fills free memory on purpose.
+        let pressure = sample?.pressure ?? .normal
+        let chartMode = LiveChartMode.single(
             points: usedPoints,
-            bands: bands,
+            color: pressureTint(for: pressure),
+            deepColor: pressure == .normal ? CategoryPalette.tintDeep(for: .memory) : pressureTint(for: pressure),
             fixedMax: 100.0
         )
         return PanelGlance(
@@ -372,6 +371,7 @@ public struct MemoryPanel: View {
         if let s = sample {
             VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
                 swapAllocationModule(sample: s)
+                swapActivityModule(sample: s)
                 virtualMemoryPagesModule(sample: s)
             }
         }
@@ -380,43 +380,33 @@ public struct MemoryPanel: View {
     private func swapAllocationModule(sample: MemorySample) -> some View {
         let standard = preferences.byteUnitStandard
         let totalSwap = sample.swapTotal ?? 0
-        let freeSwap = sample.swapFree ?? (totalSwap > sample.swapUsed ? totalSwap - sample.swapUsed : 0)
         let swapFraction = totalSwap > 0 ? min(1.0, max(0.0, Double(sample.swapUsed) / Double(totalSwap))) : 0.0
 
         return Section(
-            "Swap Allocation",
+            "Swap",
             glossaryKey: .swap,
             trailing: {
-                Text(totalSwap > 0 ? "\(Int(round(swapFraction * 100)))%" : "Inactive")
+                Text(totalSwap > 0
+                    ? "\(Units.formatBytes(sample.swapUsed, standard: standard)) of \(Units.formatBytes(totalSwap, standard: standard))"
+                    : "Not in use")
                     .font(Instrument.Typography.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
         ) {
-            VStack(alignment: .leading, spacing: Instrument.Space.m) {
-                Meter(
-                    progress: swapFraction,
-                    height: .medium,
-                    tint: CategoryPalette.tint(for: .memory),
-                    deepTint: CategoryPalette.statusColor(for: .warning)
-                )
+            // The swap file grows on demand, so a nearly full one is no warning by itself.
+            Meter(progress: swapFraction, height: .medium, tint: CategoryPalette.tint(for: .memory))
+        }
+    }
 
+    /// Whether memory is moving to and from the SSD right now, which is what makes a Mac feel slow.
+    @ViewBuilder
+    private func swapActivityModule(sample: MemorySample) -> some View {
+        if let out = sample.swapOutBytesPerSec, let back = sample.swapInBytesPerSec {
+            let standard = preferences.byteUnitStandard
+            Section("Swap Activity", glossaryKey: .swapActivity) {
                 VStack(spacing: 0) {
-                    MetricRow(
-                        label: "Used",
-                        valueText: Units.formatBytes(sample.swapUsed, standard: standard),
-                        glossaryKey: .swap,
-                        showHairline: true
-                    )
-                    MetricRow(
-                        label: "Total",
-                        valueText: Units.formatBytes(totalSwap, standard: standard),
-                        showHairline: true
-                    )
-                    MetricRow(
-                        label: "Free",
-                        valueText: Units.formatBytes(freeSwap, standard: standard),
-                        showHairline: false
-                    )
+                    MetricRow(label: "Moving to SSD", valueText: Units.formatDiskRate(out, standard: standard), showHairline: true)
+                    MetricRow(label: "Reading Back", valueText: Units.formatDiskRate(back, standard: standard))
                 }
             }
         }
@@ -426,10 +416,9 @@ public struct MemoryPanel: View {
     private func virtualMemoryPagesModule(sample: MemorySample) -> some View {
         let standard = preferences.byteUnitStandard
         let rows = MemoryPageContent.virtualMemoryRows(sample: sample, standard: standard)
-        // Page-ins/outs, faults and compressions are not sampled yet; only the
-        // page classes absent from the Now page appear here.
+        // Only the page classes absent from the Now page appear here.
         if !rows.isEmpty {
-            Section("Virtual Memory") {
+            Section("Virtual Memory", glossaryKey: .activeInactivePages) {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                         MetricRow(

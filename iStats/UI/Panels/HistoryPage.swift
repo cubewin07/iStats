@@ -444,9 +444,8 @@ public struct HistoryPage: View {
 
                 LiveNumber(
                     value: value,
-                    format: seriesData.formatLiveNumber,
+                    format: Self.statFormat(seriesData),
                     font: Instrument.Typography.value,
-                    unit: seriesData.unit.isEmpty ? nil : seriesData.unit,
                     bypassCadenceGate: isScrubDisplay
                 )
             }
@@ -474,6 +473,18 @@ public struct HistoryPage: View {
             }
         }
         .help(kind == .now && isScrubDisplay ? "Pinned / scrubbed sample" : "Click to pin crosshair to \(kind.rawValue)")
+    }
+
+    /// Keeps the unit at the size of the number. RPM is clear from the panel, and does not fit.
+    private static func statFormat(_ data: SeriesData) -> @Sendable (Double) -> String {
+        let format = data.formatLiveNumber
+        switch data.unit {
+        case "", "RPM": return format
+        case "W": return { format($0) + " W" }
+        default:
+            let unit = data.unit
+            return { format($0) + unit }
+        }
     }
 
     // MARK: - Scrub State Helpers

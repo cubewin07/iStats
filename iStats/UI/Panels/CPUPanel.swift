@@ -173,7 +173,8 @@ public struct CPUPanel: View {
             points: dualPoints,
             primaryColor: CategoryPalette.tint(for: .cpu),
             secondaryColor: CategoryPalette.Series.cpuSystem,
-            fixedMax: 100.0
+            // A quiet minute uses half the scale, so the graph is not mostly empty space.
+            fixedMax: (combined.max() ?? 0) < 45 ? 50.0 : 100.0
         )
         return PanelGlance(
             value: usage,
