@@ -42,15 +42,19 @@ public struct ClusterStrip: View {
         self.onHover = onHover
     }
 
+    static func spacing(for count: Int) -> CGFloat { count > 16 ? 3 : 4 }
+
     public var body: some View {
         let cornerRadius = min(barWidth / 2.0, 4.0)
-        let barSpacing: CGFloat = bars.count > 16 ? 3 : 4
+        let barSpacing = Self.spacing(for: bars.count)
 
         VStack(alignment: .leading, spacing: Instrument.Space.s) {
             if let title = title {
                 Text(title)
                     .font(Instrument.Typography.caption.monospacedDigit())
                     .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
             }
 
             HStack(alignment: .bottom, spacing: barSpacing) {
@@ -67,13 +71,14 @@ public struct ClusterStrip: View {
                                 .frame(width: barWidth, height: barHeight)
 
                             // Fill
-                            let fillH = bar.utilization <= 0.005 ? 0.0 : max(barWidth, barHeight * CGFloat(bar.utilization))
+                            let fillH = bar.utilization <= 0.005 ? 0.0 : max(3, barHeight * CGFloat(bar.utilization))
                             columnShape
                                 .fill(bar.color)
                                 .opacity(isDimmed ? 0.45 : 1.0)
                                 .frame(width: barWidth, height: fillH)
                                 .easedProgress(bar.utilization, interval: 1.0)
                         }
+                        .clipShape(columnShape)
                         .overlay {
                             columnShape
                                 .strokeBorder(Color.primary.opacity(isHovered ? 0.55 : 0.0), lineWidth: 1.0)

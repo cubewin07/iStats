@@ -109,8 +109,8 @@ final class OverviewTileModelTests: XCTestCase {
         XCTAssertEqual(byCategory[.thermal]?.unit, "°C")
         XCTAssertEqual(byCategory[.thermal]?.symbolName, "thermometer.medium")
 
-        XCTAssertEqual(byCategory[.fan]?.headline, "2320")
-        XCTAssertEqual(byCategory[.fan]?.unit, "rpm")
+        XCTAssertEqual(byCategory[.fan]?.headline, "2,320")
+        XCTAssertEqual(byCategory[.fan]?.unit, "RPM")
         XCTAssertEqual(byCategory[.fan]?.symbolName, "fan")
 
         XCTAssertEqual(byCategory[.network]?.headline, "↓ 1.5")

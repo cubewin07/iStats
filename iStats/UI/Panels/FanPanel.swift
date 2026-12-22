@@ -140,7 +140,7 @@ public struct FanPanel: View {
         let maxSpecRPM = Double(currentSample?.fans.compactMap(\.maxRPM).max() ?? 6000)
 
         let insight = isFanless
-            ? "Passive silent cooling"
+            ? nil
             : InsightEngine.insights(
                 series: rpmPoints.map(\.value),
                 interval: preferences.refreshInterval,
@@ -159,7 +159,7 @@ public struct FanPanel: View {
             value: isFanless ? nil : Double(maxRPM),
             formattedValue: isFanless ? "Passive" : nil,
             format: "%.0f",
-            unit: isFanless ? "" : "rpm",
+            unit: isFanless ? "" : "RPM",
             headline: headline,
             insight: insight,
             chartMode: chartMode,
@@ -167,7 +167,7 @@ public struct FanPanel: View {
             visual: isFanless ? nil : currentSample.map { sample in
                 .fans(sample.fans.enumerated().map { CategoryVisual.Fan($0.element, index: $0.offset) })
             },
-            scrubFormat: { "\(Int(round($0))) RPM" }
+            scrubFormat: { Units.formatRPM(Int(round($0))) }
         )
     }
 
@@ -191,7 +191,7 @@ public struct FanPanel: View {
                     }
                 }
                 TopConsumersModule(
-                    criterion: .cpu, processes: coordinator.latestProcesses?.value.topCPU, title: "Busiest Apps", limit: 3
+                    criterion: .cpu, processes: coordinator.latestProcesses?.value.topCPU, title: "Busiest Apps", limit: 3, tintCategory: .fan
                 )
             }
         } else {
@@ -244,7 +244,6 @@ public struct FanPanel: View {
                     .font(Instrument.Typography.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Instrument.Space.xs)
             }
         } else {
             InsetEmptyState(

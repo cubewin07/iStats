@@ -289,8 +289,8 @@ public struct GPUPanel: View {
             VStack(spacing: 0) {
                 if let allocated = sample.allocatedMemory, let maxMem = sample.recommendedMaxMemory, maxMem > 0 {
                     let ratio = Double(allocated) / Double(maxMem)
-                    let formattedAlloc = Units.formatBytes(allocated, standard: preferences.byteUnitStandard)
-                    let formattedMax = Units.formatBytes(maxMem, standard: preferences.byteUnitStandard)
+                    let formattedAlloc = Units.formatBytesCompact(allocated, standard: preferences.byteUnitStandard)
+                    let formattedMax = Units.formatBytesCompact(maxMem, standard: preferences.byteUnitStandard)
                     let vramLevel = StatusThresholds.gpuMemory(allocatedRatio: ratio)
                     let vramTint = vramLevel == .fine
                         ? CategoryPalette.tint(for: .gpu)
@@ -317,7 +317,6 @@ public struct GPUPanel: View {
                             interval: preferences.refreshInterval
                         )
                     }
-                    .padding(.horizontal, Instrument.Space.xs)
                     .padding(.vertical, Instrument.Space.s)
                     .overlay(alignment: .bottom) {
                         if hasTelemetry {
@@ -329,7 +328,7 @@ public struct GPUPanel: View {
                 } else if let memUsed = sample.memoryUsed {
                     MetricRow(
                         label: "Memory in Use",
-                        valueText: Units.formatBytes(memUsed, standard: preferences.byteUnitStandard),
+                        valueText: Units.formatBytesCompact(memUsed, standard: preferences.byteUnitStandard),
                         glossaryKey: .vramWorkingSet,
                         showHairline: hasTelemetry
                     )

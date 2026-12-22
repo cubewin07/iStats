@@ -316,7 +316,7 @@ public struct TemperaturePanel: View {
                 }
                 // Heat follows load, so the busiest apps are the likely cause.
                 TopConsumersModule(
-                    criterion: .cpu, processes: coordinator.latestProcesses?.value.topCPU, title: "Busiest Apps", limit: 3
+                    criterion: .cpu, processes: coordinator.latestProcesses?.value.topCPU, title: "Busiest Apps", limit: 3, tintCategory: .thermal
                 )
             }
         }
@@ -379,11 +379,11 @@ public struct TemperaturePanel: View {
                             .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     }
                 }
-                .padding(.horizontal, Instrument.Space.xs)
                 .padding(.vertical, Instrument.Space.xxs)
                 .background(
                     RoundedRectangle(cornerRadius: Instrument.Radius.chip, style: .continuous)
                         .fill(isHovered ? Instrument.Surface.moduleHover : .clear)
+                        .padding(.horizontal, -Instrument.Space.s)
                 )
                 .contentShape(Rectangle())
             }
@@ -423,7 +423,6 @@ public struct TemperaturePanel: View {
                                 .foregroundStyle(.primary)
                         }
                         .frame(height: 26)
-                        .padding(.horizontal, Instrument.Space.xs)
                         .overlay(alignment: .bottom) {
                             if index < group.sensors.count - 1 {
                                 Rectangle()
@@ -487,6 +486,28 @@ struct SubsystemPeak: Identifiable {
 }
 
 /// One row per part of the Mac: name, a bar from 30 to 110 °C, and the temperature.
+/// The whole 30 to 110 °C scale in faint color, lit up to the current temperature.
+private struct HeatScaleBar: View {
+    let progress: Double
+    let interval: TimeInterval
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(ThermalRamp.scale).opacity(0.18)
+                Capsule().fill(ThermalRamp.scale)
+                    .mask(alignment: .leading) {
+                        Capsule()
+                            .frame(width: max(6, proxy.size.width * CGFloat(progress)))
+                            .easedProgress(progress, interval: interval)
+                    }
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+}
+
 struct ThermalSourceRows: View {
     let sources: [SubsystemPeak]
     let unit: Units.TemperatureUnit
@@ -495,27 +516,19 @@ struct ThermalSourceRows: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(sources.enumerated()), id: \.element.id) { index, item in
-                let color = ThermalRamp.color(celsius: item.peak)
                 HStack(spacing: Instrument.Space.s) {
                     Text(item.source.displayName)
                         .font(Instrument.Typography.body)
                         .foregroundStyle(.secondary)
                         .frame(width: 68, alignment: .leading)
                         .lineLimit(1)
-                    Meter(
-                        progress: max(0, min(1, (item.peak - 30) / 80)),
-                        height: .small,
-                        tint: color,
-                        deepTint: color.opacity(0.8),
-                        interval: interval
-                    )
-                    Text(Units.formatTemperature(item.peak, unit: unit, fractionDigits: 1))
+                    HeatScaleBar(progress: max(0.02, min(1, (item.peak - 30) / 80)), interval: interval)
+                    Text(Units.formatTemperature(item.peak, unit: unit, fractionDigits: 0))
                         .font(Instrument.Typography.value)
                         .foregroundStyle(.primary)
                         .frame(width: 56, alignment: .trailing)
                 }
                 .frame(height: 26)
-                .padding(.horizontal, Instrument.Space.xs)
                 .overlay(alignment: .bottom) {
                     if index < sources.count - 1 {
                         Rectangle().fill(Instrument.Surface.hairline).frame(height: 0.5)

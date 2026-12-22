@@ -982,7 +982,7 @@ public struct HistoryPage: View {
                 fixedMax: nil,
                 unit: "RPM",
                 valueFormatter: { Units.formatRPM(Int($0)) },
-                formatLiveNumber: { String(format: "%.0f", $0) }
+                formatLiveNumber: { Units.groupedCount(Int($0.rounded())) }
             )
 
         case .network:
@@ -1011,7 +1011,7 @@ public struct HistoryPage: View {
         case .disk:
             let byteStandard = preferences.byteUnitStandard
             let formatter: @Sendable (Double) -> String = {
-                Units.formatDiskRate($0, standard: byteStandard)
+                Units.formatCompactRate($0, standard: byteStandard)
             }
             return buildMirroredScalarSeries(
                 primaryKey: .diskReadBytesPerSec,

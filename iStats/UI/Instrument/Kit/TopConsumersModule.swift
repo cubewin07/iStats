@@ -115,6 +115,8 @@ public struct TopConsumersModule: View {
     /// Overrides for panels that show another resource's apps as context.
     public let title: String
     public let rowCount: Int
+    /// The panel showing the list, when it is not the CPU panel.
+    public let tintCategory: MetricCategory?
 
     @Environment(\.motionPolicy) private var motionPolicy
 
@@ -124,8 +126,10 @@ public struct TopConsumersModule: View {
         sparklines: [Int32: [Double]] = [:],
         standard: Units.ByteUnitStandard = .iec,
         title: String? = nil,
-        limit: Int? = nil
+        limit: Int? = nil,
+        tintCategory: MetricCategory? = nil
     ) {
+        self.tintCategory = tintCategory
         self.criterion = criterion
         self.processes = processes
         self.sparklines = sparklines
@@ -153,7 +157,10 @@ public struct TopConsumersModule: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: 20)
                 }
-                ForEach(rows) { row($0) }
+                let largest = rows.map { Self.amount($0, by: criterion) }.max() ?? 0
+                ForEach(rows) { item in
+                    row(item, share: largest > 0 ? Self.amount(item, by: criterion) / largest : 0)
+                }
             }
             // The list keeps its height, so the panel does not jump as apps come and go.
             .frame(height: Self.listHeight(rows: rowCount), alignment: .top)
@@ -161,7 +168,7 @@ public struct TopConsumersModule: View {
         }
     }
 
-    private func row(_ item: ProcessInfoItem) -> some View {
+    private func row(_ item: ProcessInfoItem, share: Double) -> some View {
         HStack(spacing: Instrument.Space.m) {
             ProcessIconView(pid: item.pid, bundleID: item.bundleID, appPath: item.appPath)
 
@@ -185,6 +192,17 @@ public struct TopConsumersModule: View {
                 .fixedSize()
         }
         .frame(height: 20)
+        // Bar as long as the app's share of the busiest one, so the list also reads as a chart.
+        .background(alignment: .leading) {
+            GeometryReader { proxy in
+                RoundedRectangle(cornerRadius: Instrument.Radius.chip, style: .continuous)
+                    .fill(tint.opacity(0.14))
+                    .frame(width: max(24, proxy.size.width * CGFloat(min(1, max(0, share)))))
+                    .animation(motionPolicy == .frozen ? nil : Motion.smooth, value: share)
+            }
+            .padding(.horizontal, -Instrument.Space.xs)
+            .padding(.vertical, -Instrument.Space.xxs)
+        }
         .contentShape(Rectangle())
         .contextMenu {
             if let path = item.appPath {
@@ -202,7 +220,27 @@ public struct TopConsumersModule: View {
         .transition(.opacity)
     }
 
+    private var tint: Color {
+        switch criterion {
+        case .cpu: return CategoryPalette.color(for: tintCategory ?? .cpu)
+        case .memory: return CategoryPalette.color(for: .memory)
+        case .gpu: return CategoryPalette.color(for: .gpu)
+        case .disk: return CategoryPalette.color(for: .disk)
+        case .energy: return CategoryPalette.color(for: .power)
+        }
+    }
+
     // MARK: - Content rules
+
+    static func amount(_ item: ProcessInfoItem, by criterion: ProcessSortCriterion) -> Double {
+        switch criterion {
+        case .cpu: return item.cpuPercent
+        case .memory: return Double(item.memoryBytes)
+        case .gpu: return item.gpuPercent
+        case .disk: return item.diskBytesPerSec
+        case .energy: return item.energyWatts
+        }
+    }
 
     static func rowCount(for criterion: ProcessSortCriterion) -> Int {
         criterion == .cpu || criterion == .memory ? 5 : 3
@@ -244,10 +282,10 @@ public struct TopConsumersModule: View {
 
     static func valueText(_ item: ProcessInfoItem, by criterion: ProcessSortCriterion, standard: Units.ByteUnitStandard) -> String {
         switch criterion {
-        case .cpu: return String(format: "%.1f%%", item.cpuPercent)
-        case .memory: return Units.formatBytes(item.memoryBytes, standard: standard)
+        case .cpu: return String(format: item.cpuPercent < 10 ? "%.1f%%" : "%.0f%%", item.cpuPercent)
+        case .memory: return Units.formatBytesCompact(item.memoryBytes, standard: standard)
         case .gpu: return String(format: "%.0f%%", item.gpuPercent)
-        case .disk: return Units.formatDiskRate(item.diskBytesPerSec, standard: standard)
+        case .disk: return Units.formatCompactRate(item.diskBytesPerSec, standard: standard)
         case .energy: return String(format: "%.2f W", item.energyWatts)
         }
     }

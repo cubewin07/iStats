@@ -16,9 +16,7 @@ public enum CategoryVisual: Sendable, Equatable {
     case activity(reads: [Double], writes: [Double])
     /// Disk space in use, 0 to 1.
     case capacity(Double)
-    /// Power use: recent watts, oldest first. Overview tile only.
-    case draw([Double])
-    /// Charge in percent, shown beside the big number.
+    /// Charge in percent: beside the big number on the panel, across the width of the tile.
     case battery(charge: Double, isCharging: Bool, symbol: String?)
 
     public struct Fan: Sendable, Equatable {
@@ -116,10 +114,10 @@ public struct CategoryVisualView: View {
             activity(reads: reads, writes: writes)
         case let .capacity(used):
             capacity(used)
-        case let .draw(watts):
-            draw(watts)
         case let .battery(charge, isCharging, symbol):
             battery(charge: charge, isCharging: isCharging, symbol: symbol)
+                .frame(height: isCompact ? 18 : nil)
+                .frame(maxHeight: .infinity)
         }
     }
 
@@ -197,22 +195,29 @@ public struct CategoryVisualView: View {
 
     // MARK: - Fans
 
+    /// One rev counter per fan: ticks light up to its place in its own speed range.
     private func compactFans(_ fans: [CategoryVisual.Fan]) -> some View {
-        VStack(spacing: Instrument.Space.xs) {
-            ForEach(Array(fans.prefix(2).enumerated()), id: \.offset) { _, fan in
-                GeometryReader { proxy in
-                    let x = CGFloat(fan.fraction ?? 0) * (proxy.size.width - 8)
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(emptyColor).frame(height: 3)
-                        Capsule().fill(CategoryPalette.tint(for: .fan).opacity(0.55)).frame(width: x + 4, height: 3)
-                        Circle().fill(CategoryPalette.tint(for: .fan)).frame(width: 8, height: 8).offset(x: x)
-                    }
-                    .frame(maxHeight: .infinity)
+        let shown = Array(fans.prefix(2))
+        let tint = CategoryPalette.tint(for: .fan)
+        return Canvas { context, size in
+            let ticks = 34
+            let rowGap: CGFloat = 5
+            let rowHeight = shown.count > 1 ? (size.height - rowGap) / 2 : 14
+            let top = (size.height - rowHeight * CGFloat(shown.count) - rowGap * CGFloat(shown.count - 1)) / 2
+            let step = (size.width - 2) / CGFloat(ticks - 1)
+            for (row, fan) in shown.enumerated() {
+                let lit = Int((Double(ticks) * (fan.fraction ?? 0)).rounded())
+                for index in 0..<ticks {
+                    let isMajor = index % 11 == 0
+                    let height = isMajor ? rowHeight : rowHeight * 0.68
+                    let rect = CGRect(
+                        x: CGFloat(index) * step, y: top + CGFloat(row) * (rowHeight + rowGap) + rowHeight - height,
+                        width: 2, height: height
+                    )
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(index < max(1, lit) && fan.rpm > 0 ? tint : emptyColor))
                 }
-                .frame(height: 10)
             }
         }
-        .frame(maxHeight: .infinity, alignment: .center)
     }
 
     private func dials(_ fans: [CategoryVisual.Fan]) -> some View {
@@ -286,42 +291,17 @@ public struct CategoryVisualView: View {
 
     // MARK: - Battery
 
-    /// Dots at the height of each reading. The top is 20 W, or higher when the Mac draws more.
-    private func draw(_ watts: [Double]) -> some View {
-        let slots = CategoryVisual.latest(watts, 24)
-        let top = max(20, slots.compactMap { $0 }.max() ?? 0)
-        return Canvas { context, size in
-            let step = size.width / CGFloat(slots.count)
-            let dot = min(4, step - 1.5)
-            for (index, value) in slots.enumerated() {
-                let share = CGFloat(min(1, max(0, (value ?? 0) / top)))
-                let x = (CGFloat(index) + 0.5) * step
-                let y = size.height - dot / 2 - share * (size.height - dot)
-                if value != nil {
-                    var stem = Path()
-                    stem.move(to: CGPoint(x: x, y: size.height))
-                    stem.addLine(to: CGPoint(x: x, y: y))
-                    context.stroke(stem, with: .color(CategoryPalette.tint(for: .power).opacity(0.3)), lineWidth: 1.5)
-                }
-                context.fill(
-                    Path(ellipseIn: CGRect(x: x - dot / 2, y: y - dot / 2, width: dot, height: dot)),
-                    with: .color(value == nil ? emptyColor : CategoryPalette.tint(for: .power))
-                )
-            }
-        }
-    }
-
     private func battery(charge: Double, isCharging: Bool, symbol: String?) -> some View {
         let level = StatusThresholds.battery(chargePercent: charge, isCharging: isCharging)
         let tint = level.isQuiet ? CategoryPalette.color(for: .power) : CategoryPalette.statusColor(for: level)
-        let radius: CGFloat = 8
-        let inset: CGFloat = 3
+        let radius: CGFloat = isCompact ? 5.5 : 8
+        let inset: CGFloat = isCompact ? 2 : 3
         return HStack(spacing: 2) {
             GeometryReader { proxy in
                 let inner = proxy.size.width - inset * 2
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.28), lineWidth: 1.5)
+                        .strokeBorder(Color.primary.opacity(0.28), lineWidth: isCompact ? 1 : 1.5)
                     RoundedRectangle(cornerRadius: radius - inset, style: .continuous)
                         .fill(tint)
                         .frame(width: max(radius - inset, inner * CGFloat(min(100, max(0, charge)) / 100)))
@@ -337,7 +317,7 @@ public struct CategoryVisualView: View {
             }
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(Color.primary.opacity(0.28))
-                .frame(width: 3, height: 11)
+                .frame(width: isCompact ? 2 : 3, height: isCompact ? 7 : 11)
         }
     }
 
@@ -346,7 +326,7 @@ public struct CategoryVisualView: View {
         switch visual {
         case .cells, .heat: return 48
         case .fans(let fans): return fans.count > 1 ? 126 : 108
-        case .columns, .activity, .draw: return 52
+        case .columns, .activity: return 52
         case .battery: return 30
         case .capacity: return 52
         }

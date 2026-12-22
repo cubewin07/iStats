@@ -12,6 +12,8 @@ public struct MetricRow: View {
     public var sparklineColor: Color?
     public var statusLevel: StatusLevel?
     public var glossaryKey: MetricTerm?
+    /// Dot in the color the graph above uses for this value.
+    public var swatch: Color?
     public var isCopyable: Bool
     public var showHairline: Bool
 
@@ -28,6 +30,7 @@ public struct MetricRow: View {
         sparklineColor: Color? = nil,
         statusLevel: StatusLevel? = nil,
         glossaryKey: MetricTerm? = nil,
+        swatch: Color? = nil,
         isCopyable: Bool = false,
         showHairline: Bool = false
     ) {
@@ -39,6 +42,7 @@ public struct MetricRow: View {
         self.sparklineColor = sparklineColor
         self.statusLevel = statusLevel
         self.glossaryKey = glossaryKey
+        self.swatch = swatch
         self.isCopyable = isCopyable
         self.showHairline = showHairline
     }
@@ -69,6 +73,10 @@ public struct MetricRow: View {
                         .fill(level.color)
                         .frame(width: 6, height: 6)
                 }
+            }
+
+            if let swatch {
+                Circle().fill(swatch).frame(width: 6, height: 6)
             }
 
             HStack(spacing: Instrument.Space.xs) {
@@ -118,11 +126,11 @@ public struct MetricRow: View {
             }
         }
         .frame(height: 26)
-        .padding(.horizontal, Instrument.Space.xs)
         .background {
             if isCopyable {
                 RoundedRectangle(cornerRadius: Instrument.Radius.inline, style: .continuous)
                     .fill(isHovered ? Instrument.Surface.moduleHover : Color.clear)
+                    .padding(.horizontal, -Instrument.Space.s)
             }
         }
         .overlay(alignment: .bottom) {

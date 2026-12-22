@@ -560,6 +560,7 @@ public struct PanelTitleRow: View {
                 )
             }
         }
+        .frame(height: Instrument.Size.titleRowHeight)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(title) Title")
     }

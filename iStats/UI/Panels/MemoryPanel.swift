@@ -267,16 +267,17 @@ public struct MemoryPanel: View {
         }
 
         let legendColumns = [
-            GridItem(.flexible(minimum: 0), spacing: Instrument.Space.l),
+            // "Compressed" with its info button needs the wider column.
+            GridItem(.fixed(150), spacing: Instrument.Space.l),
             GridItem(.flexible(minimum: 0), spacing: Instrument.Space.l)
         ]
 
         return Section("Memory Allocation") {
             VStack(alignment: .leading, spacing: Instrument.Space.m) {
                 // 2-column tabular legend: swatch · label · bytes · %
-                LazyVGrid(columns: legendColumns, alignment: .leading, spacing: 5) {
+                LazyVGrid(columns: legendColumns, alignment: .leading, spacing: Instrument.Space.s) {
                     ForEach(legendItems) { item in
-                        HStack(spacing: Instrument.Space.xxs) {
+                        HStack(spacing: Instrument.Space.xs) {
                             Circle()
                                 .fill(item.color)
                                 .overlay(
@@ -300,7 +301,7 @@ public struct MemoryPanel: View {
                             Spacer(minLength: 2)
 
                             Text(item.formattedBytes)
-                                .font(Instrument.Typography.caption.monospacedDigit())
+                                .font(Instrument.Typography.captionMedium.monospacedDigit())
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -312,44 +313,36 @@ public struct MemoryPanel: View {
                     .fill(Instrument.Surface.hairline)
                     .frame(height: 0.5)
 
-                HStack(alignment: .center, spacing: Instrument.Space.s) {
-                    pressurePill(active: sample.pressure)
+                HStack(alignment: .center, spacing: Instrument.Space.xs) {
+                    Text("Pressure")
+                        .font(Instrument.Typography.caption)
+                        .foregroundStyle(.secondary)
                     InfoButton(term: .memoryPressure)
+                    Spacer(minLength: Instrument.Space.m)
+                    pressureScale(active: sample.pressure)
                 }
             }
         }
     }
 
-    private func pressurePill(active: MemoryPressure) -> some View {
+    /// One, two or three lit steps with the level's name. Read-only, so it does not look like a control.
+    private func pressureScale(active: MemoryPressure) -> some View {
         let levels: [MemoryPressure] = [.normal, .warning, .critical]
+        let lit = (levels.firstIndex(of: active) ?? 0) + 1
+        let tint = pressureTint(for: active)
 
-        return HStack(spacing: Instrument.Space.xxs) {
-            ForEach(levels, id: \.self) { level in
-                let isActive = (level == active)
-                let tint = pressureTint(for: level)
-
-                Text(level.displayName)
-                    .font(isActive ? Instrument.Typography.eyebrow : Instrument.Typography.micro)
-                    .foregroundColor(isActive ? tint : .secondary.opacity(0.65))
-                    .padding(.horizontal, Instrument.Space.s)
-                    .padding(.vertical, 2.5)
-                    .background {
-                        if isActive {
-                            RoundedRectangle(cornerRadius: Instrument.Radius.chip, style: .continuous)
-                                .fill(tint.opacity(0.16))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: Instrument.Radius.chip, style: .continuous)
-                                        .strokeBorder(tint.opacity(0.45), lineWidth: 0.5)
-                                )
-                        }
-                    }
+        return HStack(spacing: Instrument.Space.m) {
+            HStack(spacing: Instrument.Space.xxs) {
+                ForEach(levels.indices, id: \.self) { index in
+                    Capsule()
+                        .fill(index < lit ? tint : Instrument.Surface.inset)
+                        .frame(width: 18, height: 4)
+                }
             }
+            Text(active.displayName)
+                .font(Instrument.Typography.captionStrong)
+                .foregroundStyle(tint)
         }
-        .padding(Instrument.Space.xxs)
-        .background(
-            RoundedRectangle(cornerRadius: Instrument.Radius.chip, style: .continuous)
-                .fill(Color.primary.opacity(0.05))
-        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Memory Pressure")
         .accessibilityValue(active.displayName)
@@ -389,7 +382,7 @@ public struct MemoryPanel: View {
             glossaryKey: .swap,
             trailing: {
                 Text(totalSwap > 0
-                    ? "\(Units.formatBytes(sample.swapUsed, standard: standard)) of \(Units.formatBytes(totalSwap, standard: standard))"
+                    ? "\(Units.formatBytesCompact(sample.swapUsed, standard: standard)) of \(Units.formatBytesCompact(totalSwap, standard: standard))"
                     : "Not in use")
                     .font(Instrument.Typography.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -407,8 +400,8 @@ public struct MemoryPanel: View {
             let standard = preferences.byteUnitStandard
             Section("Swap Activity", glossaryKey: .swapActivity) {
                 VStack(spacing: 0) {
-                    MetricRow(label: "Moving to SSD", valueText: Units.formatDiskRate(out, standard: standard), showHairline: true)
-                    MetricRow(label: "Reading Back", valueText: Units.formatDiskRate(back, standard: standard))
+                    MetricRow(label: "Moving to SSD", valueText: Units.formatCompactRate(out, standard: standard), showHairline: true)
+                    MetricRow(label: "Reading Back", valueText: Units.formatCompactRate(back, standard: standard))
                 }
             }
         }
@@ -465,10 +458,10 @@ enum MemoryPageContent {
     static func virtualMemoryRows(sample: MemorySample, standard: Units.ByteUnitStandard) -> [(label: String, value: String)] {
         var rows: [(label: String, value: String)] = []
         if let active = sample.active {
-            rows.append(("Active Pages", Units.formatBytes(active, standard: standard)))
+            rows.append(("Active Pages", Units.formatBytesCompact(active, standard: standard)))
         }
         if let inactive = sample.inactive {
-            rows.append(("Inactive Pages", Units.formatBytes(inactive, standard: standard)))
+            rows.append(("Inactive Pages", Units.formatBytesCompact(inactive, standard: standard)))
         }
         return rows
     }
