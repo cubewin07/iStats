@@ -4,7 +4,7 @@ import iStatsCore
 
 /// Instrument-grade History Page used across all 8 category panels (Task 8.5.5 / ADR 0009 / ADR 0010).
 /// Features:
-/// 1. Unified `SegmentedControl` for 1m · 5m · 15m (initialized from preferences in `init`, fixing B10)
+/// 1. Unified `SegmentedControl` for 1m · 5m · 15m · 1h · 24h (initialized from preferences in `init`, fixing B10)
 /// 2. Unified `FilterChip` bar for channel isolation, thermal sources, and Power Watts/Charge filtering
 /// 3. Scalar-only queries (B8): `timedScalarHistory` for 1m, `bucketedScalarHistory` (2.5s / 7.5s) envelopes for 5m / 15m
 /// 4. 140 pt `LiveChart` + 14 pt relative bottom time axis (`9.5 pt` tertiary tabular text)
@@ -108,11 +108,10 @@ public struct HistoryPage: View {
         let hasSufficientData = seriesData.rawSampleCount >= 10 && seriesData.activeValues.count >= 2
 
         VStack(spacing: Instrument.Space.l) {
-            // Top Controls Bar (Unified FilterChips + SegmentedControl)
-            HStack(spacing: Instrument.Space.m) {
-                leadingChips(seriesData: seriesData)
-                Spacer(minLength: 4)
+            // The range spans the full width; the series chips sit under it, left to right.
+            VStack(alignment: .leading, spacing: Instrument.Space.m) {
                 rangeControl
+                leadingChips(seriesData: seriesData)
             }
 
             // Chart Zone (140 pt plot + 14 pt relative time axis)
@@ -291,6 +290,8 @@ public struct HistoryPage: View {
                 case .oneMinute: return "1 minute history"
                 case .fiveMinutes: return "5 minutes history"
                 case .fifteenMinutes: return "15 minutes history"
+                case .oneHour: return "1 hour history"
+                case .oneDay: return "24 hours history"
                 }
             }
         ) { range in
@@ -627,6 +628,8 @@ public struct HistoryPage: View {
         case .oneMinute: return nil
         case .fiveMinutes: return 2.5
         case .fifteenMinutes: return 7.5
+        case .oneHour: return 60
+        case .oneDay: return 900
         }
     }
 
@@ -653,6 +656,20 @@ public struct HistoryPage: View {
                 TimeAxisTick(label: "-5m", fraction: 2.0 / 3.0),
                 TimeAxisTick(label: "now", fraction: 1.0)
             ]
+        case .oneHour:
+            return [
+                TimeAxisTick(label: "-1h", fraction: 0.0),
+                TimeAxisTick(label: "-40m", fraction: 1.0 / 3.0),
+                TimeAxisTick(label: "-20m", fraction: 2.0 / 3.0),
+                TimeAxisTick(label: "now", fraction: 1.0)
+            ]
+        case .oneDay:
+            return [
+                TimeAxisTick(label: "-24h", fraction: 0.0),
+                TimeAxisTick(label: "-16h", fraction: 1.0 / 3.0),
+                TimeAxisTick(label: "-8h", fraction: 2.0 / 3.0),
+                TimeAxisTick(label: "now", fraction: 1.0)
+            ]
         }
     }
 
@@ -661,6 +678,11 @@ public struct HistoryPage: View {
         let sec = max(0, Int(secondsAgo.rounded()))
         if sec < 60 {
             return "AT -\(sec)s"
+        }
+        if sec >= 3600 {
+            let h = sec / 3600
+            let m = sec % 3600 / 60
+            return m == 0 ? "AT -\(h)h" : "AT -\(h)h\(m)m"
         }
         let m = sec / 60
         let s = sec % 60
@@ -969,8 +991,8 @@ public struct HistoryPage: View {
                 bottomColor: CategoryPalette.Series.networkUpload,
                 topLabel: "↓",
                 bottomLabel: "↑",
-                channelA: "Download ↓",
-                channelB: "Upload ↑",
+                channelA: "Download",
+                channelB: "Upload",
                 valueFormatter: formatter,
                 formatLiveNumber: formatter
             )

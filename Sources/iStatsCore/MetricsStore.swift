@@ -47,6 +47,7 @@ public struct MetricsStore: Sendable, Equatable {
     private var buffers: [MetricCategory: RingBuffer<MetricReading>]
     private var scalarBuffers: [ScalarSeriesKey: RingBuffer<ScalarPoint>]
     private var connectionStatusBuffer: RingBuffer<ConnectionStatusPoint>
+    private var minuteSeries: [ScalarSeriesKey: MinuteSeries] = [:]
     public let defaultBufferCapacity: Int
     public let categoryCapacities: [MetricCategory: Int]
     public let scalarCapacity: Int
@@ -105,27 +106,27 @@ public struct MetricsStore: Sendable, Equatable {
     private mutating func recordScalarPoints(for reading: MetricReading) {
         switch reading {
         case .cpu(let s):
-            scalarBuffers[.cpuUser]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.user))
-            scalarBuffers[.cpuSystem]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.system))
+            record(.cpuUser, at: s.timestamp, s.value.user)
+            record(.cpuSystem, at: s.timestamp, s.value.system)
         case .memory(let s):
             if s.value.total > 0 {
                 let ratio = (Double(s.value.used) / Double(s.value.total)) * 100.0
-                scalarBuffers[.memoryUsedPercent]?.append(ScalarPoint(timestamp: s.timestamp, value: ratio))
+                record(.memoryUsedPercent, at: s.timestamp, ratio)
             }
         case .gpu(let s):
             if let u = s.value.utilization {
-                scalarBuffers[.gpuUtilization]?.append(ScalarPoint(timestamp: s.timestamp, value: u))
+                record(.gpuUtilization, at: s.timestamp, u)
             }
         case .thermal(let s):
             if let peak = s.value.peakTemperatureCelsius {
-                scalarBuffers[.thermalPeakCelsius]?.append(ScalarPoint(timestamp: s.timestamp, value: peak))
+                record(.thermalPeakCelsius, at: s.timestamp, peak)
             }
         case .fan(let s):
             let maxRPM = Double(s.value.fans.map(\.rpm).max() ?? 0)
-            scalarBuffers[.fanMaxRPM]?.append(ScalarPoint(timestamp: s.timestamp, value: maxRPM))
+            record(.fanMaxRPM, at: s.timestamp, maxRPM)
         case .network(let s):
-            scalarBuffers[.networkInBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.totalBytesInPerSec))
-            scalarBuffers[.networkOutBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.totalBytesOutPerSec))
+            record(.networkInBytesPerSec, at: s.timestamp, s.value.totalBytesInPerSec)
+            record(.networkOutBytesPerSec, at: s.timestamp, s.value.totalBytesOutPerSec)
             if let health = s.value.connectionHealth, !health.isProbing {
                 connectionStatusBuffer.append(
                     ConnectionStatusPoint(
@@ -139,19 +140,29 @@ public struct MetricsStore: Sendable, Equatable {
             }
         case .disk(let s):
             if let io = s.value.io {
-                scalarBuffers[.diskReadBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: io.bytesReadPerSec))
-                scalarBuffers[.diskWriteBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: io.bytesWrittenPerSec))
+                record(.diskReadBytesPerSec, at: s.timestamp, io.bytesReadPerSec)
+                record(.diskWriteBytesPerSec, at: s.timestamp, io.bytesWrittenPerSec)
             }
         case .power(let s):
             if let draw = s.value.powerDrawWatts {
-                scalarBuffers[.powerWatts]?.append(ScalarPoint(timestamp: s.timestamp, value: draw))
+                record(.powerWatts, at: s.timestamp, draw)
             }
             if let charge = s.value.charge {
-                scalarBuffers[.powerChargePercent]?.append(ScalarPoint(timestamp: s.timestamp, value: charge))
+                record(.powerChargePercent, at: s.timestamp, charge)
             }
         case .unavailable:
             break
         }
+    }
+
+    private mutating func record(_ key: ScalarSeriesKey, at timestamp: Date, _ value: Double) {
+        scalarBuffers[key]?.append(ScalarPoint(timestamp: timestamp, value: value))
+        minuteSeries[key, default: MinuteSeries()].add(timestamp: timestamp.timeIntervalSince1970, value: value)
+    }
+
+    private mutating func clearSeries(_ key: ScalarSeriesKey) {
+        scalarBuffers[key]?.clear()
+        minuteSeries[key] = nil
     }
 
     /// Appends multiple readings in chronological order.
@@ -457,6 +468,11 @@ public struct MetricsStore: Sendable, Equatable {
             return []
         }
 
+        // The raw buffers hold minutes of samples; whole-minute buckets come from the 24 h series.
+        if bucketWidth >= MinuteSeries.bucketSeconds {
+            return minuteSeries[key]?.buckets(duration: duration, bucketWidth: bucketWidth, referenceDate: referenceDate) ?? []
+        }
+
         let cutoff = refEpoch - duration
         let windowPoints = buffer.elements.filter { point in
             let t = point.timestamp.timeIntervalSince1970
@@ -593,26 +609,26 @@ public struct MetricsStore: Sendable, Equatable {
         buffers[category]?.clear()
         switch category {
         case .cpu:
-            scalarBuffers[.cpuUser]?.clear()
-            scalarBuffers[.cpuSystem]?.clear()
+            clearSeries(.cpuUser)
+            clearSeries(.cpuSystem)
         case .memory:
-            scalarBuffers[.memoryUsedPercent]?.clear()
+            clearSeries(.memoryUsedPercent)
         case .gpu:
-            scalarBuffers[.gpuUtilization]?.clear()
+            clearSeries(.gpuUtilization)
         case .thermal:
-            scalarBuffers[.thermalPeakCelsius]?.clear()
+            clearSeries(.thermalPeakCelsius)
         case .fan:
-            scalarBuffers[.fanMaxRPM]?.clear()
+            clearSeries(.fanMaxRPM)
         case .network:
-            scalarBuffers[.networkInBytesPerSec]?.clear()
-            scalarBuffers[.networkOutBytesPerSec]?.clear()
+            clearSeries(.networkInBytesPerSec)
+            clearSeries(.networkOutBytesPerSec)
             connectionStatusBuffer.clear()
         case .disk:
-            scalarBuffers[.diskReadBytesPerSec]?.clear()
-            scalarBuffers[.diskWriteBytesPerSec]?.clear()
+            clearSeries(.diskReadBytesPerSec)
+            clearSeries(.diskWriteBytesPerSec)
         case .power:
-            scalarBuffers[.powerWatts]?.clear()
-            scalarBuffers[.powerChargePercent]?.clear()
+            clearSeries(.powerWatts)
+            clearSeries(.powerChargePercent)
         }
     }
 
@@ -622,7 +638,7 @@ public struct MetricsStore: Sendable, Equatable {
             buffers[category]?.clear()
         }
         for key in ScalarSeriesKey.allCases {
-            scalarBuffers[key]?.clear()
+            clearSeries(key)
         }
         connectionStatusBuffer.clear()
     }

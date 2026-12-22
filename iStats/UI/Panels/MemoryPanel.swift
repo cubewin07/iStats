@@ -234,9 +234,7 @@ public struct MemoryPanel: View {
         let processSample = coordinator.latestProcesses?.value
         TopConsumersModule(
             criterion: .memory,
-            processes: processSample?.topMemory ?? [],
-            skippedCount: processSample?.skippedCount ?? 0,
-            sparklines: [:],
+            processes: processSample?.topMemory,
             standard: preferences.byteUnitStandard
         )
     }

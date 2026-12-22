@@ -510,4 +510,24 @@ final class PowerSamplerTests: XCTestCase {
             }
         }
     }
+
+    func testSystemPowerFillsTheDrawOfADesktopOnly() {
+        let desktop = PowerSampler.calculateSample(
+            powerSource: RawPowerSourceSnapshot(hasBattery: false, isPresent: false),
+            systemWatts: 26
+        )
+        XCTAssertEqual(desktop.powerDrawWatts, 26)
+        XCTAssertEqual(desktop.systemWatts, 26)
+    }
+
+
+    func testAccessoriesPassThroughForDesktopsAndLaptops() {
+        let mouse = AccessoryBattery(name: "Magic Mouse", percent: 64)
+        let desktop = PowerSampler.calculateSample(
+            powerSource: RawPowerSourceSnapshot(hasBattery: false, isPresent: false),
+            accessories: [mouse]
+        )
+        XCTAssertEqual(desktop.accessories, [mouse])
+    }
+
 }

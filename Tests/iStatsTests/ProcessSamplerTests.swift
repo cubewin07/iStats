@@ -30,6 +30,24 @@ final class ProcessSamplerTests: XCTestCase {
         }
     }
 
+    /// App lists refresh every 2 s while a panel that shows one is open.
+    func testAppListsCostLittleWhileAPanelIsOpen() {
+        let sampler = ProcessSampler()
+        _ = sampler.sample(appMap: [:])
+
+        func threadCPUSeconds() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
+        let passes = 10
+        let start = threadCPUSeconds()
+        for _ in 0..<passes {
+            usleep(50_000)
+            _ = sampler.sample(appMap: [:])
+        }
+        let perPass = (threadCPUSeconds() - start) / Double(passes)
+        let percent = perPass / 2.0 * 100
+        print(String(format: "App lists: %.1f ms per pass, %.3f%% average CPU", perPass * 1000, percent))
+        XCTAssertLessThan(percent, 1.5)
+    }
+
     @MainActor
     func testCoordinatorProcessDemandManagement() {
         let coordinator = MetricsCoordinator.shared

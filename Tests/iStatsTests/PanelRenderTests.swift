@@ -43,6 +43,57 @@ final class PanelRenderTests: XCTestCase {
         }
     }
 
+    /// Details and History of every category, the help sheet and the welcome window.
+    func testSecondaryPagesRender() throws {
+        let (preferences, coordinator) = makeContext(Variant(name: "pages"))
+        for category in MetricCategory.allCases {
+            for tab in [PopoverTab.detail, .history] {
+                let view = PanelFactory.makePanelView(
+                    destination: .category(category), initialTab: tab, coordinator: coordinator, preferences: preferences
+                )
+                .environmentObject(preferences)
+                .environmentObject(coordinator)
+                .background(Color(nsColor: .windowBackgroundColor))
+                _ = try render(view, appearance: .darkAqua, name: "page-\(category.rawValue)-\(tab == .detail ? "details" : "history")")
+            }
+        }
+        let help = GlossarySheetView(
+            destination: .overview, enabledCategories: Set(MetricCategory.allCases), hasBattery: true, onDismiss: {}
+        )
+        .background(Color(nsColor: .windowBackgroundColor))
+        _ = try render(help, appearance: .darkAqua, name: "help")
+    }
+
+    /// Every widget style on light and dark menu bars, three times their real size.
+    func testMenuBarWidgetsRender() throws {
+        let (preferences, coordinator) = makeContext(Variant(name: "widgets"))
+        for (variant, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            let view = VStack(alignment: .leading, spacing: 14) {
+                ForEach(MetricCategory.allCases, id: \.self) { category in
+                    HStack(spacing: 22) {
+                        Text(category.rawValue).frame(width: 60, alignment: .leading)
+                        ForEach(WidgetCatalog.entries(for: category), id: \.style) { entry in
+                            let result = MenuBarIconRenderer.render(
+                                config: MenuBarItemConfig(category: category, style: entry.style),
+                                coordinator: coordinator, preferences: preferences
+                            )
+                            VStack(spacing: 4) {
+                                if let image = result.image {
+                                    Image(nsImage: image).scaleEffect(2.4)
+                                        .frame(width: image.size.width * 2.4, height: 50)
+                                }
+                                Text(entry.style.rawValue).font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(20)
+            .background(Color(nsColor: .windowBackgroundColor))
+            _ = try render(view, appearance: appearance, name: "widgets-\(variant)")
+        }
+    }
+
     func testEverySettingsSectionRenders() throws {
         let (preferences, coordinator) = makeContext(Variant(name: "settings"))
         let navigation = SettingsNavigationModel(store: preferences)

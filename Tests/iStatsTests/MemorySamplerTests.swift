@@ -93,6 +93,38 @@ final class MemorySamplerTests: XCTestCase {
         }
     }
 
+    func testPagingRatesNeedTwoReadingsAndTreatCounterResetAsZero() throws {
+        final class Provider: MemoryInfoProvider, @unchecked Sendable {
+            var pageins: UInt64 = 100
+            func vmStatistics() throws -> (stats: RawVMStatistics, pageSize: UInt64) {
+                let stats = RawVMStatistics(
+                    freePages: 1, activePages: 1, inactivePages: 1, wirePages: 1,
+                    compressedPages: 1, purgeablePages: 0, externalPages: 0, internalPages: 1,
+                    pageins: pageins
+                )
+                return (stats, 1000)
+            }
+            func physicalMemoryBytes() throws -> UInt64 { 1_000_000 }
+            func swapUsage() throws -> SwapUsageData { SwapUsageData(totalBytes: 0, usedBytes: 0, freeBytes: 0) }
+        }
+        final class Clock: @unchecked Sendable {
+            var time = Date(timeIntervalSince1970: 0)
+        }
+        let provider = Provider()
+        let clock = Clock()
+        let sampler = MemorySampler(provider: provider, now: { clock.time })
+
+        XCTAssertNil(try sampler.sample().pageInBytesPerSec)
+
+        provider.pageins = 300
+        clock.time += 2
+        XCTAssertEqual(try sampler.sample().pageInBytesPerSec, 100_000)
+
+        provider.pageins = 10
+        clock.time += 2
+        XCTAssertEqual(try sampler.sample().pageInBytesPerSec, 0)
+    }
+
     func testMemorySamplerCategory() {
         let sampler = MemorySampler(provider: MockMemoryInfoProvider())
         XCTAssertEqual(sampler.category, .memory)

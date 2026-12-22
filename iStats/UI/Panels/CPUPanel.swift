@@ -224,8 +224,7 @@ public struct CPUPanel: View {
         let processSample = coordinator.latestProcesses?.value
         TopConsumersModule(
             criterion: .cpu,
-            processes: processSample?.topCPU ?? [],
-            skippedCount: processSample?.skippedCount ?? 0,
+            processes: processSample?.topCPU,
             sparklines: coordinator.processCPUHistory,
             standard: preferences.byteUnitStandard
         )
