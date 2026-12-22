@@ -100,7 +100,8 @@ public struct StatusRibbon: View {
             Text(message)
                 .font(Instrument.Typography.caption)
                 .foregroundColor(.primary)
-                .lineLimit(1)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: 4)
 

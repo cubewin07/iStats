@@ -1301,6 +1301,33 @@ enum ChartRenderer {
         return [3, 2, 4, 5].first { isRound(span / Double($0)) } ?? 3
     }
 
+    /// "50.0%" reads "50%" on a scale: its values are round.
+    static func scaleLabel(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\.0+(?=\D|$)"#, with: "", options: .regularExpression)
+    }
+
+    /// A line at the top and bottom of the scale, with the top value.
+    static func drawScaleTop(
+        context: inout GraphicsContext,
+        scale: ChartScaleState,
+        verticalRange: VerticalRange,
+        width: CGFloat,
+        valueFormatter: ((Double) -> String)?
+    ) {
+        let top = verticalRange.yPosition(for: scale.displayedCeiling)
+        for (y, dash) in [(top, [2, 3]), (verticalRange.yPosition(for: scale.displayedFloor), [])] as [(CGFloat, [CGFloat])] {
+            var line = Path()
+            line.move(to: CGPoint(x: 0, y: y))
+            line.addLine(to: CGPoint(x: width, y: y))
+            context.stroke(line, with: .color(Color.primary.opacity(0.12)), style: StrokeStyle(lineWidth: 0.5, dash: dash))
+        }
+        let label = scaleLabel(valueFormatter?(scale.displayedCeiling) ?? String(format: "%.0f", scale.displayedCeiling))
+        context.draw(
+            Text(label).font(Instrument.Typography.micro).foregroundColor(.secondary.opacity(0.65)),
+            at: CGPoint(x: 0, y: top - 2), anchor: .bottomLeading
+        )
+    }
+
     static func drawStandardGrid(
         context: inout GraphicsContext,
         scale: ChartScaleState,
@@ -1387,14 +1414,14 @@ enum ChartRenderer {
             Text(topText)
                 .font(gutterFont)
                 .foregroundColor(.secondary.opacity(0.65)),
-            at: CGPoint(x: 4.0, y: 2.0),
+            at: CGPoint(x: showHairlines ? 4.0 : 0, y: 2.0),
             anchor: .topLeading
         )
         context.draw(
             Text(botText)
                 .font(gutterFont)
                 .foregroundColor(.secondary.opacity(0.65)),
-            at: CGPoint(x: 4.0, y: height - 2.0),
+            at: CGPoint(x: showHairlines ? 4.0 : 0, y: height - 2.0),
             anchor: .bottomLeading
         )
     }
@@ -1842,6 +1869,8 @@ public struct LiveChart: View {
     public var showPeakMarker: Bool
     public var showAxisTicks: Bool
     public var showLiveHead: Bool
+    /// Labels the top of the scale, so the empty part of a calm graph has a meaning.
+    public var showsScaleTop: Bool
     public var valueFormatter: ((Double) -> String)?
     public var isolatedChannel: Int?
     public var scrubIndex: Int?
@@ -1872,6 +1901,7 @@ public struct LiveChart: View {
         showPeakMarker: Bool = false,
         showAxisTicks: Bool = false,
         showLiveHead: Bool = true,
+        showsScaleTop: Bool = false,
         valueFormatter: ((Double) -> String)? = nil,
         isolatedChannel: Int? = nil,
         scrubIndex: Int? = nil,
@@ -1887,6 +1917,7 @@ public struct LiveChart: View {
         self.showPeakMarker = showPeakMarker
         self.showAxisTicks = showAxisTicks
         self.showLiveHead = showLiveHead
+        self.showsScaleTop = showsScaleTop
         self.valueFormatter = valueFormatter
         self.isolatedChannel = isolatedChannel
         self.scrubIndex = scrubIndex
@@ -2188,12 +2219,18 @@ public struct LiveChart: View {
         return min(desired, max(0.0, (chartHeight - 4.0) / 2.0))
     }
 
+    /// Without readings the scale is a guess, so it isn't shown.
+    private var labelsScaleTop: Bool {
+        showsScaleTop && !showAxisTicks && !mode.primaryValues.isEmpty
+    }
+
     private func singleVerticalRange(height: CGFloat) -> ChartRenderer.VerticalRange {
         let inset = Self.verticalInset(showLiveHead: showLiveHead, chartHeight: height)
         return ChartRenderer.VerticalRange(
             floor: model.topScale.displayedFloor,
             ceiling: model.topScale.displayedCeiling,
-            topY: inset,
+            // The scale label sits above the plot, where the line can't cross it.
+            topY: labelsScaleTop ? max(inset, 14) : inset,
             baselineY: height - inset,
             inverted: false
         )
@@ -2279,6 +2316,8 @@ public struct LiveChart: View {
                 let range = singleVerticalRange(height: h)
                 if showAxisTicks {
                     ChartRenderer.drawStandardGrid(context: &context, scale: model.topScale, verticalRange: range, width: w, valueFormatter: valueFormatter)
+                } else if labelsScaleTop {
+                    ChartRenderer.drawScaleTop(context: &context, scale: model.topScale, verticalRange: range, width: w, valueFormatter: valueFormatter)
                 }
                 let primaryOpacity = (isolatedChannel == 1 ? 0.15 : 1.0)
                 let secondaryOpacity = (isolatedChannel == 0 ? 0.15 : 1.0)
@@ -2404,6 +2443,8 @@ public struct LiveChart: View {
         let range = singleVerticalRange(height: height)
         if showAxisTicks {
             ChartRenderer.drawStandardGrid(context: &context, scale: model.topScale, verticalRange: range, width: width, valueFormatter: valueFormatter)
+        } else if labelsScaleTop {
+            ChartRenderer.drawScaleTop(context: &context, scale: model.topScale, verticalRange: range, width: width, valueFormatter: valueFormatter)
         }
 
         let envelopePath = buckets.flatMap {

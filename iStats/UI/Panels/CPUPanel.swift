@@ -253,9 +253,9 @@ public struct CPUPanel: View {
                 let pStrip = pCount > 0 ? makePerformanceClusterStrip(sample: sample, eCount: eCount, pCount: pCount) : nil
 
                 if (pCount + eCount) <= 14, let eStrip, let pStrip {
-                    HStack(alignment: .top, spacing: Instrument.Space.xl) {
+                    HStack(alignment: .top, spacing: 0) {
                         eStrip
-                        Spacer(minLength: 0)
+                        Spacer(minLength: Instrument.Space.xl)
                         pStrip
                     }
                 } else {
@@ -278,8 +278,8 @@ public struct CPUPanel: View {
                 ClusterStrip(
                     title: "\(sample.perCore.count) Cores · \(Int(round(sample.totalUsage)))%",
                     bars: bars,
-                    barWidth: sample.perCore.count > 20 ? 8 : 10,
-                    barHeight: 36,
+                    barWidth: CPUPageContent.barWidth(cores: sample.perCore.count),
+                    barHeight: 40,
                     onHover: { _, bar in
                         if let b = bar {
                             hoveredCluster = .unified
@@ -311,8 +311,8 @@ public struct CPUPanel: View {
         return ClusterStrip(
             title: "Performance · \(Int(round(pUsage)))%",
             bars: pBars,
-            barWidth: pCount > 20 ? 8 : 10,
-            barHeight: 36,
+            barWidth: CPUPageContent.barWidth(cores: pCount, besideCores: eCount),
+            barHeight: 40,
             onHover: { _, bar in
                 if let b = bar {
                     hoveredCluster = .performance
@@ -341,8 +341,8 @@ public struct CPUPanel: View {
         return ClusterStrip(
             title: "Efficiency · \(Int(round(eUsage)))%",
             bars: eBars,
-            barWidth: eCount > 20 ? 8 : 10,
-            barHeight: 36,
+            barWidth: CPUPageContent.barWidth(cores: eCount, besideCores: sample.performanceCoreCount ?? 0),
+            barHeight: 40,
             onHover: { _, bar in
                 if let b = bar {
                     hoveredCluster = .efficiency
@@ -627,6 +627,24 @@ public struct CPUPanel: View {
 
 /// Pure content rules for the CPU panel (Task 9.5), kept testable without rendering.
 enum CPUPageContent {
+    /// Bar width that lets the cores fill their card. Two clusters share one row up to 14 cores,
+    /// and then all bars are equally wide.
+    static func barWidth(cores: Int, besideCores other: Int = 0) -> CGFloat {
+        let content = Instrument.Size.contentWidth - Instrument.Space.modulePadding * 2
+        func width(_ count: Int, in space: CGFloat) -> CGFloat {
+            (space - ClusterStrip.spacing(for: count) * CGFloat(count - 1)) / CGFloat(max(1, count))
+        }
+        guard other > 0, cores + other <= 14 else { return min(18, max(4, width(cores, in: content))) }
+
+        let shared = content - Instrument.Space.xl
+        let even = (shared - 4 * CGFloat(cores + other - 2)) / CGFloat(cores + other)
+        let smaller = min(cores, other)
+        // A cluster of one or two cores still needs room for its title.
+        let titleWidth: CGFloat = 104
+        guard even * CGFloat(smaller) + 4 * CGFloat(smaller - 1) < titleWidth else { return even }
+        return min(even, width(max(cores, other), in: shared - titleWidth))
+    }
+
     /// Load windows are labelled with their value once, in the dot-plot legend.
     static func loadLegend(window: String, value: Double?) -> String {
         guard let value else { return "\(window) --" }

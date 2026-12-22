@@ -227,7 +227,7 @@ public struct NetworkPanel: View {
             insight: insight,
             chartMode: chartMode,
             chartHeight: Instrument.Size.chartHeightStandard,
-            scrubFormat: { Units.formatNetworkRate($0, unit: unit, standard: std) }
+            scrubFormat: { Units.formatCompactRate($0, unit: unit, standard: std) }
         )
     }
 
@@ -317,9 +317,9 @@ public struct NetworkPanel: View {
                 }
             }
         ) {
-            VStack(alignment: .leading, spacing: Instrument.Space.s) {
+            VStack(alignment: .leading, spacing: 0) {
                 // Interface identity row
-                HStack(alignment: .center, spacing: Instrument.Space.s) {
+                HStack(alignment: .center, spacing: Instrument.Space.m) {
                     Image(systemName: linkSymbol)
                         .font(Instrument.Typography.icon(Instrument.Icon.medium, weight: .medium))
                         .foregroundColor(primaryName == nil ? .secondary : (health.status == .connected ? CategoryPalette.tint(for: .network) : pillTextColor))
@@ -348,6 +348,7 @@ public struct NetworkPanel: View {
 
                     Spacer()
                 }
+                .padding(.bottom, Instrument.Space.s)
 
                 // Latency, once the connection check has an answer
                 if let latency = health.latencyMs, health.status != .disconnected {
@@ -379,7 +380,7 @@ public struct NetworkPanel: View {
                 HStack(spacing: Instrument.Space.m) {
                     sessionTotalCell(
                         label: "Downloaded",
-                        bytesText: Units.formatBytes(totalDown, standard: standard),
+                        bytesText: Units.formatBytesCompact(totalDown, standard: standard),
                         color: CategoryPalette.tint(for: .network)
                     )
 
@@ -389,11 +390,11 @@ public struct NetworkPanel: View {
 
                     sessionTotalCell(
                         label: "Uploaded",
-                        bytesText: Units.formatBytes(totalUp, standard: standard),
+                        bytesText: Units.formatBytesCompact(totalUp, standard: standard),
                         color: CategoryPalette.Series.networkUpload
                     )
                 }
-                .padding(.top, Instrument.Space.xxs)
+                .padding(.top, Instrument.Space.m)
             }
         }
     }

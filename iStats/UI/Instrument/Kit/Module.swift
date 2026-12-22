@@ -7,7 +7,7 @@ import iStatsCore
 /// - Corner radius: `Instrument.Radius.module` (12 pt)
 /// - Padding: `Instrument.Space.modulePadding` (12 pt)
 /// - Integrated sentence-case header (`11.5 pt` `.semibold`, `.secondary`) + optional trailing accessory inside the top of the card, `8 pt` above body content
-/// - Invariant: Never nested. No strokes or borders (except Increased Contrast accessibility border).
+/// - Invariant: Never nested. The edge is a half-point highlight, or an outline with Increased Contrast.
 public struct Section<Content: View, Trailing: View>: View {
     public let title: String?
     public let glossaryKey: MetricTerm?
@@ -16,8 +16,6 @@ public struct Section<Content: View, Trailing: View>: View {
 
     /// Compatibility accessor matching the v1 `Module.eyebrow` property name.
     public var eyebrow: String? { title }
-
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     public init(
         _ title: String? = nil,
@@ -77,26 +75,7 @@ public struct Section<Content: View, Trailing: View>: View {
         }
         .padding(Instrument.Space.modulePadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
-                .fill(Instrument.Surface.module)
-        )
-        .overlay {
-            if colorSchemeContrast == .increased {
-                RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
-                    .stroke(Color.primary.opacity(0.35), lineWidth: 1.0)
-            } else {
-                RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [Instrument.Surface.edgeHighlight, .clear],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.5
-                    )
-            }
-        }
+        .cardBackground()
     }
 }
 

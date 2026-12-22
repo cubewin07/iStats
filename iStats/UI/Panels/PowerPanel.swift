@@ -245,8 +245,14 @@ public struct PowerPanel: View {
         case .unavailable: state = "Power unmetered"
         }
         var parts = [state]
-        if let watts = s.powerDrawWatts, watts > 0 {
-            parts[0] += String(format: " %.1f W", watts)
+        // A desktop's watts are already the big number.
+        if let watts = s.powerDrawWatts, watts > 0, s.variant != .acDesktop {
+            let text = String(format: "%.1f W", watts)
+            if s.variant == .charging || s.variant == .discharging {
+                parts[0] += " \(text)"
+            } else {
+                parts.append(text)
+            }
         }
         if let secs = s.timeRemaining, secs > 0, let suffix = timeSuffix {
             parts.append("\(Self.formatDurationHM(seconds: secs)) \(suffix)")
@@ -354,16 +360,6 @@ public struct PowerPanel: View {
 
         VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
         Section("System Power Draw") {
-            if let drawWatts {
-                Text(String(format: "%.1f W", drawWatts))
-                    .font(Instrument.Typography.caption.monospacedDigit().weight(.medium))
-                    .foregroundStyle(.primary)
-            } else {
-                Text("AC Power")
-                    .font(Instrument.Typography.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } content: {
             VStack(alignment: .leading, spacing: Instrument.Space.m) {
                 if let drawWatts {
                     VStack(alignment: .leading, spacing: 5) {
@@ -390,12 +386,6 @@ public struct PowerPanel: View {
                 }
 
                 VStack(spacing: 0) {
-                    MetricRow(
-                        label: "System Draw",
-                        valueText: drawWatts.map { String(format: "%.1f W", $0) } ?? "Unavailable",
-                        showHairline: true
-                    )
-
                     MetricRow(
                         label: "Power Source",
                         valueText: "AC Power",

@@ -197,7 +197,7 @@ public struct DiskPanel: View {
 
     private func deriveHeadline(boot: VolumeCapacity?, std: Units.ByteUnitStandard) -> String {
         guard let boot, boot.total > 0 else { return "No volume information" }
-        let totalStr = Units.formatBytes(boot.total, standard: std)
+        let totalStr = Units.formatBytesCompact(boot.total, standard: std)
         let usedPct = Int(round(Double(boot.used) / Double(boot.total) * 100.0))
         return "of \(totalStr) · \(usedPct)% used"
     }
@@ -375,7 +375,7 @@ public struct DiskPanel: View {
                     .fill(status.color)
                     .frame(width: 6, height: 6)
             }
-            Text("\(status.isQuiet ? "" : statusHealthLabel(for: status) + " · ")\(Units.formatBytes(volume.used, standard: std, fractionDigits: 1)) used")
+            Text("\(status.isQuiet ? "" : statusHealthLabel(for: status) + " · ")\(Units.formatBytes(volume.used, standard: std, fractionDigits: 0)) used")
                 .font(Instrument.Typography.caption.monospacedDigit())
                 .foregroundStyle(status.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(status.color))
         }
@@ -428,11 +428,13 @@ public struct DiskPanel: View {
                     MetricRow(
                         label: "Read",
                         valueText: Self.throughputText(bytesPerSec: io.bytesReadPerSec, opsPerSec: io.readOpsPerSec, standard: std),
+                        swatch: CategoryPalette.Series.diskRead,
                         showHairline: true
                     )
                     MetricRow(
                         label: "Write",
                         valueText: Self.throughputText(bytesPerSec: io.bytesWrittenPerSec, opsPerSec: io.writeOpsPerSec, standard: std),
+                        swatch: CategoryPalette.Series.diskWrite,
                         showHairline: false
                     )
                 }
