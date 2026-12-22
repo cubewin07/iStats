@@ -17,7 +17,8 @@ permissions:
 jobs:
   release:
     name: Build, Sign & Publish macOS Release
-    runs-on: macos-15
+    # The panels use the macOS 26 glass effect, so building needs Xcode 26. macos-15 defaults to 16.4.
+    runs-on: macos-26
 
     steps:
       - name: Checkout repository
