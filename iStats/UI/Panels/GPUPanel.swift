@@ -216,7 +216,7 @@ public struct GPUPanel: View {
                 }
             }
         ) {
-            HStack(alignment: .center, spacing: Instrument.Space.l) {
+            HStack(alignment: .center, spacing: Instrument.Space.xxl) {
                 RingStack(
                     rings: rings,
                     size: 92,
@@ -266,15 +266,9 @@ public struct GPUPanel: View {
             Text(label)
                 .font(Instrument.Typography.body)
                 .foregroundStyle(.secondary)
-                .frame(width: 56, alignment: .leading)
                 .lineLimit(1)
 
-            Meter(
-                progress: value / 100.0,
-                height: .small,
-                tint: color,
-                interval: preferences.refreshInterval
-            )
+            Spacer(minLength: Instrument.Space.s)
 
             LiveNumber(
                 value: value,

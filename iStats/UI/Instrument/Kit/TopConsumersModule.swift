@@ -112,6 +112,9 @@ public struct TopConsumersModule: View {
     public let processes: [ProcessInfoItem]?
     public let sparklines: [Int32: [Double]]
     public let standard: Units.ByteUnitStandard
+    /// Overrides for panels that show another resource's apps as context.
+    public let title: String
+    public let rowCount: Int
 
     @Environment(\.motionPolicy) private var motionPolicy
 
@@ -119,18 +122,22 @@ public struct TopConsumersModule: View {
         criterion: ProcessSortCriterion,
         processes: [ProcessInfoItem]?,
         sparklines: [Int32: [Double]] = [:],
-        standard: Units.ByteUnitStandard = .iec
+        standard: Units.ByteUnitStandard = .iec,
+        title: String? = nil,
+        limit: Int? = nil
     ) {
         self.criterion = criterion
         self.processes = processes
         self.sparklines = sparklines
         self.standard = standard
+        self.title = title ?? Self.title(for: criterion)
+        self.rowCount = limit ?? Self.rowCount(for: criterion)
     }
 
     public var body: some View {
-        let rows = Array((processes ?? []).filter { Self.isBusy($0, by: criterion) }.prefix(Self.rowCount(for: criterion)))
+        let rows = Array((processes ?? []).filter { Self.isBusy($0, by: criterion) }.prefix(rowCount))
 
-        return Section(Self.title(for: criterion), glossaryKey: criterion == .energy ? .appEnergy : nil) {
+        return Section(title, glossaryKey: criterion == .energy ? .appEnergy : nil) {
             // One core at 100% reads 100%, as in Activity Monitor.
             if criterion == .cpu {
                 Text("100% = one core")
@@ -149,7 +156,7 @@ public struct TopConsumersModule: View {
                 ForEach(rows) { row($0) }
             }
             // The list keeps its height, so the panel does not jump as apps come and go.
-            .frame(height: Self.listHeight(for: criterion), alignment: .top)
+            .frame(height: Self.listHeight(rows: rowCount), alignment: .top)
             .animation(motionPolicy == .frozen ? nil : Motion.smooth, value: rows.map(\.pid))
         }
     }
@@ -201,8 +208,8 @@ public struct TopConsumersModule: View {
         criterion == .cpu || criterion == .memory ? 5 : 3
     }
 
-    static func listHeight(for criterion: ProcessSortCriterion) -> CGFloat {
-        let rows = CGFloat(rowCount(for: criterion))
+    static func listHeight(rows count: Int) -> CGFloat {
+        let rows = CGFloat(count)
         return rows * 20 + (rows - 1) * Instrument.Space.s
     }
 

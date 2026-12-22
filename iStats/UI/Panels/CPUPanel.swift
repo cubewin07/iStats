@@ -245,10 +245,6 @@ public struct CPUPanel: View {
                     Text(info)
                         .font(Instrument.Typography.micro.monospacedDigit())
                         .foregroundColor(.secondary)
-                } else if let freq = sample.frequencyHz, freq > 0 {
-                    Text(Units.formatFrequencyHz(freq))
-                        .font(Instrument.Typography.micro)
-                        .foregroundColor(.secondary)
                 }
             }
         ) {

@@ -21,6 +21,8 @@ Two full redesigns (branch `feature/quiet-redesign`, ADRs 0013 to 0015) were rej
 8. Menu bar graphs use a fixed scale, rings carry their category symbol, and the battery shows its charge. A `cells` style draws one column per CPU core, or a memory grid.
 9. Settings has no Appearance page. Widget color lives in Menu Bar. The two start-page settings are gone, because panels already reopen on the last page viewed.
 10. Status items are named after their widget. Unnamed items made macOS restore positions by creation number, so the widgets changed places at every launch. A new order from Settings recreates the items under new names; Cmd-drag still works as before.
+11. A value appears once per page. The thermal spectrum, the fan sliders, the GPU engine bars and the storage legend repeated numbers already on screen, so they are gone.
+12. Overview names the busiest apps, and Temperature and Fans list them as the likely cause. The process sampler therefore also runs while one of those three is open.
 
 ## Consequences
 

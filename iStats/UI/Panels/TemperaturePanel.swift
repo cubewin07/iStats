@@ -3,7 +3,7 @@ import AppKit
 import iStatsCore
 
 /// Dedicated Temperature Instrument Panel (Task 8.5.8d / ADR 0009 / ADR 0010).
-/// Features domain-floored threshold-shaded hero telemetry, a unified Thermal Spectrum + Ranked Subsystems card,
+/// Features domain-floored threshold-shaded hero telemetry, sensors ranked by heat, the apps that are likely causing it,
 /// and collapsible subsystem sensor tables with the hottest group expanded by default.
 public struct TemperaturePanel: View {
     public let initialTab: PopoverTab
@@ -20,11 +20,8 @@ public struct TemperaturePanel: View {
     @State private var hoveredGroup: MetricSource?
     @State private var derivedMemo = DerivedMemo()
 
-    private static let spectrumMinCelsius: Double = 30.0
-    private static let spectrumMaxCelsius: Double = 110.0
     private static let warningCelsius: Double = StatusThresholds.temperatureChartWarningCelsius
     private static let criticalCelsius: Double = StatusThresholds.temperatureChartCriticalCelsius
-    private static let spectrumBarWidth: Double = TemperaturePageContent.spectrumBarWidth
 
     private struct MemoKey: Equatable {
         let sampleTimestamp: Date?
@@ -42,18 +39,10 @@ public struct TemperaturePanel: View {
         var id: String { source.id }
     }
 
-    private struct SubsystemPeak: Identifiable {
-        let source: MetricSource
-        let peak: Double
-
-        var id: String { source.id }
-    }
-
     private struct DerivedState {
         let glance: PanelGlance
         let status: StatusLevel
         let ribbon: String?
-        let placedMarkers: [PlacedMarker]
         let rankedSources: [SubsystemPeak]
         let groupedSensors: [SensorGroup]
     }
@@ -143,6 +132,8 @@ public struct TemperaturePanel: View {
                 preferences.setLastSelectedTab(newTab, for: .thermal)
             }
         }
+        .onAppear { coordinator.startProcessDemand() }
+        .onDisappear { coordinator.stopProcessDemand() }
         .onChange(of: sampleWrapper?.timestamp) { _ in
             if !hasInitializedDefaultExpansion, let hottest = derived.groupedSensors.first?.source {
                 expandedGroups = [hottest]
@@ -174,21 +165,13 @@ public struct TemperaturePanel: View {
         let status = deriveStatus(sample: sample)
         let ribbon = deriveRibbon(sample: sample)
 
-        let placedMarkers: [PlacedMarker]
         let rankedSources: [SubsystemPeak]
         let groupedSensors: [SensorGroup]
 
         if let s = sample {
-            let markers = Self.buildMarkers(sample: s, hasBattery: currentHasBattery)
-            placedMarkers = SpectrumLayout.place(
-                markers: markers,
-                width: Self.spectrumBarWidth,
-                minSpacing: 36.0
-            )
-            rankedSources = Self.buildRankedSources(sample: s, hasBattery: currentHasBattery)
+            rankedSources = TemperaturePageContent.rankedSources(sample: s, hasBattery: currentHasBattery)
             groupedSensors = Self.buildSensorGroups(from: s, hasBattery: currentHasBattery)
         } else {
-            placedMarkers = []
             rankedSources = []
             groupedSensors = []
         }
@@ -197,7 +180,6 @@ public struct TemperaturePanel: View {
             glance: glance,
             status: status,
             ribbon: ribbon,
-            placedMarkers: placedMarkers,
             rankedSources: rankedSources,
             groupedSensors: groupedSensors
         )
@@ -312,176 +294,32 @@ public struct TemperaturePanel: View {
         }
     }
 
-    // MARK: - Now Page (1 Unified Thermal Spectrum Section)
+    // MARK: - Now Page
 
     @ViewBuilder
     private func nowPage(sample: ThermalSample?, derived: DerivedState) -> some View {
-        if let s = sample {
-            unifiedThermalSpectrumSection(sample: s, derived: derived)
-        }
-    }
-
-    private func unifiedThermalSpectrumSection(sample: ThermalSample, derived: DerivedState) -> some View {
-        let unit = preferences.temperatureUnit
-        let barWidth = CGFloat(Self.spectrumBarWidth)
-        let placed = derived.placedMarkers
-        let maxTier = placed.map(\.tier).max() ?? 0
-        let tierSpacing: CGFloat = 18.0
-        let topPadding = CGFloat(maxTier) * tierSpacing + 14.0
-        let barCenterY = topPadding + 10.0
-
-        return Section("Thermal Spectrum", glossaryKey: .thermalState) {
-            VStack(alignment: .leading, spacing: Instrument.Space.m) {
-                // Top: 8 pt continuous thermal ramp (30°–110°C) with 10° tick marks and SpectrumLayout sensor pins
-                VStack(alignment: .leading, spacing: Instrument.Space.xs) {
-                    ZStack(alignment: .topLeading) {
-                        Capsule()
-                            .fill(ThermalRamp.linearGradient)
-                            .frame(width: barWidth, height: 8)
-                            .position(x: barWidth / 2.0, y: barCenterY)
-
-                        ForEach(Array(stride(from: Self.spectrumMinCelsius, through: Self.spectrumMaxCelsius, by: 10.0)), id: \.self) { deg in
-                            let fraction = (deg - Self.spectrumMinCelsius) / (Self.spectrumMaxCelsius - Self.spectrumMinCelsius)
-                            let tickX = min(max(0.5, CGFloat(fraction) * barWidth), barWidth - 0.5)
-                            Rectangle()
-                                .fill(Color.primary.opacity(0.22))
-                                .frame(width: 1, height: 4)
-                                .position(x: tickX, y: barCenterY + 7.0)
-                        }
-
-                        ForEach(placed) { marker in
-                            let dotX = CGFloat(marker.x)
-                            let dotCenterY = barCenterY - CGFloat(marker.tier) * tierSpacing
-                            let labelX = min(max(dotX, 18.0), barWidth - 18.0)
-                            let dotColor = ThermalRamp.color(celsius: marker.value)
-
-                            if marker.tier > 0 {
-                                let stemHeight = CGFloat(marker.tier) * tierSpacing
-                                Rectangle()
-                                    .fill(dotColor.opacity(0.65))
-                                    .frame(width: 1, height: stemHeight)
-                                    .position(x: dotX, y: (dotCenterY + barCenterY) / 2.0)
-                            }
-
-                            Circle()
-                                .fill(dotColor)
-                                .frame(width: 8, height: 8)
-                                .overlay(
-                                    Circle()
-                                        .stroke(Instrument.Surface.panel, lineWidth: 1.5)
-                                )
-                                .position(x: dotX, y: dotCenterY)
-
-                            Text(marker.label)
-                                .font(Instrument.Typography.micro)
-                                .foregroundStyle(.primary)
-                                .fixedSize()
-                                .position(x: labelX, y: dotCenterY - 11.0)
-                        }
-                    }
-                    .frame(width: barWidth, height: barCenterY + 10.0)
-
-                    HStack {
-                        ForEach([30.0, 50.0, 70.0, 90.0, 110.0], id: \.self) { deg in
-                            let displayDeg = unit == .fahrenheit ? Units.celsiusToFahrenheit(deg) : deg
-                            Text("\(Int(round(displayDeg)))°")
-                                .font(Instrument.Typography.micro)
-                                .foregroundStyle(.tertiary)
-                            if deg < 110.0 {
-                                Spacer()
-                            }
-                        }
-                    }
-                    .frame(width: barWidth)
-                }
-
-                Rectangle()
-                    .fill(Instrument.Surface.hairline)
-                    .frame(height: 0.5)
-
-                // Bottom: Ranked subsystem rows with thermal-colored mini meters & tabular temperatures
-                if derived.rankedSources.isEmpty {
-                    MetricRow(
-                        label: "Thermal Pressure",
-                        valueText: sample.pressure?.displayName ?? "Nominal",
-                        glossaryKey: .thermalState
-                    )
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(derived.rankedSources.enumerated()), id: \.element.id) { index, item in
-                            let fraction = max(
-                                0.0,
-                                min(1.0, (item.peak - Self.spectrumMinCelsius) / (Self.spectrumMaxCelsius - Self.spectrumMinCelsius))
-                            )
-                            let color = ThermalRamp.color(celsius: item.peak)
-                            let formatted = Units.formatTemperature(item.peak, unit: unit, fractionDigits: 1)
-
-                            HStack(spacing: Instrument.Space.s) {
-                                Text(item.source.displayName)
-                                    .font(Instrument.Typography.body)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 68, alignment: .leading)
-                                    .lineLimit(1)
-
-                                Meter(
-                                    progress: fraction,
-                                    height: .small,
-                                    tint: color,
-                                    deepTint: color.opacity(0.8),
-                                    interval: preferences.refreshInterval
-                                )
-
-                                Text(formatted)
-                                    .font(Instrument.Typography.value)
-                                    .foregroundStyle(.primary)
-                                    .frame(width: 56, alignment: .trailing)
-                            }
-                            .frame(height: 26)
-                            .padding(.horizontal, Instrument.Space.xs)
-                            .overlay(alignment: .bottom) {
-                                if index < derived.rankedSources.count - 1 {
-                                    Rectangle()
-                                        .fill(Instrument.Surface.hairline)
-                                        .frame(height: 0.5)
-                                }
-                            }
-                        }
+        if let sample {
+            VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
+                Section("Sensors", glossaryKey: .thermalState) {
+                    if derived.rankedSources.isEmpty {
+                        MetricRow(
+                            label: "Thermal Pressure",
+                            valueText: sample.pressure?.displayName ?? "Nominal"
+                        )
+                    } else {
+                        ThermalSourceRows(
+                            sources: derived.rankedSources,
+                            unit: preferences.temperatureUnit,
+                            interval: preferences.refreshInterval
+                        )
                     }
                 }
+                // Heat follows load, so the busiest apps are the likely cause.
+                TopConsumersModule(
+                    criterion: .cpu, processes: coordinator.latestProcesses?.value.topCPU, title: "Busiest Apps", limit: 3
+                )
             }
         }
-    }
-
-    private static func buildMarkers(sample: ThermalSample, hasBattery: Bool) -> [SpectrumMarker] {
-        var markers: [SpectrumMarker] = []
-        for src in componentSources(hasBattery: hasBattery) where src != .peak {
-            if let peak = ThermalSensorClassifier.peakCelsius(in: sample, for: src) {
-                markers.append(SpectrumMarker(
-                    id: src.id,
-                    value: peak,
-                    label: src.shortLabel
-                ))
-            }
-        }
-        return markers
-    }
-
-    private static func buildRankedSources(sample: ThermalSample, hasBattery: Bool) -> [SubsystemPeak] {
-        let subsystems: [SubsystemPeak] = componentSources(hasBattery: hasBattery)
-            .filter { $0 != .peak }
-            .compactMap { src in
-                guard let peak = ThermalSensorClassifier.peakCelsius(in: sample, for: src) else { return nil }
-                return SubsystemPeak(source: src, peak: peak)
-            }
-            .sorted(by: { $0.peak > $1.peak })
-
-        if !subsystems.isEmpty {
-            return subsystems
-        }
-        if let peak = sample.peakTemperatureCelsius {
-            return [SubsystemPeak(source: .peak, peak: peak)]
-        }
-        return []
     }
 
     // MARK: - Detail Page (Collapsible Sensor Groups)
@@ -622,13 +460,70 @@ public struct TemperaturePanel: View {
 
 /// Pure content rules for the Temperature panel (Task 9.5), kept testable without rendering.
 enum TemperaturePageContent {
-    /// Spectrum bar width: the shared content width minus the Section card's own
-    /// horizontal padding, so the bar fills the card interior exactly.
-    static let spectrumBarWidth: Double = Double(Instrument.Size.contentWidth - 2 * Instrument.Space.modulePadding)
 
     /// Group headers state only how many sensors; peaks are shown once on the Now ranking.
     static func groupSummary(sensorCount: Int) -> String {
         sensorCount == 1 ? "1 sensor" : "\(sensorCount) sensors"
+    }
+
+    /// The hottest reading of each part of the Mac, hottest first.
+    static func rankedSources(sample: ThermalSample, hasBattery: Bool) -> [SubsystemPeak] {
+        let parts = MetricSource.allCases
+            .filter { $0 != .peak && ($0 != .battery || hasBattery) }
+            .compactMap { source in
+                ThermalSensorClassifier.peakCelsius(in: sample, for: source).map { SubsystemPeak(source: source, peak: $0) }
+            }
+            .sorted { $0.peak > $1.peak }
+        if parts.isEmpty, let peak = sample.peakTemperatureCelsius { return [SubsystemPeak(source: .peak, peak: peak)] }
+        return parts
+    }
+}
+
+struct SubsystemPeak: Identifiable {
+    let source: MetricSource
+    let peak: Double
+
+    var id: String { source.id }
+}
+
+/// One row per part of the Mac: name, a bar from 30 to 110 °C, and the temperature.
+struct ThermalSourceRows: View {
+    let sources: [SubsystemPeak]
+    let unit: Units.TemperatureUnit
+    let interval: TimeInterval
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(sources.enumerated()), id: \.element.id) { index, item in
+                let color = ThermalRamp.color(celsius: item.peak)
+                HStack(spacing: Instrument.Space.s) {
+                    Text(item.source.displayName)
+                        .font(Instrument.Typography.body)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 68, alignment: .leading)
+                        .lineLimit(1)
+                    Meter(
+                        progress: max(0, min(1, (item.peak - 30) / 80)),
+                        height: .small,
+                        tint: color,
+                        deepTint: color.opacity(0.8),
+                        interval: interval
+                    )
+                    Text(Units.formatTemperature(item.peak, unit: unit, fractionDigits: 1))
+                        .font(Instrument.Typography.value)
+                        .foregroundStyle(.primary)
+                        .frame(width: 56, alignment: .trailing)
+                }
+                .frame(height: 26)
+                .padding(.horizontal, Instrument.Space.xs)
+                .overlay(alignment: .bottom) {
+                    if index < sources.count - 1 {
+                        Rectangle().fill(Instrument.Surface.hairline).frame(height: 0.5)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 

@@ -169,6 +169,8 @@ public struct OverviewView: View {
                 )
             }
         )
+        .onAppear { coordinator.startProcessDemand() }
+        .onDisappear { coordinator.stopProcessDemand() }
         .onReceive(NotificationCenter.default.publisher(for: .panelCommandReceived)) { notification in
             if let target = notification.userInfo?["destination"] as? PanelDestination, target != .overview {
                 return
@@ -244,6 +246,11 @@ public struct OverviewView: View {
                             }
                         }
                     }
+                    if preferences.enabledCategories.contains(.cpu), !coordinator.isSamplingPaused {
+                        BusiestAppsRow(processes: coordinator.latestProcesses?.value.topCPU) {
+                            selectCategory(.cpu)
+                        }
+                    }
                 }
                 .padding(.vertical, Instrument.Space.xxs)
                 .background(
@@ -310,8 +317,8 @@ public struct OverviewView: View {
             guard let boot = coordinator.latestDisk?.value.volumes.first(where: { $0.mountPoint == "/" }), boot.total > 0 else { return nil }
             return .capacity(Double(boot.used) / Double(boot.total))
         case .power:
-            guard let power = coordinator.latestPower?.value, power.hasBattery, let charge = power.charge else { return nil }
-            return .battery(charge: charge, isCharging: power.state == .charging, symbol: nil)
+            // The tile's number is the charge, so the picture shows how much power the Mac has been using.
+            return .draw(coordinator.store.scalarHistory(for: .powerWatts, maxPoints: 30))
         }
     }
 
@@ -380,6 +387,63 @@ public struct OverviewView: View {
         case .previousPage, .nextPage:
             break
         }
+    }
+}
+
+/// The apps using the most CPU, busiest first. No numbers: the CPU panel lists them.
+struct BusiestAppsRow: View {
+    /// Nil until the first process sample arrives.
+    let processes: [ProcessInfoItem]?
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    static func busiest(_ processes: [ProcessInfoItem]) -> [ProcessInfoItem] {
+        Array(processes.filter { $0.cpuPercent >= 1 }.prefix(3))
+    }
+
+    var body: some View {
+        let apps = processes.map(Self.busiest) ?? []
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Instrument.Space.s) {
+                Text("Busiest Now")
+                    .font(Instrument.Typography.captionStrong)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: Instrument.Space.m) {
+                    if apps.isEmpty {
+                        Text(processes == nil ? "Measuring apps…" : "No app is working hard.")
+                            .font(Instrument.Typography.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(apps, id: \.pid) { app in
+                        HStack(spacing: Instrument.Space.xs) {
+                            ProcessIconView(pid: app.pid, bundleID: app.bundleID, appPath: app.appPath)
+                            Text(app.name)
+                                .font(Instrument.Typography.body)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 16)
+            }
+            .padding(.horizontal, Instrument.Space.m)
+            .padding(.vertical, Instrument.Space.s)
+            .background(
+                RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
+                    .fill(isHovered ? Instrument.Surface.moduleHover : Instrument.Surface.module)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Busiest apps")
+        .accessibilityValue(apps.isEmpty ? "None" : apps.map(\.name).joined(separator: ", "))
+        .accessibilityHint("Opens CPU")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

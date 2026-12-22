@@ -307,22 +307,10 @@ public struct PowerPanel: View {
         )
 
         VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
-            // Section 1: Power Flow with embedded BatteryGlyph + state summary header
+            // The charging state is in the headline and on the battery, so it is not repeated here.
             Section("Power Flow") {
-                Text(sample.variant.displayName)
-                    .font(Instrument.Typography.caption.weight(.medium))
-                    .foregroundStyle(status.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(status.color))
-            } content: {
-                VStack(alignment: .leading, spacing: Instrument.Space.m) {
-                    if let detail = batteryHeaderDetail(for: sample) {
-                        Text(detail)
-                            .font(Instrument.Typography.caption)
-                            .foregroundColor(.secondary)
-                    }
-
-                    PowerFlowView(flow: flow, variant: sample.variant)
-                        .padding(.vertical, Instrument.Space.xxs)
-                }
+                PowerFlowView(flow: flow, variant: sample.variant)
+                    .padding(.vertical, Instrument.Space.xxs)
             }
 
             // Section 2: what is using the battery. Time left and the charger are already shown above.
@@ -427,14 +415,6 @@ public struct PowerPanel: View {
         }
 
         appSections
-        }
-    }
-
-    private func batteryHeaderDetail(for sample: PowerSample) -> String? {
-        switch sample.variant {
-        case .charged: return "Connected to AC power"
-        case .onHold: return "Optimized Battery Charging active"
-        default: return nil
         }
     }
 

@@ -332,18 +332,19 @@ public struct DiskPanel: View {
     ) -> some View {
         let breakdown = buildStorageBreakdown(volume: volume, std: std)
 
-        Section("\(volume.name) Storage") {
+        Section(volume.name) {
             storageHeaderTrailing(volume: volume, status: status, std: std)
         } content: {
             VStack(alignment: .leading, spacing: Instrument.Space.s) {
                 SplitCapsule(
                     segments: breakdown.segments,
-                    height: 14,
+                    height: 10,
                     minVisibleWidth: 4,
                     gap: 1
                 )
 
-                // Structured 2-column legend: swatch · label · formatted bytes · %
+                // Used and free are in the header and the big number. Only a third kind needs a legend.
+                if breakdown.legendItems.count > 2 {
                 LazyVGrid(
                     columns: [
                         GridItem(.flexible(), spacing: Instrument.Space.l),
@@ -357,6 +358,7 @@ public struct DiskPanel: View {
                     }
                 }
                 .padding(.top, Instrument.Space.xxs)
+                }
             }
         }
     }
@@ -373,7 +375,7 @@ public struct DiskPanel: View {
                     .fill(status.color)
                     .frame(width: 6, height: 6)
             }
-            Text("\(statusHealthLabel(for: status)) · \(Units.formatBytes(volume.total, standard: std))")
+            Text("\(status.isQuiet ? "" : statusHealthLabel(for: status) + " · ")\(Units.formatBytes(volume.used, standard: std, fractionDigits: 1)) used")
                 .font(Instrument.Typography.caption.monospacedDigit())
                 .foregroundStyle(status.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(status.color))
         }

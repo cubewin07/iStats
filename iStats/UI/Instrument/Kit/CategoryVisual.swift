@@ -16,7 +16,9 @@ public enum CategoryVisual: Sendable, Equatable {
     case activity(reads: [Double], writes: [Double])
     /// Disk space in use, 0 to 1.
     case capacity(Double)
-    /// Charge in percent.
+    /// Power use: recent watts, oldest first. Overview tile only.
+    case draw([Double])
+    /// Charge in percent, shown beside the big number.
     case battery(charge: Double, isCharging: Bool, symbol: String?)
 
     public struct Fan: Sendable, Equatable {
@@ -114,6 +116,8 @@ public struct CategoryVisualView: View {
             activity(reads: reads, writes: writes)
         case let .capacity(used):
             capacity(used)
+        case let .draw(watts):
+            draw(watts)
         case let .battery(charge, isCharging, symbol):
             battery(charge: charge, isCharging: isCharging, symbol: symbol)
         }
@@ -214,6 +218,7 @@ public struct CategoryVisualView: View {
     private func dials(_ fans: [CategoryVisual.Fan]) -> some View {
         HStack(spacing: Instrument.Space.xl) {
             ForEach(Array(fans.prefix(3).enumerated()), id: \.offset) { _, fan in
+                VStack(spacing: Instrument.Space.xs) {
                 ZStack {
                     dialArc(1).stroke(emptyColor, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     if let fraction = fan.fraction {
@@ -223,6 +228,17 @@ public struct CategoryVisualView: View {
                     TurbineView(rpm: fan.rpm, minRPM: fan.minRPM, maxRPM: fan.maxRPM, size: 60, isPaused: isPaused)
                 }
                 .frame(width: 88, height: 88)
+                    // A single fan's speed is already the big number above.
+                    if fans.count > 1 {
+                        Text(Units.formatRPM(fan.rpm))
+                            .font(Instrument.Typography.value)
+                    }
+                    Text([fans.count > 1 ? fan.name : nil, fan.fraction.map { "\(Int(($0 * 100).rounded()))% of range" }]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(Instrument.Typography.micro)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 .frame(maxWidth: .infinity)
             }
         }
@@ -270,22 +286,47 @@ public struct CategoryVisualView: View {
 
     // MARK: - Battery
 
+    /// Dots at the height of each reading. The top is 20 W, or higher when the Mac draws more.
+    private func draw(_ watts: [Double]) -> some View {
+        let slots = CategoryVisual.latest(watts, 24)
+        let top = max(20, slots.compactMap { $0 }.max() ?? 0)
+        return Canvas { context, size in
+            let step = size.width / CGFloat(slots.count)
+            let dot = min(4, step - 1.5)
+            for (index, value) in slots.enumerated() {
+                let share = CGFloat(min(1, max(0, (value ?? 0) / top)))
+                let x = (CGFloat(index) + 0.5) * step
+                let y = size.height - dot / 2 - share * (size.height - dot)
+                if value != nil {
+                    var stem = Path()
+                    stem.move(to: CGPoint(x: x, y: size.height))
+                    stem.addLine(to: CGPoint(x: x, y: y))
+                    context.stroke(stem, with: .color(CategoryPalette.tint(for: .power).opacity(0.3)), lineWidth: 1.5)
+                }
+                context.fill(
+                    Path(ellipseIn: CGRect(x: x - dot / 2, y: y - dot / 2, width: dot, height: dot)),
+                    with: .color(value == nil ? emptyColor : CategoryPalette.tint(for: .power))
+                )
+            }
+        }
+    }
+
     private func battery(charge: Double, isCharging: Bool, symbol: String?) -> some View {
         let level = StatusThresholds.battery(chargePercent: charge, isCharging: isCharging)
         let tint = level.isQuiet ? CategoryPalette.color(for: .power) : CategoryPalette.statusColor(for: level)
-        let radius: CGFloat = isCompact ? 5 : 8
-        let inset: CGFloat = isCompact ? 2 : 3
+        let radius: CGFloat = 8
+        let inset: CGFloat = 3
         return HStack(spacing: 2) {
             GeometryReader { proxy in
                 let inner = proxy.size.width - inset * 2
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.28), lineWidth: isCompact ? 1 : 1.5)
+                        .strokeBorder(Color.primary.opacity(0.28), lineWidth: 1.5)
                     RoundedRectangle(cornerRadius: radius - inset, style: .continuous)
                         .fill(tint)
                         .frame(width: max(radius - inset, inner * CGFloat(min(100, max(0, charge)) / 100)))
                         .padding(inset)
-                    if !isCompact, let symbol {
+                    if let symbol {
                         Image(systemName: symbol)
                             .font(Instrument.Typography.icon(13, weight: .bold))
                             // Over the fill when it reaches the middle: bright in dark mode, deep in light mode.
@@ -296,7 +337,7 @@ public struct CategoryVisualView: View {
             }
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(Color.primary.opacity(0.28))
-                .frame(width: isCompact ? 2.5 : 3, height: isCompact ? 8 : 11)
+                .frame(width: 3, height: 11)
         }
     }
 
@@ -304,8 +345,8 @@ public struct CategoryVisualView: View {
     public static func height(of visual: CategoryVisual) -> CGFloat {
         switch visual {
         case .cells, .heat: return 48
-        case .fans: return 88
-        case .columns, .activity: return 52
+        case .fans(let fans): return fans.count > 1 ? 126 : 108
+        case .columns, .activity, .draw: return 52
         case .battery: return 30
         case .capacity: return 52
         }
