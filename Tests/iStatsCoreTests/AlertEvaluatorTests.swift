@@ -151,4 +151,21 @@ final class AlertEvaluatorTests: XCTestCase {
         XCTAssertNil(evaluator.state(for: .disk).pendingSince)
         XCTAssertTrue(evaluator.state(for: .disk).armed)
     }
+
+    func testTimeAsleepDoesNotCountAsSustained() {
+        var evaluator = AlertEvaluator()
+        let rule = AlertRule(kind: .cpu, enabled: true, threshold: 90, sustainSeconds: 60, cooldownSeconds: 300)
+        let wake = t0.addingTimeInterval(8 * 3600)
+
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0), .none)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: wake), .none)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: wake.addingTimeInterval(60)), .fire)
+    }
+
+    func testReadingsAMinuteApartStillCountAsSustained() {
+        var evaluator = AlertEvaluator()
+        let rule = AlertRule(kind: .cpu, enabled: true, threshold: 90, sustainSeconds: 60, cooldownSeconds: 300)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0), .none)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0.addingTimeInterval(69)), .fire)
+    }
 }
