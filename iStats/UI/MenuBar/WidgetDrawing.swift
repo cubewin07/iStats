@@ -13,6 +13,7 @@ enum WidgetFont {
     static let prefix = NSFont.systemFont(ofSize: 9, weight: .bold)
     static let smallDigits = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold)
     static let fanDigits = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+    static let batteryDigits = NSFont.systemFont(ofSize: 9.5, weight: .heavy)
     static let led = NSFont.systemFont(ofSize: 9.5, weight: .black)
     static let label = NSFont.monospacedSystemFont(ofSize: MenuBarIconRenderer.minimumWidgetFontSize, weight: .heavy)
 }
@@ -26,10 +27,10 @@ enum LabelOutline {
     private static var cache: [String: CGPath] = [:]
 
     /// The label on one line, centered on the origin and tightened to fit `width`.
-    static func path(_ text: String, fitting width: CGFloat) -> CGPath {
-        let key = "\(text)|\(width)"
+    static func path(_ text: String, fitting width: CGFloat, font nsFont: NSFont = WidgetFont.label) -> CGPath {
+        let key = "\(text)|\(width)|\(nsFont.fontName)|\(nsFont.pointSize)"
         if let cached = cache[key] { return cached }
-        let font = WidgetFont.label as CTFont
+        let font = nsFont as CTFont
         let characters = Array(text.uppercased().utf16)
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
         CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count)
@@ -87,6 +88,21 @@ extension MenuBarIconRenderer {
         }
 
         return attrString
+    }
+
+    /// Draws an SF Symbol centered on `center` in `color`.
+    static func drawSymbol(_ name: String, center: NSPoint, pointSize: CGFloat, weight: NSFont.Weight = .semibold, color: NSColor) {
+        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration) else { return }
+        let size = symbol.size
+        symbol.draw(in: NSRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height))
+    }
+
+    /// Fills the area under a graph line, strong at the line and fading out at the baseline.
+    static func fillArea(_ path: NSBezierPath, color: NSColor, angle: CGFloat = -90) {
+        NSGradient(starting: color.withAlphaComponent(0.34), ending: color.withAlphaComponent(0.04))?.draw(in: path, angle: angle)
     }
 
     /// Smallest text size used by any menu bar widget (points).

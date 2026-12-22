@@ -139,6 +139,65 @@ extension MenuBarIconRenderer {
         return image
     }
 
+    /// Canvas of the cell widgets: the same as the graphs, 36 x 16, or 50 x 22 with a rotated label.
+    private static func drawCells(label: String?, isTemplate: Bool, draw: @escaping (NSRect) -> Void) -> NSImage {
+        let title = label ?? ""
+        let size = title.isEmpty ? NSSize(width: 36, height: 16) : NSSize(width: 50, height: 22)
+        let image = NSImage(size: size, flipped: false) { bounds in
+            if title.isEmpty {
+                draw(bounds.insetBy(dx: 1, dy: 1))
+            } else {
+                drawVerticalCategoryText(title, in: NSRect(x: 2, y: 3, width: 9.5, height: 16), color: .labelColor)
+                draw(NSRect(x: 14.5, y: 4, width: 34, height: 14))
+            }
+            return true
+        }
+        image.isTemplate = isTemplate
+        return image
+    }
+
+    /// One column per core, on a faint track. Efficiency cores come first, after a small gap the rest.
+    static func drawCoreColumns(loads: [Int], efficiencyCount: Int, efficiency: NSColor, performance: NSColor, label: String?, isTemplate: Bool) -> NSImage {
+        drawCells(label: label, isTemplate: isTemplate) { rect in
+            let loads = loads.isEmpty ? [Int](repeating: 0, count: 8) : loads
+            let split: CGFloat = efficiencyCount > 0 && efficiencyCount < loads.count ? 1.5 : 0
+            let pitch = (rect.width - split) / CGFloat(loads.count)
+            let width = max(1, min(4, (pitch * 0.68 * 2).rounded(.down) / 2)) // whole Retina pixels
+            for (index, load) in loads.enumerated() {
+                let x = ((rect.minX + CGFloat(index) * pitch + (index >= efficiencyCount ? split : 0)) * 2).rounded() / 2
+                let radius = width / 2
+                NSColor.labelColor.withAlphaComponent(0.18).setFill()
+                NSBezierPath(roundedRect: NSRect(x: x, y: rect.minY, width: width, height: rect.height), xRadius: radius, yRadius: radius).fill()
+                (index < efficiencyCount ? efficiency : performance).setFill()
+                let height = max(width, rect.height * CGFloat(min(load, 100)) / 100)
+                NSBezierPath(roundedRect: NSRect(x: x, y: rect.minY, width: width, height: height), xRadius: radius, yRadius: radius).fill()
+            }
+        }
+    }
+
+    /// The memory grid of the panel in small: 8 x 3 cells that fill column by column.
+    static func drawMemoryCells(shares: [(percent: Int, color: NSColor)], label: String?, isTemplate: Bool) -> NSImage {
+        drawCells(label: label, isTemplate: isTemplate) { rect in
+            let columns = 8, rows = 3, gap: CGFloat = 1
+            let width = (rect.width - gap * CGFloat(columns - 1)) / CGFloat(columns)
+            let height = (rect.height - gap * CGFloat(rows - 1)) / CGFloat(rows)
+            for cell in 0..<(columns * rows) {
+                let position = (Double(cell) + 0.5) / Double(columns * rows) * 100
+                var upper = 0.0
+                var color = NSColor.labelColor.withAlphaComponent(0.18)
+                for share in shares {
+                    upper += Double(share.percent)
+                    if position < upper { color = share.color; break }
+                }
+                color.setFill()
+                let origin = NSPoint(
+                    x: rect.minX + CGFloat(cell / rows) * (width + gap),
+                    y: rect.minY + CGFloat(cell % rows) * (height + gap)
+                )
+                NSBezierPath(roundedRect: NSRect(origin: origin, size: NSSize(width: width, height: height)), xRadius: 1, yRadius: 1).fill()
+            }
+        }
+    }
 }
 
 /// Renders capsule bars: single capsule and the memory allocation capsule.
@@ -146,6 +205,29 @@ extension MenuBarIconRenderer {
 struct BarWidget: WidgetRenderer {
     static func draw(_ model: WidgetModel) -> NSImage {
         let f = model.fractions
+        if model.layout == .coreColumns {
+            let color = WidgetColor.resolve(model.colorRole, category: .cpu)
+            return MenuBarIconRenderer.drawCoreColumns(
+                loads: f,
+                efficiencyCount: model.numbers.first ?? 0,
+                efficiency: model.colorRole == .category ? NSColor(CategoryPalette.Series.cpuEfficiency) : color.withAlphaComponent(0.6),
+                performance: color,
+                label: model.label,
+                isTemplate: model.prefersTemplate
+            )
+        }
+        if model.layout == .memoryCells {
+            let color = WidgetColor.resolve(model.colorRole, category: .memory)
+            let isCategory = model.colorRole == .category
+            let shares: [(percent: Int, color: NSColor)] = model.flags.first == true
+                ? [
+                    (f[1], isCategory ? NSColor(CategoryPalette.Series.memoryApp) : color),
+                    (f[2], isCategory ? NSColor(CategoryPalette.Series.memoryWired) : color.withAlphaComponent(0.7)),
+                    (f[3], isCategory ? NSColor(CategoryPalette.Series.memoryCompressed) : color.withAlphaComponent(0.45)),
+                ]
+                : [(f[0], color)]
+            return MenuBarIconRenderer.drawMemoryCells(shares: shares, label: model.label, isTemplate: model.prefersTemplate)
+        }
         if model.layout == .memoryAllocation {
             return MenuBarIconRenderer.drawMemoryStackedBar(
                 ratio: f[0],

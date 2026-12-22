@@ -99,14 +99,7 @@ extension MenuBarIconRenderer {
         }
 
         let image = NSImage(size: size, flipped: false) { bounds in
-            if let sfSymbol = NSImage(systemSymbolName: isFanless ? "fan.slash" : "fan", accessibilityDescription: nil) {
-                let symConfig = NSImage.SymbolConfiguration(pointSize: 10.0, weight: .bold)
-                if let configured = sfSymbol.withSymbolConfiguration(symConfig) {
-                    let iconRect = NSRect(x: 2.0, y: (bounds.height - 11.0) / 2.0, width: 11.0, height: 11.0)
-                    iconColor.set()
-                    configured.draw(in: iconRect)
-                }
-            }
+            drawSymbol(isFanless ? "fan.slash" : "fan", center: NSPoint(x: 7.5, y: bounds.midY), pointSize: 9.5, weight: .medium, color: iconColor)
 
             let font = WidgetFont.fanDigits
             let attrs: [NSAttributedString.Key: Any] = [
@@ -125,7 +118,8 @@ extension MenuBarIconRenderer {
         return image
     }
 
-    /// Draws authentic iStat Menus horizontal Battery Instrument with live proportional level fill & multi-state overlays.
+    /// Draws a battery whose fill shows the charge and whose number is cut out of it, like the macOS one.
+    /// A bolt (on power) or pause bars (charging on hold) sit beside the number.
     public static func drawBatteryInstrument(
         charge: Double?,
         state: BatteryState?,
@@ -135,215 +129,84 @@ extension MenuBarIconRenderer {
     ) -> NSImage {
         let activeVariant = variant ?? PowerStateVariant.resolve(charge: charge, state: state, hasBattery: hasBattery)
         let isTemplate = (colorRole == .label)
-        let size = NSSize(width: 25, height: 16)
-        let image = NSImage(size: size, flipped: false) { bounds in
-            if hasBattery && activeVariant != .acDesktop {
-                let roundedCharge = round(charge ?? 0.0)
-                let isCritical = !isTemplate && activeVariant == .lowBattery && roundedCharge <= 10.0
-
-                // Battery Body Frame
-                let bodyRect = NSRect(x: 1.0, y: 2.0, width: 19.5, height: 12.0)
-                let body = NSBezierPath(roundedRect: bodyRect, xRadius: 2.5, yRadius: 2.5)
-                body.lineWidth = 1.2
-                if isCritical {
-                    CategoryPalette.statusNSColor(for: .critical).setStroke()
-                } else {
-                    NSColor.labelColor.withAlphaComponent(0.85).setStroke()
-                }
-                body.stroke()
-
-                // Battery Terminal Cap
-                let capRect = NSRect(x: 21.0, y: 5.5, width: 2.0, height: 5.0)
-                let cap = NSBezierPath(roundedRect: capRect, xRadius: 1.0, yRadius: 1.0)
-                if isCritical {
-                    CategoryPalette.statusNSColor(for: .critical).setFill()
-                } else {
-                    NSColor.labelColor.withAlphaComponent(0.85).setFill()
-                }
-                cap.fill()
-
-                if let chg = charge {
-                    let clamped = min(max(chg, 0.0), 100.0)
-                    let maxFillWidth: CGFloat = 15.5
-                    let fillWidth = max(maxFillWidth * CGFloat(clamped / 100.0), 1.5)
-                    let fillRect = NSRect(x: 3.0, y: 4.0, width: fillWidth, height: 8.0)
-                    let fillPath = NSBezierPath(roundedRect: fillRect, xRadius: 1.2, yRadius: 1.2)
-
-                    let fillColor: NSColor
-                    if isTemplate {
-                        fillColor = NSColor.labelColor.withAlphaComponent(0.85)
-                    } else {
-                        switch activeVariant {
-                        case .lowBattery:
-                            fillColor = CategoryPalette.statusNSColor(for: .critical)
-                        case .powerDeficit:
-                            fillColor = CategoryPalette.statusNSColor(for: .warning)
-                        case .onHold:
-                            fillColor = CategoryPalette.statusNSColor(for: .fine)
-                        case .charging, .charged:
-                            fillColor = CategoryPalette.statusNSColor(for: .fine)
-                        case .discharging:
-                            let qClamped = round(clamped)
-                            fillColor = qClamped <= 20.0 ? CategoryPalette.statusNSColor(for: .critical) : (qClamped <= 40.0 ? CategoryPalette.statusNSColor(for: .elevated) : CategoryPalette.statusNSColor(for: .fine))
-                        case .acDesktop, .unavailable:
-                            fillColor = CategoryPalette.statusNSColor(for: .fine)
-                        }
-                    }
-                    fillColor.setFill()
-                    fillPath.fill()
-
-                    // Multi-State Overlay Badges
-                    if isTemplate {
-                        switch activeVariant {
-                        case .charging, .powerDeficit:
-                            let bolt = NSBezierPath()
-                            bolt.move(to: NSPoint(x: 11.5, y: 13.0))
-                            bolt.line(to: NSPoint(x: 8.0, y: 8.0))
-                            bolt.line(to: NSPoint(x: 10.8, y: 8.0))
-                            bolt.line(to: NSPoint(x: 9.5, y: 3.0))
-                            bolt.line(to: NSPoint(x: 14.0, y: 9.0))
-                            bolt.line(to: NSPoint(x: 11.2, y: 9.0))
-                            bolt.close()
-                            if let ctx = NSGraphicsContext.current?.cgContext {
-                                ctx.saveGState()
-                                ctx.setBlendMode(.clear)
-                                bolt.fill()
-                                ctx.restoreGState()
-                            }
-                            NSColor.labelColor.setStroke()
-                            bolt.lineWidth = 0.7
-                            bolt.stroke()
-                        case .onHold:
-                            let p1 = NSBezierPath(roundedRect: NSRect(x: 8.8, y: 5.0, width: 1.8, height: 6.0), xRadius: 0.9, yRadius: 0.9)
-                            let p2 = NSBezierPath(roundedRect: NSRect(x: 11.8, y: 5.0, width: 1.8, height: 6.0), xRadius: 0.9, yRadius: 0.9)
-                            if let ctx = NSGraphicsContext.current?.cgContext {
-                                ctx.saveGState()
-                                ctx.setBlendMode(.clear)
-                                p1.fill()
-                                p2.fill()
-                                ctx.restoreGState()
-                            }
-                        case .lowBattery:
-                            let stem = NSBezierPath(roundedRect: NSRect(x: 9.8, y: 6.8, width: 2.0, height: 4.8), xRadius: 1.0, yRadius: 1.0)
-                            let dot = NSBezierPath(ovalIn: NSRect(x: 9.8, y: 4.0, width: 2.0, height: 2.0))
-                            NSColor.labelColor.setFill()
-                            stem.fill()
-                            dot.fill()
-                        case .charged, .discharging, .acDesktop, .unavailable:
-                            break
-                        }
-                    } else {
-                        switch activeVariant {
-                        case .charging:
-                            let bolt = NSBezierPath()
-                            bolt.move(to: NSPoint(x: 11.5, y: 13.0))
-                            bolt.line(to: NSPoint(x: 8.0, y: 8.0))
-                            bolt.line(to: NSPoint(x: 10.8, y: 8.0))
-                            bolt.line(to: NSPoint(x: 9.5, y: 3.0))
-                            bolt.line(to: NSPoint(x: 14.0, y: 9.0))
-                            bolt.line(to: NSPoint(x: 11.2, y: 9.0))
-                            bolt.close()
-                            CategoryPalette.statusNSColor(for: .elevated).setFill()
-                            bolt.fill()
-                            bolt.lineWidth = 0.5
-                            NSColor.black.withAlphaComponent(0.6).setStroke()
-                            bolt.stroke()
-
-                        case .onHold:
-                            let p1 = NSBezierPath(roundedRect: NSRect(x: 8.8, y: 5.0, width: 1.8, height: 6.0), xRadius: 0.9, yRadius: 0.9)
-                            let p2 = NSBezierPath(roundedRect: NSRect(x: 11.8, y: 5.0, width: 1.8, height: 6.0), xRadius: 0.9, yRadius: 0.9)
-                            CategoryPalette.statusNSColor(for: .warning).setFill()
-                            p1.fill()
-                            p2.fill()
-                            p1.lineWidth = 0.5
-                            p2.lineWidth = 0.5
-                            NSColor.black.withAlphaComponent(0.65).setStroke()
-                            p1.stroke()
-                            p2.stroke()
-
-                        case .powerDeficit:
-                            let bolt = NSBezierPath()
-                            bolt.move(to: NSPoint(x: 9.0, y: 12.8))
-                            bolt.line(to: NSPoint(x: 6.6, y: 8.2))
-                            bolt.line(to: NSPoint(x: 8.8, y: 8.2))
-                            bolt.line(to: NSPoint(x: 7.6, y: 3.2))
-                            bolt.line(to: NSPoint(x: 11.0, y: 8.8))
-                            bolt.line(to: NSPoint(x: 8.8, y: 8.8))
-                            bolt.close()
-                            CategoryPalette.statusNSColor(for: .warning).setFill()
-                            bolt.fill()
-                            bolt.lineWidth = 0.4
-                            NSColor.black.withAlphaComponent(0.65).setStroke()
-                            bolt.stroke()
-
-                            let arrow = NSBezierPath()
-                            arrow.move(to: NSPoint(x: 13.5, y: 11.8))
-                            arrow.line(to: NSPoint(x: 13.5, y: 4.8))
-                            arrow.move(to: NSPoint(x: 11.5, y: 6.8))
-                            arrow.line(to: NSPoint(x: 13.5, y: 4.2))
-                            arrow.line(to: NSPoint(x: 15.5, y: 6.8))
-                            arrow.lineWidth = 1.3
-                            arrow.lineCapStyle = .round
-                            arrow.lineJoinStyle = .round
-                            NSColor.white.setStroke()
-                            arrow.stroke()
-
-                        case .lowBattery:
-                            let stem = NSBezierPath(roundedRect: NSRect(x: 9.8, y: 6.8, width: 2.0, height: 4.8), xRadius: 1.0, yRadius: 1.0)
-                            let dot = NSBezierPath(ovalIn: NSRect(x: 9.8, y: 4.0, width: 2.0, height: 2.0))
-                            NSColor.white.setFill()
-                            stem.fill()
-                            dot.fill()
-                            stem.lineWidth = 0.5
-                            dot.lineWidth = 0.5
-                            NSColor.black.withAlphaComponent(0.7).setStroke()
-                            stem.stroke()
-                            dot.stroke()
-
-                        case .charged:
-                            let prong1 = NSBezierPath(rect: NSRect(x: 7.0, y: 6.0, width: 2.2, height: 1.2))
-                            let prong2 = NSBezierPath(rect: NSRect(x: 7.0, y: 8.8, width: 2.2, height: 1.2))
-                            let plugBody = NSBezierPath(roundedRect: NSRect(x: 9.2, y: 5.0, width: 4.2, height: 6.0), xRadius: 1.0, yRadius: 1.0)
-                            let stub = NSBezierPath(rect: NSRect(x: 13.4, y: 7.2, width: 1.6, height: 1.6))
-                            NSColor.white.setFill()
-                            prong1.fill()
-                            prong2.fill()
-                            plugBody.fill()
-                            stub.fill()
-                            plugBody.lineWidth = 0.5
-                            NSColor.black.withAlphaComponent(0.6).setStroke()
-                            plugBody.stroke()
-
-                        case .discharging, .acDesktop, .unavailable:
-                            break
-                        }
-                    }
-                } else {
-                    let dashLine = NSBezierPath()
-                    dashLine.move(to: NSPoint(x: 5.0, y: 8.0))
-                    dashLine.line(to: NSPoint(x: 16.0, y: 8.0))
-                    let dashes: [CGFloat] = [2.0, 2.0]
-                    dashLine.setLineDash(dashes, count: 2, phase: 0.0)
-                    dashLine.lineWidth = 1.0
-                    (isTemplate ? NSColor.labelColor.withAlphaComponent(0.5) : NSColor.secondaryLabelColor.withAlphaComponent(0.5)).setStroke()
-                    dashLine.stroke()
-                }
-            } else {
-                let plug = NSBezierPath(roundedRect: NSRect(x: 5.0, y: 3.0, width: 12.0, height: 10.0), xRadius: 2.5, yRadius: 2.5)
-                plug.lineWidth = 1.2
-                NSColor.labelColor.withAlphaComponent(0.85).setStroke()
-                plug.stroke()
-
-                let p1 = NSBezierPath(rect: NSRect(x: 17.0, y: 5.0, width: 4.0, height: 2.0))
-                let p2 = NSBezierPath(rect: NSRect(x: 17.0, y: 9.0, width: 4.0, height: 2.0))
-                (isTemplate ? NSColor.labelColor : CategoryPalette.statusNSColor(for: .fine)).setFill()
-                p1.fill()
-                p2.fill()
+        let image = NSImage(size: NSSize(width: 28, height: 16), flipped: false) { _ in
+            guard hasBattery && activeVariant != .acDesktop else {
+                drawSymbol("powerplug.fill", center: NSPoint(x: 14, y: 8), pointSize: 11, color: .labelColor)
+                return true
             }
+            guard let context = NSGraphicsContext.current?.cgContext else { return true }
+            let percent = charge.map { Int(min(max($0, 0), 100).rounded()) }
+            let color = isTemplate ? NSColor.labelColor : batteryColor(percent: percent, variant: activeVariant)
+            let body = NSRect(x: 1, y: 1.75, width: 23.5, height: 12.5)
+            let shape = NSBezierPath(roundedRect: body, xRadius: 3.6, yRadius: 3.6)
+
+            // A transparency layer, so cutting out the number never cuts through what is behind the icon.
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            NSColor.labelColor.withAlphaComponent(0.38).setFill()
+            shape.fill()
+            NSBezierPath(roundedRect: NSRect(x: 25.3, y: 5.75, width: 1.7, height: 4.5), xRadius: 0.85, yRadius: 0.85).fill()
+
+            if let percent {
+                NSGraphicsContext.saveGraphicsState()
+                shape.addClip()
+                color.setFill()
+                NSRect(x: body.minX, y: body.minY, width: max(1.5, body.width * CGFloat(percent) / 100), height: body.height).fill()
+                NSGraphicsContext.restoreGraphicsState()
+            }
+
+            let badge = percent == 100 ? nil : batteryBadge(for: activeVariant)
+            let badgeWidth: CGFloat = badge == nil ? 0 : 5.5
+            let digits = LabelOutline.path(percent.map(String.init) ?? "--", fitting: 19, font: WidgetFont.batteryDigits)
+            let left = body.midX - (digits.boundingBoxOfPath.width + badgeWidth) / 2
+            context.setBlendMode(.clear)
+            context.setFillColor(NSColor.black.cgColor)
+            context.saveGState()
+            context.translateBy(x: left + digits.boundingBoxOfPath.width / 2, y: body.midY)
+            context.addPath(digits)
+            context.fillPath()
+            context.restoreGState()
+            if let badge {
+                var move = CGAffineTransform(translationX: left + digits.boundingBoxOfPath.width + 1.2, y: body.midY)
+                if let moved = badge.copy(using: &move) {
+                    context.addPath(moved)
+                    context.fillPath()
+                }
+            }
+            context.setBlendMode(.normal)
+            context.endTransparencyLayer()
             return true
         }
         image.isTemplate = isTemplate
         return image
+    }
+
+    private static func batteryColor(percent: Int?, variant: PowerStateVariant) -> NSColor {
+        switch variant {
+        case .lowBattery: return CategoryPalette.statusNSColor(for: .critical)
+        case .powerDeficit: return CategoryPalette.statusNSColor(for: .warning)
+        case .charging, .charged, .onHold: return CategoryPalette.statusNSColor(for: .fine)
+        case .discharging, .acDesktop, .unavailable:
+            return (percent ?? 100) <= 20 ? CategoryPalette.statusNSColor(for: .critical) : CategoryPalette.nsColor(for: .power)
+        }
+    }
+
+    /// Bolt or pause bars, 4.3 pt wide, vertically centered on the origin.
+    private static func batteryBadge(for variant: PowerStateVariant) -> CGPath? {
+        let path = CGMutablePath()
+        switch variant {
+        case .charging, .charged, .powerDeficit:
+            path.addLines(between: [
+                CGPoint(x: 2.8, y: 4), CGPoint(x: 0, y: -0.6), CGPoint(x: 1.9, y: -0.6),
+                CGPoint(x: 1.5, y: -4), CGPoint(x: 4.3, y: 0.6), CGPoint(x: 2.4, y: 0.6),
+            ])
+            path.closeSubpath()
+        case .onHold:
+            path.addRect(CGRect(x: 0.4, y: -2.8, width: 1.3, height: 5.6))
+            path.addRect(CGRect(x: 2.7, y: -2.8, width: 1.3, height: 5.6))
+        case .discharging, .lowBattery, .acDesktop, .unavailable:
+            return nil
+        }
+        return path
     }
 
     /// Draws dynamic Dual Activity Arrows (`↓` Download and `↑` Upload) honoring appearance mode.
