@@ -1,8 +1,8 @@
 import SwiftUI
 import iStatsCore
 
-/// Per-category Settings page: monitoring header, widget gallery with light/dark previews,
-/// popover defaults, category-specific extras (network interface, disk volume, thermal sensor),
+/// Per-category Settings page: monitoring header, widget gallery,
+/// history range, network interface,
 /// and sustained alert rule editor.
 public struct CategorySettingsView: View {
     public let category: MetricCategory
@@ -98,6 +98,7 @@ public struct CategorySettingsView: View {
                     get: { store.isCategoryEnabled(category) },
                     set: { store.setCategory(category, isEnabled: $0) }
                 ))
+                .labelsHidden()
                 .accessibilityLabel("Monitor \(name)")
             }
             .padding(.vertical, 2)
@@ -121,16 +122,16 @@ public struct CategorySettingsView: View {
                         Image(systemName: "square.grid.2x2")
                             .foregroundStyle(CategoryPalette.color(for: category))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Shown in Overview only")
+                            Text("Not in the menu bar")
                                 .font(.callout.weight(.medium))
-                            Text("Enable a widget below to place \(name) in the menu bar.")
+                            Text("\(name) still shows in Overview. Click a widget to add it.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 2)
                 } else if !store.isCategoryEnabled(category) {
-                    Text("Turn on Monitor \(name) above to show widgets in the menu bar and Overview.")
+                    Text("\(name) is off. Turn it on to see it in the menu bar and Overview.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -152,59 +153,30 @@ public struct CategorySettingsView: View {
     // MARK: - Popover Options
 
     private var popoverOptionsSection: some View {
-        let supportedTabs = PopoverTab.supportedTabs(for: category, hasBattery: hasBattery)
-        let defaultTabBinding = Binding<PopoverTab>(
-            get: {
-                if let firstWidget = categoryWidgets.first {
-                    return firstWidget.resolvedPopoverConfig.openingTab
-                }
-                return store.lastSelectedTab(for: category) ?? .overview
-            },
-            set: { newTab in
-                if categoryWidgets.isEmpty {
-                    store.setLastSelectedTab(newTab, for: category)
-                } else {
-                    var updated = store.menuBarItems
-                    for idx in updated.indices where updated[idx].category == category {
-                        var pop = updated[idx].resolvedPopoverConfig
-                        pop.openingTab = newTab
-                        updated[idx].popover = pop
-                    }
-                    store.menuBarItems = updated
-                }
-            }
-        )
-
         let historyRangeBinding = Binding<HistoryTimeRange>(
             get: { store.historyRange(for: category) },
             set: { store.setHistoryRange($0, for: category) }
         )
 
         return SwiftUI.Section {
-            Picker("Default initial page", selection: defaultTabBinding) {
-                ForEach(supportedTabs) { tab in
-                    Text(tabLabel(for: tab)).tag(tab)
-                }
-            }
-            .accessibilityLabel("Default initial page for \(name)")
-
-            Picker("History range", selection: historyRangeBinding) {
+            Picker("History shows the last", selection: historyRangeBinding) {
                 ForEach(HistoryTimeRange.allCases) { range in
-                    Text(range.rawValue).tag(range)
+                    Text(Self.rangeLabel(range)).tag(range)
                 }
             }
             .accessibilityLabel("History range for \(name)")
         } header: {
-            Text("Popover")
-        } footer: {
-            Text("The last page you viewed is always remembered per category, so the default initial page applies before a page has been remembered.")
+            Text("Panel")
         }
     }
 
-    private func tabLabel(for tab: PopoverTab) -> String {
-        switch tab {
-        case .overview: return "Now"
-        case .detail, .history: return tab.title(for: category)
+    private static func rangeLabel(_ range: HistoryTimeRange) -> String {
+        switch range {
+        case .oneMinute: return "Minute"
+        case .fiveMinutes: return "5 minutes"
+        case .fifteenMinutes: return "15 minutes"
+        case .oneHour: return "Hour"
+        case .oneDay: return "24 hours"
         }
     }
 
@@ -241,7 +213,7 @@ public struct CategorySettingsView: View {
                 HStack(spacing: Instrument.Space.s) {
                     Image(systemName: "bell.slash")
                         .foregroundStyle(.secondary)
-                    Text("Hardware alerts are turned off in Notifications.")
+                    Text("Alerts are turned off.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -264,7 +236,7 @@ public struct CategorySettingsView: View {
         } header: {
             Text("Alerts")
         } footer: {
-            Text("Alerts trigger only after the condition holds continuously for the selected sustain window.")
+            Text("An alert appears only after the value stays past the limit for the time you choose.")
         }
     }
 }

@@ -16,7 +16,15 @@ Two full redesigns (branch `feature/quiet-redesign`, ADRs 0013 to 0015) were rej
 4. Temperature, fans and power are read every 6 seconds while every panel is closed, and at the refresh setting while one is open. Temperature is the most expensive reading.
 5. Category labels in the menu bar are cached outlines. The former text drawing crashed once inside CoreText; the cause was not proven.
 
+6. App lists name the outermost `.app` that owns a process, so helpers count toward their app. CPU, memory, GPU, disk and battery each list their own busiest apps, sampled only while such a panel is open.
+7. Memory status follows macOS memory pressure only. Swap in use at normal pressure is ordinary and no longer changes any color.
+8. Menu bar graphs use a fixed scale, rings carry their category symbol, and the battery shows its charge. A `cells` style draws one column per CPU core, or a memory grid.
+9. Settings has no Appearance page. Widget color lives in Menu Bar. The two start-page settings are gone, because panels already reopen on the last page viewed.
+
 ## Consequences
+
+- Readings per app for GPU, disk and energy, the CPU clock and SSD health come from undocumented or private interfaces. When one is missing its row or list hides.
+- A stored `"appearance"` Settings page opens Menu Bar.
 
 - With every panel closed, temperature, fan and battery widgets, and temperature alerts, can be up to 6 seconds behind.
 - The heat strip averages readings per time slot, because they are not evenly spaced.

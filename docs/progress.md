@@ -15,7 +15,7 @@ The only status file. Agent specs (`AGENTS.md`, `CLAUDE.md`) and phase plans do 
 | Phase | **9** — Native-premium redesign (identity, panel shell v3, widgets, Settings, alerts, onboarding) |
 | Next task | — (Phase 9 complete; manual visual pass open, 9F deferred) |
 | Last closed | **9.12** Verification and Phase 9 report |
-| In review | Signature visual per category ([ADR 0016](./architecture/adr/0016-signature-visuals.md)), branch `feature/refined-panels`; hover and clicks not yet checked in the live app |
+| In review | Signature visual per category, new per-app readings, menu bar icons and Settings ([ADR 0016](./architecture/adr/0016-signature-visuals.md)), branch `feature/refined-panels`; hover and clicks not yet checked in the live app |
 | Blocked by | — |
 
 ---

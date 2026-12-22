@@ -80,6 +80,17 @@ public enum MetricGlossary {
     /// Every term that must resolve to a valid, non-empty glossary entry.
     public static let requiredKeys: [MetricTerm] = MetricTerm.allCases
 
+    /// Entries whose title or explanation contains `query`, ignoring case and accents.
+    public static func search(_ query: String, in entries: [GlossaryEntry]) -> [GlossaryEntry] {
+        let words = query.split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return entries }
+        return entries.filter { entry in
+            words.allSatisfy { word in
+                "\(entry.title) \(entry.summary)".range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
+        }
+    }
+
     public static let allEntries: [GlossaryEntry] = [
         // MARK: CPU
         GlossaryEntry(

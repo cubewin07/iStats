@@ -46,74 +46,69 @@ public struct MenuBarSettingsView: View {
 
     private var previewSection: some View {
         SwiftUI.Section {
-            VStack(alignment: .leading, spacing: Instrument.Space.m) {
+            menuBarMock
+                .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
+
+            if store.isSamplingPaused {
                 HStack {
-                    if store.isSamplingPaused {
-                        Label("Sampling Paused (Minimal Icon)", systemImage: "pause.circle.fill")
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(.orange)
-                        Spacer()
-                        Button("Resume") {
-                            coordinator.resumeSampling()
-                        }
-                        .controlSize(.small)
-                    } else {
-                        let count = store.activeMenuBarItems.count
-                        Text("\(count) \(count == 1 ? "widget" : "widgets") active")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Spacer()
+                    Label("Monitoring is paused", systemImage: "pause.circle.fill")
+                        .foregroundStyle(.orange)
+                    Spacer()
+                    Button("Resume") {
+                        coordinator.resumeSampling()
                     }
                 }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Instrument.Space.s) {
-                        if store.isSamplingPaused {
-                            HStack(spacing: Instrument.Space.xs) {
-                                Image(systemName: "gauge.with.dots.needle.bottom.50percent")
-                                Text("Paused")
-                                    .font(.caption)
-                            }
-                            .padding(.horizontal, Instrument.Space.m)
-                            .padding(.vertical, Instrument.Space.xs)
-                            .background(Instrument.Surface.inset)
-                            .clipShape(RoundedRectangle(cornerRadius: Instrument.Radius.chip))
-                        } else if store.activeMenuBarItems.isEmpty {
-                            Text("No active menu bar widgets. Add one from the catalog below.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .padding(.vertical, Instrument.Space.xs)
-                        } else {
-                            ForEach(store.activeMenuBarItems) { item in
-                                WidgetPreview(
-                                    config: item,
-                                    snapshot: previewSnapshot(for: item),
-                                    options: widgetOptions,
-                                    scale: 2.0
-                                )
-                            }
-                        }
-                    }
-                    .padding(.vertical, Instrument.Space.xxs)
-                }
-                .padding(.horizontal, Instrument.Space.m)
-                .padding(.vertical, Instrument.Space.s)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Instrument.Surface.inset)
-                .clipShape(RoundedRectangle(cornerRadius: Instrument.Radius.control))
-
-                Picker("Widget color", selection: $store.menuBarAppearance) {
-                    ForEach(MenuBarAppearance.allCases) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
-                }
-                .accessibilityLabel("Menu bar widget color")
             }
-        } header: {
-            Text("Menu Bar Preview")
+
+            Picker("Color", selection: $store.menuBarAppearance) {
+                ForEach(MenuBarAppearance.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityLabel("Menu bar widget color")
         } footer: {
-            Text("Hold ⌘ and drag icons in the macOS menu bar to reorder, or drag rows below. Both stay in sync.")
+            Text(store.menuBarAppearance.summary)
         }
+    }
+
+    /// The right end of a menu bar with your widgets in it, at their real size.
+    private var menuBarMock: some View {
+        HStack(spacing: 14) {
+            Spacer(minLength: 0)
+            if store.isSamplingPaused {
+                Image(systemName: "gauge.with.dots.needle.bottom.50percent")
+            } else if store.activeMenuBarItems.isEmpty {
+                Image(systemName: "square.grid.2x2")
+                    .accessibilityLabel("Overview icon")
+            } else {
+                ForEach(store.activeMenuBarItems) { item in
+                    WidgetPreview(
+                        config: item,
+                        snapshot: previewSnapshot(for: item),
+                        options: widgetOptions,
+                        scale: 2.0,
+                        showBackdrop: false
+                    )
+                }
+            }
+            HStack(spacing: 14) {
+                Image(systemName: "wifi")
+                Image(systemName: "switch.2")
+                Text(Date(), format: .dateTime.weekday(.abbreviated).hour().minute())
+                    .monospacedDigit()
+            }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.secondary)
+            .fixedSize()
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .trailing)
+        .clipped()
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Instrument.Surface.inset))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Menu bar preview")
     }
 
     // MARK: - Active Widgets (Drag Reorder + Remove)
@@ -121,7 +116,7 @@ public struct MenuBarSettingsView: View {
     private var activeWidgetsSection: some View {
         SwiftUI.Section {
             if store.menuBarItems.isEmpty {
-                Text("No widgets configured.")
+                Text("No widgets yet. Add one below.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(store.menuBarItems) { item in
@@ -144,9 +139,9 @@ public struct MenuBarSettingsView: View {
                 .onMove(perform: moveItems)
             }
         } header: {
-            Text("Active Widgets")
+            Text("Your Widgets")
         } footer: {
-            Text("Drag rows to change their order. Removing all widgets shows the Overview menu bar icon.")
+            Text("Drag to reorder, here or in the menu bar while holding ⌘. Without widgets, iStats shows one Overview icon.")
         }
     }
 
@@ -180,31 +175,13 @@ public struct MenuBarSettingsView: View {
                 }
 
                 if !isCategoryEnabled {
-                    Text("Hidden in menu bar (\(title) monitoring is off)")
+                    Text("Hidden, because \(title) is turned off")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
             }
 
             Spacer()
-
-            Button {
-                moveItem(id: item.id, offset: -1)
-            } label: {
-                Image(systemName: "chevron.up")
-            }
-            .buttonStyle(.borderless)
-            .disabled(store.menuBarItems.first?.id == item.id)
-            .accessibilityLabel("Move \(title) \(styleName) left")
-
-            Button {
-                moveItem(id: item.id, offset: 1)
-            } label: {
-                Image(systemName: "chevron.down")
-            }
-            .buttonStyle(.borderless)
-            .disabled(store.menuBarItems.last?.id == item.id)
-            .accessibilityLabel("Move \(title) \(styleName) right")
 
             Button(role: .destructive) {
                 removeItem(item)
@@ -213,9 +190,20 @@ public struct MenuBarSettingsView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Remove \(title) \(styleName)")
-            .help("Remove from menu bar")
+            .help("Remove from the menu bar")
         }
         .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("Move Left") { moveItem(id: item.id, offset: -1) }
+                .disabled(store.menuBarItems.first?.id == item.id)
+            Button("Move Right") { moveItem(id: item.id, offset: 1) }
+                .disabled(store.menuBarItems.last?.id == item.id)
+            Divider()
+            Button("Settings for \(title)…") { openSettings(for: item.category) }
+        }
+        .accessibilityAction(named: "Move left") { moveItem(id: item.id, offset: -1) }
+        .accessibilityAction(named: "Move right") { moveItem(id: item.id, offset: 1) }
     }
 
     // MARK: - Add Widgets via Catalog
@@ -242,11 +230,19 @@ public struct MenuBarSettingsView: View {
             )
             .padding(.vertical, Instrument.Space.xs)
         } header: {
-            Text("Widget Catalog")
+            Text("Add Widgets")
         }
     }
 
     // MARK: - Actions & Reordering
+
+    private func openSettings(for category: MetricCategory) {
+        NotificationCenter.default.post(
+            name: SettingsSection.openNotificationName,
+            object: nil,
+            userInfo: [SettingsSection.deepLinkUserInfoKey: SettingsSection.category(category).storageKey]
+        )
+    }
 
     /// Moves items in `store.menuBarItems` and syncs active ordering cleanly.
     public func moveItems(fromOffsets source: IndexSet, toOffset destination: Int) {

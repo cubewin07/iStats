@@ -2,11 +2,10 @@ import Foundation
 
 /// A page of the Settings window sidebar (ADR 0011).
 ///
-/// Sidebar order is three groups: `[general, appearance, menuBar]`, one page per
-/// `MetricCategory`, then `[notifications, about]`.
+/// Sidebar order is three groups: `[general, menuBar, notifications]`, one page per
+/// `MetricCategory`, then `[about]`.
 public enum SettingsSection: Hashable, Sendable, Identifiable {
     case general
-    case appearance
     case menuBar
     case category(MetricCategory)
     case notifications
@@ -27,11 +26,10 @@ public enum SettingsSection: Hashable, Sendable, Identifiable {
 
     // MARK: - Persistence
 
-    /// `"general"`, `"appearance"`, `"menuBar"`, `"notifications"`, `"about"` or a `MetricCategory` raw value.
+    /// `"general"`, `"menuBar"`, `"notifications"`, `"about"` or a `MetricCategory` raw value.
     public var storageKey: String {
         switch self {
         case .general: return "general"
-        case .appearance: return "appearance"
         case .menuBar: return "menuBar"
         case .category(let category): return category.rawValue
         case .notifications: return "notifications"
@@ -39,13 +37,13 @@ public enum SettingsSection: Hashable, Sendable, Identifiable {
         }
     }
 
-    /// Parses a storage key. `"alerts"` (the pre-9.9 name) is an alias for `.notifications`.
+    /// Parses a storage key. `"alerts"` (the pre-9.9 name) is an alias for `.notifications`, and
+    /// `"appearance"` (a page folded into Menu Bar) for `.menuBar`.
     /// Returns nil for unknown keys; use `resolved(storageKey:)` to fall back instead.
     public init?(storageKey: String) {
         switch storageKey {
         case "general": self = .general
-        case "appearance": self = .appearance
-        case "menuBar": self = .menuBar
+        case "menuBar", "appearance": self = .menuBar
         case "notifications", "alerts": self = .notifications
         case "about": self = .about
         default:
@@ -65,10 +63,9 @@ public enum SettingsSection: Hashable, Sendable, Identifiable {
     public func title(hasBattery: Bool = true) -> String {
         switch self {
         case .general: return "General"
-        case .appearance: return "Appearance"
         case .menuBar: return "Menu Bar"
         case .category(let category): return category.displayName(hasBattery: hasBattery)
-        case .notifications: return "Notifications"
+        case .notifications: return "Alerts"
         case .about: return "About"
         }
     }
@@ -76,7 +73,6 @@ public enum SettingsSection: Hashable, Sendable, Identifiable {
     public func symbolName(hasBattery: Bool = true) -> String {
         switch self {
         case .general: return "gearshape"
-        case .appearance: return "paintbrush"
         case .menuBar: return "menubar.rectangle"
         case .category(let category): return category.symbolName(hasBattery: hasBattery)
         case .notifications: return "bell.badge"
@@ -97,9 +93,9 @@ public enum SettingsSection: Hashable, Sendable, Identifiable {
             .filter { activeCategories.contains($0) }
             .map { SettingsSection.category($0) }
         return [
-            [.general, .appearance, .menuBar],
+            [.general, .menuBar, .notifications],
             categories,
-            [.notifications, .about]
+            [.about]
         ]
     }
 

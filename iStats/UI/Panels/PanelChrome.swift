@@ -416,7 +416,7 @@ public struct PanelHeaderStrip: View {
 
             if let showGlossary = onShowGlossary {
                 Button(action: showGlossary) {
-                    Label("Metric Glossary  ?", systemImage: "questionmark.circle")
+                    Label("Help  ?", systemImage: "questionmark.circle")
                 }
             }
 

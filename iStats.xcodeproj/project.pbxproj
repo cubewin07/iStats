@@ -16,7 +16,6 @@
 		990000000000000000000002 /* SettingsSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000001 /* SettingsSidebar.swift */; };
 		990000000000000000000004 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000003 /* SettingsView.swift */; };
 		990000000000000000000006 /* GeneralSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000005 /* GeneralSettingsPage.swift */; };
-		990000000000000000000008 /* AppearanceSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000007 /* AppearanceSettingsPage.swift */; };
 		9A0000000000000000000002 /* MenuBarSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000001 /* MenuBarSettingsView.swift */; };
 		9A0000000000000000000004 /* CategorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000003 /* CategorySettingsView.swift */; };
 		9A0000000000000000000006 /* AlertsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000005 /* AlertsSettingsView.swift */; };
@@ -195,7 +194,6 @@
 		990000000000000000000001 /* SettingsSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/SettingsSidebar.swift; sourceTree = "<group>"; };
 		990000000000000000000003 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/SettingsView.swift; sourceTree = "<group>"; };
 		990000000000000000000005 /* GeneralSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/GeneralSettingsPage.swift; sourceTree = "<group>"; };
-		990000000000000000000007 /* AppearanceSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AppearanceSettingsPage.swift; sourceTree = "<group>"; };
 		9A0000000000000000000001 /* MenuBarSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/MenuBarSettingsView.swift; sourceTree = "<group>"; };
 		9A0000000000000000000003 /* CategorySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/CategorySettingsView.swift; sourceTree = "<group>"; };
 		9A0000000000000000000005 /* AlertsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AlertsSettingsView.swift; sourceTree = "<group>"; };
@@ -430,7 +428,6 @@
 				990000000000000000000001 /* SettingsSidebar.swift */,
 				990000000000000000000003 /* SettingsView.swift */,
 				990000000000000000000005 /* GeneralSettingsPage.swift */,
-				990000000000000000000007 /* AppearanceSettingsPage.swift */,
 				9A0000000000000000000001 /* MenuBarSettingsView.swift */,
 				9A0000000000000000000003 /* CategorySettingsView.swift */,
 				9A0000000000000000000005 /* AlertsSettingsView.swift */,
@@ -723,7 +720,6 @@
 				990000000000000000000002 /* SettingsSidebar.swift in Sources */,
 				990000000000000000000004 /* SettingsView.swift in Sources */,
 				990000000000000000000006 /* GeneralSettingsPage.swift in Sources */,
-				990000000000000000000008 /* AppearanceSettingsPage.swift in Sources */,
 				9A0000000000000000000002 /* MenuBarSettingsView.swift in Sources */,
 				9A0000000000000000000004 /* CategorySettingsView.swift in Sources */,
 				9A0000000000000000000006 /* AlertsSettingsView.swift in Sources */,

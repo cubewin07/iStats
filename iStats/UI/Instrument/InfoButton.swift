@@ -100,23 +100,33 @@ public struct GlossarySheetView: View {
         self.onDismiss = onDismiss
     }
 
+    @State private var query = ""
+
     private var entries: [GlossaryEntry] {
-        MetricGlossary.entries(for: destination, enabledCategories: enabledCategories)
+        MetricGlossary.search(query, in: MetricGlossary.entries(for: destination, enabledCategories: enabledCategories))
     }
+
+    private static let shortcuts: [(keys: String, action: String)] = [
+        ("⌘1 – ⌘9", "Go to a page"),
+        ("← →", "Now, Details, History"),
+        ("⌘P", "Pin the panel"),
+        ("⌘,", "Open Settings"),
+        ("esc", "Close"),
+    ]
 
     private var headerTitle: String {
         switch destination {
         case .overview:
-            return "Metric Glossary"
+            return "Help"
         case .category(let category):
-            return "\(category.identity.displayName(hasBattery: hasBattery)) Glossary"
+            return "\(category.identity.displayName(hasBattery: hasBattery)) Help"
         }
     }
 
     private var headerSymbol: String {
         switch destination {
         case .overview:
-            return "book"
+            return "questionmark.circle"
         case .category(let category):
             return category.identity.symbol(hasBattery: hasBattery)
         }
@@ -151,19 +161,38 @@ public struct GlossarySheetView: View {
             .padding(.horizontal, Instrument.Space.xl)
             .padding(.vertical, Instrument.Space.l)
 
+            if destination == .overview {
+                HStack(spacing: Instrument.Space.s) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("Search", text: $query)
+                        .textFieldStyle(.plain)
+                        .accessibilityLabel("Search help")
+                }
+                .font(Instrument.Typography.body)
+                .padding(.horizontal, Instrument.Space.m)
+                .frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: Instrument.Radius.control, style: .continuous).fill(Instrument.Surface.inset))
+                .padding(.horizontal, Instrument.Space.xl)
+                .padding(.bottom, Instrument.Space.m)
+            }
+
             Divider()
 
-            ScrollView(.vertical, showsIndicators: true) {
+            ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: Instrument.Space.m) {
                     if destination == .overview {
                         let grouped = Dictionary(grouping: entries, by: \.category)
                         let ordered = MetricCategory.allCases.filter { grouped[$0]?.isEmpty == false }
                         ForEach(ordered, id: \.self) { category in
                             VStack(alignment: .leading, spacing: Instrument.Space.s) {
-                                Text(category.identity.displayName(hasBattery: hasBattery).uppercased())
-                                    .font(Instrument.Typography.eyebrow)
-                                    .tracking(0.6)
-                                    .foregroundStyle(.secondary)
+                                Label(
+                                    category.identity.displayName(hasBattery: hasBattery),
+                                    systemImage: category.identity.symbol(hasBattery: hasBattery)
+                                )
+                                .font(Instrument.Typography.captionStrong)
+                                .foregroundStyle(CategoryPalette.color(for: category))
+                                .padding(.top, Instrument.Space.xs)
 
                                 ForEach(grouped[category] ?? []) { entry in
                                     glossaryCard(entry)
@@ -175,14 +204,44 @@ public struct GlossarySheetView: View {
                             glossaryCard(entry)
                         }
                     }
+
+                    if entries.isEmpty {
+                        Text("Nothing matches “\(query)”.")
+                            .font(Instrument.Typography.body)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Instrument.Space.xl)
+                    } else if query.isEmpty {
+                        shortcutList
+                    }
                 }
                 .padding(Instrument.Space.xl)
             }
         }
-        .frame(width: 336, height: 380)
+        .frame(width: 336, height: 440)
         .background(Instrument.Surface.panel)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(headerTitle)
+    }
+
+    private var shortcutList: some View {
+        VStack(alignment: .leading, spacing: Instrument.Space.s) {
+            Text("Keyboard")
+                .font(Instrument.Typography.captionStrong)
+                .foregroundStyle(.secondary)
+            ForEach(Self.shortcuts, id: \.keys) { shortcut in
+                HStack {
+                    Text(shortcut.action)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(shortcut.keys)
+                        .monospacedDigit()
+                }
+                .font(Instrument.Typography.body)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.top, Instrument.Space.s)
     }
 
     private func glossaryCard(_ entry: GlossaryEntry) -> some View {

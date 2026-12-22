@@ -62,13 +62,35 @@ final class PanelRenderTests: XCTestCase {
         )
         .background(Color(nsColor: .windowBackgroundColor))
         _ = try render(help, appearance: .darkAqua, name: "help")
+
+        let welcome = WelcomeFlowModel(store: preferences, coordinator: coordinator, hasBattery: true, hasFans: true)
+        for step in WelcomeFlowModel.Step.allCases {
+            welcome.step = step
+            _ = try render(WelcomeView(model: welcome), appearance: .darkAqua, name: "welcome-\(step.rawValue)")
+        }
     }
 
     /// Every widget style on light and dark menu bars, three times their real size.
     func testMenuBarWidgetsRender() throws {
         let (preferences, coordinator) = makeContext(Variant(name: "widgets"))
-        for (variant, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+        for (variant, appearance, color) in [
+            ("dark", NSAppearance.Name.darkAqua, MenuBarAppearance.statusTint),
+            ("light", .aqua, .statusTint), ("color", .darkAqua, .categoryColor),
+        ] {
+            preferences.menuBarAppearance = color
+            let batteries: [(Double, PowerStateVariant)] = [
+                (100, .charged), (64, .charging), (80, .onHold), (45, .powerDeficit), (52, .discharging), (8, .lowBattery),
+            ]
             let view = VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 22) {
+                    ForEach(batteries, id: \.0) { charge, state in
+                        let image = MenuBarIconRenderer.drawBatteryInstrument(
+                            charge: charge, state: nil, hasBattery: true, variant: state,
+                            colorRole: color == .categoryColor ? .category : .label
+                        )
+                        Image(nsImage: image).scaleEffect(2.4).frame(width: 28 * 2.4, height: 44)
+                    }
+                }
                 ForEach(MetricCategory.allCases, id: \.self) { category in
                     HStack(spacing: 22) {
                         Text(category.rawValue).frame(width: 60, alignment: .leading)
@@ -97,10 +119,10 @@ final class PanelRenderTests: XCTestCase {
     func testEverySettingsSectionRenders() throws {
         let (preferences, coordinator) = makeContext(Variant(name: "settings"))
         let navigation = SettingsNavigationModel(store: preferences)
-        for section in [SettingsSection.general, .appearance, .menuBar, .category(.cpu), .notifications, .about] {
+        for section in [SettingsSection.general, .menuBar, .category(.cpu), .category(.network), .notifications, .about] {
             navigation.select(section)
             let view = SettingsView(store: preferences, coordinator: coordinator, navigation: navigation)
-                .frame(width: 820, height: 620)
+                .frame(width: 920, height: 700)
                 .background(Color(nsColor: .windowBackgroundColor))
             _ = try render(view, appearance: .darkAqua, name: "settings-\(section.storageKey)")
         }

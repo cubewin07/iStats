@@ -56,7 +56,11 @@ public struct SettingsView: View {
 
     public var body: some View {
         NavigationSplitView {
-            SettingsSidebar(selection: selectionBinding, hasBattery: hasBattery)
+            SettingsSidebar(
+                selection: selectionBinding,
+                hasBattery: hasBattery,
+                hiddenCategories: Set(MetricCategory.allCases.filter { !store.isCategoryEnabled($0) })
+            )
                 .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
             detail(for: navigation.selection)
@@ -72,8 +76,6 @@ public struct SettingsView: View {
         switch section {
         case .general:
             GeneralSettingsPage(store: store, coordinator: coordinator)
-        case .appearance:
-            AppearanceSettingsPage(store: store, hasBattery: hasBattery)
         case .menuBar:
             MenuBarSettingsView(store: store, coordinator: coordinator)
         case .category(let category):

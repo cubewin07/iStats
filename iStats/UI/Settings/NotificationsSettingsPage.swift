@@ -57,7 +57,7 @@ struct NotificationsSettingsPage: View {
             }
 
             SwiftUI.Section {
-                Toggle("Hardware alerts", isOn: Binding(
+                Toggle("Show alerts", isOn: Binding(
                     get: { store.notificationsEnabled },
                     set: { newValue in
                         store.notificationsEnabled = newValue
@@ -66,9 +66,9 @@ struct NotificationsSettingsPage: View {
                         }
                     }
                 ))
-                .accessibilityLabel("Hardware alerts")
+                .accessibilityLabel("Show alerts")
 
-                Picker("Default cooldown", selection: $store.defaultAlertCooldownSeconds) {
+                Picker("Repeat no sooner than", selection: $store.defaultAlertCooldownSeconds) {
                     ForEach(cooldownChoices, id: \.seconds) { option in
                         Text(option.label).tag(option.seconds)
                     }
@@ -84,10 +84,10 @@ struct NotificationsSettingsPage: View {
             } header: {
                 Text("Alerts")
             } footer: {
-                Text("The cooldown is the shortest wait before the same alert can appear again.")
+                Text("The same alert waits at least this long before it appears again.")
             }
 
-            SwiftUI.Section("Alert Rules") {
+            SwiftUI.Section("Tell Me About") {
                 AlertsSettingsView(store: store, coordinator: coordinator, embedded: true)
             }
         }

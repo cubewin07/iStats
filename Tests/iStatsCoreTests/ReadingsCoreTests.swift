@@ -111,4 +111,11 @@ final class ReadingsCoreTests: XCTestCase {
         series.add(timestamp: 1000, value: 10)
         XCTAssertEqual(series.buckets(duration: 86400, bucketWidth: 900, referenceDate: Date(timeIntervalSince1970: 1001)).last?.timestamp, 1001)
     }
+
+    func testHelpSearchMatchesEveryWordInTitleOrExplanation() {
+        let all = MetricGlossary.allEntries
+        XCTAssertEqual(MetricGlossary.search("  ", in: all).count, all.count)
+        XCTAssertTrue(MetricGlossary.search("LOAD average", in: all).contains { $0.key == .loadAverage })
+        XCTAssertTrue(MetricGlossary.search("zzz", in: all).isEmpty)
+    }
 }
