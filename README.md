@@ -4,200 +4,108 @@
 
 <h1 align="center">iStats</h1>
 
+<p align="center">A system monitor that lives in the macOS menu bar.</p>
+
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square&logo=apple" alt="macOS 13.0+">
   <img src="https://img.shields.io/badge/Swift-6.0-orange?style=flat-square&logo=swift" alt="Swift 6.0">
-  <img src="https://img.shields.io/badge/Architecture-Apple%20Silicon%20%7C%20Intel-purple?style=flat-square" alt="Architecture">
-  <img src="https://img.shields.io/badge/Tests-190%20passed-brightgreen?style=flat-square" alt="Tests">
-  <img src="https://img.shields.io/badge/Telemetry-Zero%20Persistence-success?style=flat-square" alt="Zero Telemetry">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT License">
 </p>
 
-A high-performance, native macOS menu bar system monitor (AppKit `NSStatusItem` + SwiftUI popover) inspired by iStat Menus. Engineered with modern **Swift 6 concurrency**, **AppKit**, and **SwiftUI** for macOS 13+ (Ventura, Sonoma, Sequoia, and beyond). Optimized natively for Apple Silicon (M1/M2/M3/M4) with comprehensive graceful degradation on Intel Macs and restricted environments.
+iStats shows how your Mac is doing: processor, memory, graphics, temperature, fans, network, disk and battery. Put the readings you care about in the menu bar and click one for the details.
 
----
+It is a learning project, written in Swift 6 with AppKit and SwiftUI and no third-party packages. There is no published release yet, so for now you [build it yourself](#build-and-run).
 
-## Highlights
+## What it does
 
-- ⚡ **100% Native & Hyper-Efficient:** Pure Swift 6 with zero third-party dependencies. All kernel sampling executes asynchronously on background tasks—zero main-thread blocking.
-- 📊 **Modular Menu Bar Widgets:** Multi-item customizable menu bar layouts with authentic instrument aesthetics, CoreText vector glyphs, and dynamic decay-max scaling.
-- 💡 **Human-First Verdict Architecture:** Instant answers with plain-English summaries ("Dad sentences") and 4 universal status colors (`Fine`, `Elevated`, `Warning`, `Critical`) before diving into diagnostic telemetry.
-- 🔬 **Silicon Die & Hardware Visualizations:** Custom interactive SwiftUI hardware illustrations (CPU die with P/E cores, RAM stick PCB, Network streaming pipes, Volumetric disk tank, 4-zone thermal heat map, RPM tachometers, and GPU compute clusters).
-- 🔒 **Privacy by Design (ADR 0006):** In-memory ring buffers only. Zero telemetry, logs, or sensor readings are ever saved to disk or transmitted over the network.
-- 🛡️ **Fault-Tolerant (ADR 0002 & ADR 0005):** Missing sensors, denied permissions, or unsupported hardware degrade cleanly to `.unavailable(reason:)` without crashing.
+### Menu bar widgets
 
----
+Each widget is its own menu bar item. Add, remove and reorder them in Settings, or hold ⌘ and drag them in the menu bar.
 
-## Architecture Overview
+| Style | Shows |
+| :--- | :--- |
+| Value | A number, such as CPU % or free space |
+| Dual | Two rates, such as upload and download |
+| Bar | A level, such as memory in use |
+| Cells | One column per CPU core, or a memory grid |
+| Ring | A share of the total, with the category symbol inside |
+| Graph | Recent history |
+| Glyph | A picture that carries the reading, such as the battery |
 
-```
-┌───────────────────────────────────────────────────────────────────────────┐
-│                          Hardware & Kernel APIs                           │
-│  (Mach host stats, sysctl, IOKit, AppleSMC, IOPowerSources, getifaddrs)  │
-└─────────────────────────────────────┬─────────────────────────────────────┘
-                                      │
-                                      ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│                      Background Sampling Layer (Async)                    │
-│   CPUSampler       MemorySampler       NetworkSampler      DiskSampler    │
-│   PowerSampler     ThermalSampler      FanSampler          GPUSampler     │
-└─────────────────────────────────────┬─────────────────────────────────────┘
-                                      │
-                                      ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│                           iStatsCore Framework                            │
-│   SampleScheduler · MetricsStore (RingBuffer) · RateMath · Preferences    │
-└─────────────────────────────────────┬─────────────────────────────────────┘
-                                      │
-                                      ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│                       Presentation & UI Layer (AppKit)                    │
-│     MenuBarController [NSStatusItem]  ──►  DetailPopoverView [SwiftUI]     │
-│     MenuBarIconRenderer [CoreText]    ──►  PreferencesView [SwiftUI]       │
-└───────────────────────────────────────────────────────────────────────────┘
-```
+Not every category offers every style. Widgets can match the menu bar text, take color only when a value needs attention, or always keep their own color.
 
----
+### Panels
 
-## Features Tour
+Overview puts every category on one page and names the busiest apps. Each category also has its own panel, with a current view, a details page and a history from the last minute to the last 24 hours. A panel can be pinned so it stays open.
 
-### 1. Modular Menu Bar Widgets
-Customize which metrics appear in your menu bar and how they are visualized:
-- **Display Styles:**
-  - **Single-Line Text:** Compact percentage, rate, or temperature readout.
-  - **Stacked 2-Line Text:** Authentic dual-line instruments (e.g., Upload/Download rates, Dual Fan RPM, Power Draw/Adapter wattage).
-  - **Load Bars:** Horizontal mini-gauges with color-coded segment indicators.
-  - **Gauge / Donut:** High-density circular percentage instruments.
-  - **History Graphs (Sparklines):** Live scrolling sparkline mini-charts.
-  - **Activity Instruments:** Dynamic hardware symbols (e.g., fan blades, activity arrows, R/W LEDs, memory pressure indicator).
-  - **Component Thermals:** Dedicated individual temperature widgets for CPU, GPU, Memory, SSD Storage, and Battery.
-
-### 2. Deep System Telemetry Subsystems
-
-| Category | Telemetry & Visualizations | Underlying Kernel / Darwin APIs |
+| Category | What you see | Where it comes from |
 | :--- | :--- | :--- |
-| **CPU** | Total load %, User/System/Idle split, Per-Core (P-Core & E-Core) load distribution, 1m/5m/15m Load Averages, CPU Die visualizer. | Mach Host Statistics (`host_processor_info`), `sysctl` (`vm.loadavg`) |
-| **Memory** | Active, Wired, Compressed, Free memory, Swap usage, Live Darwin memory pressure state (`Normal`, `Warning`, `Critical`), RAM PCB visualizer. | Mach VM Statistics (`host_statistics64`), Darwin Memory Pressure Dispatch Source |
-| **Network** | Real-time upload & download throughput, session byte counters, active network interface autodetection, rolling throughput history, stream pipes visualizer. | BSD `getifaddrs`, Interface Link Statistics, Monotonic `RateMath` |
-| **Disk** | Mounted APFS/HFS+ volume capacity & usage, real-time read/write I/O throughput (Bytes/s), live IOPS, storage tank visualizer. | POSIX `statfs`, IOKit `IOBlockStorageDriver` Statistics |
-| **Power & Battery** | Battery charge %, charging status, time remaining, cycle count, designed vs actual maximum capacity health %, instantaneous wattage draw, AC adapter power, desktop Mac AC detection. | `IOPowerSources` API, IOKit `AppleSmartBattery` Registry |
-| **Thermals** | 30+ hardware sensor channels (SoC Package, CPU Cores, GPU Clusters, PMU, Memory modules, SSD flash, Battery, Enclosure), Darwin thermal pressure monitoring, 4-zone heat map visualizer. | AppleSMC Keys, `IOHIDEventSystemClient`, Darwin Thermal Pressure Notifications |
-| **Fans** | Live fan RPM readings, min/max hardware speed limits, % cooling effort tachometer, dynamic rotating fan blades, firmware auto-safety policy. | AppleSMC Fan Subsystem |
-| **GPU** | Graphics processor core utilization %, active VRAM allocation, GPU compute cluster die visualizer. | IOKit Accelerator Framework (`IOAccelerator`) |
+| **CPU** | Total, user and system load, each core, load average, clock speed, busiest apps | `host_processor_info`, `sysctl`, IOReport |
+| **Memory** | Use by type, memory pressure, swap activity, busiest apps | `host_statistics64`, `sysctl`, memory pressure events |
+| **GPU** | Load by engine, memory in use, temperature, power, busiest apps | `IOAccelerator`, Metal, AppleSMC |
+| **Temperature** | Every sensor found, thermal pressure, the likely cause | AppleSMC, `IOHIDEventSystemClient` |
+| **Fans** | Speed and limits of each fan, with the heat and load behind it (read-only) | AppleSMC |
+| **Network** | Upload and download rates, totals, latency, Wi-Fi signal, addresses | `getifaddrs`, CoreWLAN, Network framework |
+| **Disk** | Space on each volume, read and write rates, SSD health, busiest apps | `statfs`, `IOBlockStorageDriver`, NVMe SMART |
+| **Battery** | Charge, time left, health, cycles, power use, charger, accessories, busiest apps | `IOPowerSources`, `AppleSmartBattery` |
 
-### 3. Preferences & Customization
-- **Refresh Rates:** Configurable background sampling interval (`0.5s` to `60.0s`).
-- **Category Management:** Granular enable/disable toggles for all 8 subsystems.
-- **Unit Standards:**
-  - Temperature: Celsius (`°C`) vs Fahrenheit (`°F`).
-  - Network Rates: Bytes/second (`B/s`, `KB/s`, `MB/s`) vs Bits/second (`bps`, `Kbps`, `Mbps`).
-  - Byte Capacity: IEC Binary (`KiB`, `MiB`, `GiB`, `TiB` - 1024 base) vs SI Decimal (`KB`, `MB`, `GB`, `TB` - 1000 base).
-- **System Integration:**
-  - Launch at Login via native macOS `SMAppService.mainApp`.
-  - Dock Icon toggle via `NSApplication.ActivationPolicy` (`.regular` vs `.accessory`).
+What appears depends on your Mac. Some readings, including temperatures, fan speeds, CPU clock speed, SSD health and the per-app GPU, disk and energy lists, use undocumented macOS interfaces. If a reading is missing, iStats hides it or says it is unavailable.
 
----
+| Shortcut | Action |
+| :--- | :--- |
+| ⌘1 to ⌘9 | Go to a page |
+| ← → | Switch between Now, Details and History |
+| ⌘P | Pin the panel |
+| ⌘, | Open Settings |
+| esc | Close |
 
-## Architectural Principles & Invariants
+### Alerts and settings
 
-1. **No OS / Kernel Calls on Main Thread (ADR 0002):** `sysctl`, Mach, IOKit, SMC, and `IOPowerSources` queries execute exclusively in background worker tasks managed by `SampleScheduler`.
-2. **Degrade, Do Not Crash (ADR 0005):** Missing hardware sensors, restricted sandboxes, or denied Mach ports surface typed `Availability.unavailable(reason:)` states rather than fatal crashes or incorrect fallbacks.
-3. **Pure Monotonic Rate Math:** All counter differentials (network bytes, disk I/O) are processed through `RateMath` with zero-elapsed protection and counter overflow/reset safeguards.
-4. **Zero Telemetry Persistence (ADR 0006):** In-memory ring buffer (`RingBuffer`) retains only the recent historical window for sparkline graphs. No metrics are logged to disk or transmitted over the network.
-5. **Firmware-Safe Fan Policy (ADR 0004):** Fan speeds are read-only and monitored within hardware safety bounds.
+- **Alerts** for high CPU, memory, temperature or disk use, and for a low or full battery. They are off until you turn them on. You choose how long a condition must last before you hear about it, and the threshold where one applies.
+- **Refresh rate** from 0.5 to 60 seconds (2 by default). With every panel closed, temperature, fans and power are read at most every 6 seconds to save energy.
+- **Pause** monitoring by hand, or automatically in Low Power Mode.
+- **Units** for temperature, network rates and storage sizes.
+- **Open at login**, and an optional Dock icon.
 
----
+## Privacy
 
-## Project Structure
+- **Readings stay in memory.** They are never written to disk or sent anywhere, and history is gone when you quit ([ADR 0006](./docs/architecture/adr/0006-telemetry-privacy-no-persistence.md)). Only your settings are saved.
+- **No analytics and no account.**
 
-```
-iStats/
-├── Package.swift                       # SwiftPM configuration
-├── iStats.xcodeproj                    # Xcode application & test targets
-├── Sources/
-│   └── iStatsCore/                     # Pure domain framework
-│       ├── Models.swift                # Strongly typed telemetry models
-│       ├── Availability.swift          # Graceful degradation model
-│       ├── RateMath.swift              # Monotonic counter rate calculations
-│       ├── RingBuffer.swift            # Thread-safe in-memory rolling storage
-│       ├── SampleScheduler.swift       # Asynchronous background scheduler
-│       ├── MetricsStore.swift          # Central metrics repository
-│       ├── MenuBarItemConfig.swift     # Menu bar widget definitions & styles
-│       ├── Units.swift                 # Unit formatting & localization
-│       └── PreferencesStore.swift      # User settings persistence
-├── scripts/
-│   ├── make-app-icon.swift             # Draws the app icon at every size
-│   ├── package-release.sh              # Packages and signs a release
-│   └── ed25519-tool.swift              # Update signing helper
-├── iStats/
-│   ├── Assets.xcassets/                # App icon (generated)
-│   ├── App/                            # Application layer
-│   │   ├── iStatsApp.swift             # SwiftUI App lifecycle
-│   │   ├── AppDelegate.swift           # AppKit application delegate
-│   │   ├── MenuBarController.swift     # Multi-item NSStatusItem manager
-│   │   ├── MetricsCoordinator.swift    # Scheduler & store coordinator
-│   │   ├── LaunchAtLoginManager.swift  # SMAppService login item manager
-│   │   └── DockIconManager.swift       # Activation policy manager
-│   ├── Sampling/                       # Hardware sampling implementations
-│   │   ├── CPUSampler.swift            # Mach processor info & loadavg
-│   │   ├── MemorySampler.swift         # Mach VM statistics & swap
-│   │   ├── MemoryPressureMonitor.swift # Darwin memory pressure dispatch
-│   │   ├── NetworkSampler.swift        # getifaddrs network interfaces
-│   │   ├── DiskSampler.swift           # statfs & IOKit disk I/O
-│   │   ├── PowerSampler.swift          # IOPowerSources & AppleSmartBattery
-│   │   ├── ThermalSampler.swift        # AppleSMC & IOHID thermal sensors
-│   │   ├── FanSampler.swift            # AppleSMC fan RPM & limits
-│   │   └── GPUSampler.swift            # IOKit GPU utilization & VRAM
-│   └── UI/                             # SwiftUI presentation layer
-│       ├── MenuBarIconRenderer.swift   # High-resolution vector icon renderer
-│       ├── MetricVerdict.swift         # 4-stage human verdict evaluator
-│       ├── DetailPopoverView.swift     # Main aggregated metric popover
-│       ├── CategoryDetailPopoverView.swift # Dedicated category popovers
-│       ├── PopoverCommonComponents.swift # Shared popover UI components
-│       ├── RollingGraphView.swift      # Historical sparklines and graphs
-│       ├── PreferencesView.swift       # Settings & customization UI
-│       └── *IllustrationView.swift     # Hardware die & component visualizers
-├── Tests/
-│   ├── iStatsCoreTests/                # Core domain & math test suite
-│   └── iStatsTests/                    # Sampling, integration & UI test suite
-└── docs/                               # Architectural documentation & ADRs
-```
+iStats uses the network for two things:
 
----
+- **Update checks.** At most once a day it asks GitHub for the latest release. You can turn this off in Settings → General. Updates are checked against a signature before they are installed ([ADR 0012](./docs/architecture/adr/0012-github-self-updater.md)).
+- **Connection checks.** To measure latency and tell whether you are online, it opens and immediately closes a connection to `1.1.1.1`, or `8.8.8.8` if that is slow to answer. This happens while the Network panel is open, when your connection changes, and when traffic appears stalled. No data is sent over the connection.
 
-## Building and Testing
+## Build and run
 
-### Prerequisites
-- macOS 13.0 (Ventura) or later
-- Xcode 15.0+ / Swift 6.0+
+You need Xcode 26 or later, because the panels use the macOS 26 glass effect. The app itself runs on macOS 13 and later.
 
-### Build & Test with SwiftPM
-> [!NOTE]
-> Always use `--scratch-path` to avoid SQLite build database lock conflicts on macOS:
+Open `iStats.xcodeproj`, choose the **iStatsApp** scheme and run it. Or, from the command line:
 
 ```bash
-# Build iStatsCore and iStats libraries
-swift build --scratch-path /tmp/istats-build
+xcodebuild -project iStats.xcodeproj -scheme iStatsApp -configuration Debug -derivedDataPath /tmp/istats-app build
+open /tmp/istats-app/Build/Products/Debug/iStats.app
+```
 
-# Run all package test suites
+iStats appears in the menu bar, not the Dock.
+
+### Tests
+
+```bash
+# All package tests
 swift test --scratch-path /tmp/istats-build
 
-# Run a specific test suite
+# One suite
 swift test --scratch-path /tmp/istats-build --filter RateMathTests
+
+# App tests through Xcode
+xcodebuild test -project iStats.xcodeproj -scheme iStatsApp -destination 'platform=macOS'
 ```
 
-### Build & Test with Xcode
-Open `iStats.xcodeproj` in Xcode or run from the command line:
+Keep `--scratch-path`: building inside the project folder can fail with disk I/O errors.
 
-```bash
-# Build application target
-xcodebuild -scheme iStatsApp -configuration Debug build
-
-# Run complete test suite (190 tests)
-xcodebuild test -scheme iStatsApp -destination 'platform=macOS'
-```
-
-### App Icon
+### App icon
 The icon is drawn in code by [`scripts/make-app-icon.swift`](./scripts/make-app-icon.swift). Edit the colors or shapes there instead of the PNG files, then rebuild the app:
 
 ```bash
@@ -208,44 +116,55 @@ swift scripts/make-app-icon.swift
 swift scripts/make-app-icon.swift --preview /tmp/icon-preview.png
 ```
 
----
+## How it works
 
-## Documentation & Architecture Decision Records
+```
+Hardware and kernel APIs
+        │
+        ▼
+Samplers              one per category, always off the main thread
+        │
+        ▼
+iStatsCore            scheduler, in-memory history, rate math, alerts, settings
+        │
+        ▼
+Menu bar and panels   AppKit status items and panels, SwiftUI content
+```
 
-Comprehensive technical documentation, specifications, and design rationales live in [`docs/`](./docs/):
+A few rules hold everywhere:
 
-- **Status & Progress:** [`docs/progress.md`](./docs/progress.md) *(Canonical source of truth)*
-- **Specifications:**
-  - [`Requirements (EARS format)`](./docs/specs/requirements.md)
-  - [`System Design & Kernel API Map`](./docs/specs/design.md)
-  - [`Task Breakdown Structure`](./docs/specs/tasks.md)
-- **Architecture Decision Records (ADRs):**
-  - [ADR 0001: Language and UI Stack](./docs/architecture/adr/0001-language-and-ui-stack.md)
-  - [ADR 0002: Threading and Scheduling Model](./docs/architecture/adr/0002-threading-and-scheduling-model.md)
-  - [ADR 0003: Thermal, Fan, and GPU Data Sources](./docs/architecture/adr/0003-thermal-fan-data-source.md)
-  - [ADR 0004: Privilege Model and Fan Control Policy](./docs/architecture/adr/0004-privilege-and-fan-control.md)
-  - [ADR 0005: App Sandbox and Entitlements](./docs/architecture/adr/0005-sandbox-and-entitlements.md)
-  - [ADR 0006: Telemetry Privacy & No Persistence](./docs/architecture/adr/0006-telemetry-privacy-no-persistence.md)
-- **Phase Roadmap & Validation Reports:**
-  - [Phase 0 — Documentation & Foundation](./docs/phases/phase-00-documentation/report.md)
-  - [Phase 1 — App Target & Core Framework](./docs/phases/phase-01-foundation/report.md)
-  - [Phase 2 — CPU & Memory Subsystems](./docs/phases/phase-02-cpu-memory/report.md)
-  - [Phase 3 — Network & Disk Subsystems](./docs/phases/phase-03-network-disk/report.md)
-  - [Phase 4 — Battery & Power Subsystems](./docs/phases/phase-04-battery-power/report.md)
-  - [Phase 5 — Thermal, Fan & GPU Subsystems](./docs/phases/phase-05-thermal-fan-gpu/report.md)
-  - [Phase 6 — Polish & Preferences](./docs/phases/phase-06-polish-prefs/report.md)
+- System calls never run on the main thread ([ADR 0002](./docs/architecture/adr/0002-threading-and-scheduling-model.md)).
+- A missing sensor becomes `Availability.unavailable(reason:)`, not a crash or a made-up number ([ADR 0005](./docs/architecture/adr/0005-sandbox-and-entitlements.md)).
+- Rates go through `RateMath`, so a counter that resets reads as zero instead of a spike.
+- Fans are read-only ([ADR 0004](./docs/architecture/adr/0004-privilege-and-fan-control.md)).
 
----
+### Project layout
 
-## Privacy & Security
+```
+Sources/iStatsCore/     Pure logic: models, scheduler, history, alerts, settings
+iStats/
+├── App/                App lifecycle, menu bar, panel windows, alerts, updates
+├── Sampling/           One sampler per category, plus the hardware readers
+└── UI/
+    ├── MenuBar/        Widget drawing
+    ├── Panels/         Overview, the eight category panels and history
+    ├── Instrument/     Shared charts, gauges and motion
+    ├── Settings/       Settings window
+    └── Welcome/        First-run window
+iStatsUpdater/          Helper that swaps in an update and relaunches the app
+Tests/                  iStatsCoreTests and iStatsTests
+scripts/                App icon, release packaging and update signing
+docs/                   Specs, decisions, phase plans and reports
+```
 
-iStats is committed to complete user privacy:
-- **Zero Telemetry:** No system statistics, hardware metrics, or telemetry are ever written to disk or sent across the network.
-- **Local Settings Only:** Only user configuration preferences (such as temperature unit or refresh rate) are persisted via local `UserDefaults`.
-- **Open Source:** Fully inspectable and auditable Swift codebase.
+## Documentation
 
----
+- [Progress](./docs/progress.md): what is done and what is next
+- [Requirements](./docs/specs/requirements.md), [design](./docs/specs/design.md) and [tasks](./docs/specs/tasks.md)
+- [Architecture decisions](./docs/architecture/adr/README.md)
+- [Phase plans and reports](./docs/phases/README.md)
+- [Build guide](./docs/guides/build-and-run.md), [glossary](./docs/guides/glossary.md) and [learning notes](./docs/guides/prerequisites-and-learning.md)
 
 ## License
 
-iStats is open-source software licensed under the [MIT License](LICENSE).
+MIT. The license file has not been added to the repository yet.
