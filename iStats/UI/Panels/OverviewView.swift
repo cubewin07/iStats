@@ -39,11 +39,6 @@ public struct OverviewView: View {
     @State private var scrollVisibleHeight: CGFloat = 0
     @State private var isShowingGlossary: Bool = false
 
-    private static let columns: [GridItem] = [
-        GridItem(.flexible(), spacing: Instrument.Space.m),
-        GridItem(.flexible(), spacing: Instrument.Space.m)
-    ]
-
     public init(
         coordinator: MetricsCoordinator = .shared,
         preferences: PreferencesStore = .shared,
@@ -174,6 +169,8 @@ public struct OverviewView: View {
                 )
             }
         )
+        .onAppear { coordinator.startProcessDemand() }
+        .onDisappear { coordinator.stopProcessDemand() }
         .onReceive(NotificationCenter.default.publisher(for: .panelCommandReceived)) { notification in
             if let target = notification.userInfo?["destination"] as? PanelDestination, target != .overview {
                 return
@@ -240,9 +237,19 @@ public struct OverviewView: View {
         } else {
             let bodyFits = (measuredBodyHeight ?? 0) <= scrollVisibleHeight + 0.5
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: Self.columns, spacing: Instrument.Space.m) {
-                    ForEach(tiles) { model in
-                        tileButton(for: model)
+                // Rows of two. A tile left alone in the last row takes the full width.
+                VStack(spacing: Instrument.Space.m) {
+                    ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
+                        HStack(spacing: Instrument.Space.m) {
+                            ForEach(tiles[start..<min(start + 2, tiles.count)]) { model in
+                                tileButton(for: model)
+                            }
+                        }
+                    }
+                    if preferences.enabledCategories.contains(.cpu), !coordinator.isSamplingPaused {
+                        BusiestAppsRow(processes: coordinator.latestProcesses?.value.topCPU) {
+                            selectCategory(.cpu)
+                        }
                     }
                 }
                 .padding(.vertical, Instrument.Space.xxs)
@@ -275,7 +282,7 @@ public struct OverviewView: View {
 
     @ViewBuilder
     private func tileButton(for model: OverviewTileModel) -> some View {
-        let base = OverviewTile(model: model) {
+        let base = OverviewTile(model: model, visual: visual(for: model), note: note(for: model.category)) {
             selectCategory(model.category)
         }
         .focused($focusedCategory, equals: model.category)
@@ -284,6 +291,51 @@ public struct OverviewView: View {
             base.keyboardShortcut(.defaultAction)
         } else {
             base
+        }
+    }
+
+    /// The category's own picture. CPU and Network keep the line graph.
+    private func visual(for model: OverviewTileModel) -> CategoryVisual? {
+        guard model.hasData else { return nil }
+        switch model.category {
+        case .cpu, .network:
+            return nil
+        case .memory:
+            return (coordinator.latestMemory?.value).map(CategoryVisual.memory)
+        case .gpu:
+            return .columns(model.spark)
+        case .thermal:
+            let now = coordinator.latestThermal?.timestamp ?? Date()
+            return .heat(
+                points: coordinator.timedScalarHistory(for: .thermalPeakCelsius, duration: 280, referenceDate: now),
+                duration: 280, slots: 24, now: now
+            )
+        case .fan:
+            guard let fans = coordinator.latestFan?.value.fans, !fans.isEmpty else { return nil }
+            return .fans(fans.enumerated().map { CategoryVisual.Fan($0.element, index: $0.offset) })
+        case .disk:
+            guard let boot = coordinator.latestDisk?.value.volumes.first(where: { $0.mountPoint == "/" }), boot.total > 0 else { return nil }
+            return .capacity(Double(boot.used) / Double(boot.total))
+        case .power:
+            // The tile's number is the charge, so the picture shows how much power the Mac has been using.
+            return .draw(coordinator.store.scalarHistory(for: .powerWatts, maxPoints: 30))
+        }
+    }
+
+    /// Second line for the tiles whose model has none, so every tile has the same height.
+    private func note(for category: MetricCategory) -> String? {
+        switch category {
+        case .cpu:
+            return (coordinator.latestCPU?.value.loadAverage?.oneMinute).map { String(format: "Load %.1f", $0) }
+        case .gpu:
+            return (coordinator.latestGPU?.value.coreCount).map { "\($0) cores" }
+        case .thermal:
+            return (coordinator.latestThermal?.value.pressure).map { "\($0.displayName) pressure" }
+        case .fan:
+            let count = coordinator.latestFan?.value.fans.count ?? 0
+            return count > 0 ? "\(count) \(count == 1 ? "fan" : "fans")" : "This Mac has no fans"
+        case .memory, .network, .disk, .power:
+            return nil
         }
     }
 
@@ -338,16 +390,82 @@ public struct OverviewView: View {
     }
 }
 
+/// The apps using the most CPU, busiest first. No numbers: the CPU panel lists them.
+struct BusiestAppsRow: View {
+    /// Nil until the first process sample arrives.
+    let processes: [ProcessInfoItem]?
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    static func busiest(_ processes: [ProcessInfoItem]) -> [ProcessInfoItem] {
+        Array(processes.filter { $0.cpuPercent >= 1 }.prefix(3))
+    }
+
+    var body: some View {
+        let apps = processes.map(Self.busiest) ?? []
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Instrument.Space.s) {
+                Text("Busiest Now")
+                    .font(Instrument.Typography.captionStrong)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: Instrument.Space.m) {
+                    if apps.isEmpty {
+                        Text(processes == nil ? "Measuring apps…" : "No app is working hard.")
+                            .font(Instrument.Typography.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(apps, id: \.pid) { app in
+                        HStack(spacing: Instrument.Space.xs) {
+                            ProcessIconView(pid: app.pid, bundleID: app.bundleID, appPath: app.appPath)
+                            Text(app.name)
+                                .font(Instrument.Typography.body)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 16)
+            }
+            .padding(.horizontal, Instrument.Space.m)
+            .padding(.vertical, Instrument.Space.s)
+            .background(
+                RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
+                    .fill(isHovered ? Instrument.Surface.moduleHover : Instrument.Surface.module)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Busiest apps")
+        .accessibilityValue(apps.isEmpty ? "None" : apps.map(\.name).joined(separator: ", "))
+        .accessibilityHint("Opens CPU")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
 /// Individual category summary tile rendered in `OverviewView`'s 2-column grid.
 public struct OverviewTile: View {
     public let model: OverviewTileModel
+    public let visual: CategoryVisual?
+    public let note: String?
     public let action: () -> Void
 
     @State private var isHovered: Bool = false
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
-    public init(model: OverviewTileModel, action: @escaping () -> Void) {
+    public init(
+        model: OverviewTileModel,
+        visual: CategoryVisual? = nil,
+        note: String? = nil,
+        action: @escaping () -> Void
+    ) {
         self.model = model
+        self.visual = visual
+        self.note = note
         self.action = action
     }
 
@@ -423,7 +541,8 @@ public struct OverviewTile: View {
                 Image(systemName: "info.circle")
                     .font(Instrument.Typography.icon(Instrument.Icon.small))
                     .foregroundStyle(.secondary)
-            } else {
+            } else if !model.status.isQuiet {
+                // Shown only when something needs attention, so it stands out.
                 Circle()
                     .fill(CategoryPalette.statusColor(for: model.status))
                     .frame(width: 6, height: 6)
@@ -450,12 +569,11 @@ public struct OverviewTile: View {
                 Spacer(minLength: 0)
             }
 
-            if let secondary = model.secondaryText, !secondary.isEmpty {
-                Text(secondary)
-                    .font(Instrument.Typography.micro)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            // Always takes its line, so tiles in a row line up.
+            Text(secondaryText ?? " ")
+                .font(Instrument.Typography.micro)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
@@ -469,10 +587,25 @@ public struct OverviewTile: View {
                     .lineLimit(2)
             }
             .frame(height: 24, alignment: .leading)
+        } else if let visual {
+            CategoryVisualView(visual: visual, isCompact: true)
+                .frame(height: 24)
+        } else if model.category == .fan, model.hasData {
+            Color.clear.frame(height: 24) // Fanless: nothing to plot.
         } else {
-            OverviewSparkline(values: model.spark, color: accentColor)
+            OverviewSparkline(
+                values: model.spark,
+                color: accentColor,
+                // A calm CPU should look calm, so its graph never zooms in past 40%.
+                minimumTop: model.category == .cpu ? 40 : nil
+            )
                 .frame(height: 24)
         }
+    }
+
+    private var secondaryText: String? {
+        if let secondary = model.secondaryText, !secondary.isEmpty { return secondary }
+        return model.hasData ? note : nil
     }
 
     private var accessibilityLabelText: String {
@@ -483,7 +616,7 @@ public struct OverviewTile: View {
             return "\(model.displayName), awaiting sample"
         }
         let main = model.unit.isEmpty ? model.headline : "\(model.headline) \(model.unit)"
-        if let secondary = model.secondaryText {
+        if let secondary = secondaryText {
             return "\(model.displayName), \(main), \(secondary)"
         }
         return "\(model.displayName), \(main)"
@@ -494,6 +627,8 @@ public struct OverviewTile: View {
 private struct OverviewSparkline: View {
     let values: [Double]
     let color: Color
+    /// When set, the graph starts at zero and its top is at least this high.
+    var minimumTop: Double?
 
     var body: some View {
         Canvas { context, size in
@@ -510,8 +645,8 @@ private struct OverviewSparkline: View {
                 return
             }
 
-            let minVal = finite.min() ?? 0
-            let maxVal = finite.max() ?? 1
+            let minVal = minimumTop == nil ? finite.min() ?? 0 : 0
+            let maxVal = max(finite.max() ?? 1, minimumTop ?? -.infinity)
             let span = max(1e-6, maxVal - minVal)
             let isFlat = (maxVal - minVal) < 1e-6
 

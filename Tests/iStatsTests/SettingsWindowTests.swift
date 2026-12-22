@@ -135,7 +135,7 @@ final class SettingsWindowTests: XCTestCase {
         // Deep-link top-level sections and legacy "alerts" alias
         let cases: [(String, SettingsSection)] = [
             ("general", .general),
-            ("appearance", .appearance),
+            ("appearance", .menuBar),
             ("menuBar", .menuBar),
             ("notifications", .notifications),
             ("alerts", .notifications),
@@ -153,9 +153,9 @@ final class SettingsWindowTests: XCTestCase {
         }
 
         // Notification without section key preserves current section
-        controller.show(section: .appearance)
+        controller.show(section: .menuBar)
         center.post(name: Notification.Name("iStats.openSettingsSection"), object: nil)
-        XCTAssertEqual(controller.currentSection, .appearance)
+        XCTAssertEqual(controller.currentSection, .menuBar)
     }
 
     // MARK: - Layout Smoke Tests for Every Settings Page

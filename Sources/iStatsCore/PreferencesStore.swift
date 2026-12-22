@@ -27,6 +27,7 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         public static let showDockIcon = "iStats.showDockIcon"
         public static let launchAtLogin = "iStats.launchAtLogin"
         public static let menuBarItems = "iStats.menuBarItems"
+        public static let menuBarLayoutGeneration = "iStats.menuBarLayoutGeneration"
         public static let categoryLastTabs = "iStats.categoryLastTabs"
         public static let categoryHistoryRanges = "iStats.categoryHistoryRanges"
         public static let pinnedPanelOrigins = "iStats.pinnedPanelOrigins"
@@ -588,6 +589,17 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
     public var activeMenuBarItems: [MenuBarItemConfig] {
         guard !isSamplingPaused else { return [] }
         return menuBarItems.filter { isCategoryEnabled($0.category) }
+    }
+
+    /// Part of every status item's name. macOS remembers a position per name, so raising this number
+    /// makes it forget the old positions and use the order the items are created in.
+    public private(set) var menuBarLayoutGeneration: Int {
+        get { userDefaults.integer(forKey: Keys.menuBarLayoutGeneration) }
+        set { userDefaults.set(newValue, forKey: Keys.menuBarLayoutGeneration) }
+    }
+
+    public func startNewMenuBarLayout() {
+        menuBarLayoutGeneration += 1
     }
 
     /// Applies a full left-to-right order to the active items. Ignored unless `ids` is exactly the active set.

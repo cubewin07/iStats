@@ -35,6 +35,8 @@ public enum MetricDisplayStyle: String, CaseIterable, Identifiable, Codable, Sen
     case gauge
     case sparkline
     case glyph
+    /// Small blocks like the ones in the panel: one column per CPU core, or a grid of memory cells.
+    case cells
 
     // MARK: - Vocabulary & Compatibility Aliases
 
@@ -52,7 +54,7 @@ public enum MetricDisplayStyle: String, CaseIterable, Identifiable, Codable, Sen
         switch self {
         case .text: return .value
         case .throughput: return .dual
-        case .bar: return .bar
+        case .bar, .cells: return .bar
         case .gauge: return .ring
         case .sparkline: return .graph
         case .glyph: return .glyph
@@ -68,6 +70,7 @@ public enum MetricDisplayStyle: String, CaseIterable, Identifiable, Codable, Sen
         case .gauge: return "Ring"
         case .sparkline: return "Graph"
         case .glyph: return "Glyph"
+        case .cells: return "Cells"
         }
     }
 
@@ -121,12 +124,14 @@ public enum MetricDisplayStyle: String, CaseIterable, Identifiable, Codable, Sen
         case (.cpu, .gauge): return "Load Ring"
         case (.cpu, .bar): return "Cluster Bars"
         case (.cpu, .sparkline): return "Usage History"
+        case (.cpu, .cells): return "Core Columns"
 
         // Memory (4)
         case (.memory, .text): return "Used %"
         case (.memory, .gauge): return "Pressure Ring"
         case (.memory, .bar): return "Allocation"
         case (.memory, .sparkline): return "Used % History"
+        case (.memory, .cells): return "Memory Cells"
 
         // GPU (4)
         case (.gpu, .text): return "GPU %"
@@ -172,16 +177,14 @@ public enum MetricDisplayStyle: String, CaseIterable, Identifiable, Codable, Sen
         vocabularyName
     }
 
-    /// Supported high-signal styles for a given metric category (29 with battery, 28 on desktop).
+    /// Supported high-signal styles for a given metric category (31 with battery, 30 on desktop).
     ///
     /// Overloaded `.throughput` on Fan and Power is removed, Temperature's per-sensor styles
     /// collapse into `.text` with `source`, and duplicate rings/bars are eliminated.
     public static func supportedStyles(for category: MetricCategory, hasBattery: Bool = true) -> [MetricDisplayStyle] {
         switch category {
-        case .cpu:
-            return [.text, .gauge, .bar, .sparkline] // 4: Value, Ring, Bar, Graph
-        case .memory:
-            return [.text, .gauge, .bar, .sparkline] // 4: Value, Ring, Bar, Graph
+        case .cpu, .memory:
+            return [.text, .gauge, .bar, .cells, .sparkline] // 5: Value, Ring, Bar, Cells, Graph
         case .gpu:
             return [.text, .gauge, .bar, .sparkline] // 4: Value, Ring, Bar, Graph
         case .thermal:

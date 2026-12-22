@@ -204,4 +204,23 @@ final class WidgetModelTests: XCTestCase {
             XCTAssertEqual(keys.count, styles.count, "\(category)")
         }
     }
+
+    // MARK: - Cells
+
+    func testCoreColumnsKeepOneColumnPerCoreAndRoundToTens() {
+        XCTAssertEqual(WidgetModel.coreColumns([3, 14, 96, 100]), [0, 10, 100, 100])
+        XCTAssertEqual(WidgetModel.coreColumns(Array(repeating: 50, count: 14)).count, 14)
+        XCTAssertEqual(WidgetModel.coreColumns([]), [])
+    }
+
+    func testCoreColumnsShareColumnsOnMacsWithManyCores() {
+        let columns = WidgetModel.coreColumns((0..<28).map { $0 < 2 ? ($0 == 0 ? 100 : 0) : 0 })
+        XCTAssertEqual(columns.count, 14)
+        XCTAssertEqual(columns.first, 50)
+    }
+
+    func testGraphScaleLeavesHeadroomAboveItsFloor() {
+        XCTAssertEqual(WidgetSeries(primary: [12], scaleFloor: 20).primaryMax, 20)
+        XCTAssertEqual(WidgetSeries(primary: [40], scaleFloor: 20).primaryMax, 50)
+    }
 }

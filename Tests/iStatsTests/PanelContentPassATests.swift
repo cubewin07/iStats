@@ -86,9 +86,30 @@ final class PanelContentPassATests: XCTestCase {
 
     // MARK: Temperature
 
-    func testSpectrumBarFitsSectionInterior() {
-        XCTAssertEqual(TemperaturePageContent.spectrumBarWidth, Double(Instrument.Size.contentWidth - 2 * Instrument.Space.modulePadding))
-        XCTAssertLessThanOrEqual(TemperaturePageContent.spectrumBarWidth, Double(Instrument.Size.contentWidth))
+    func testSensorsAreRankedHottestFirstAndSkipTheMissingBattery() {
+        let sample = ThermalSample(sensors: [
+            SensorReading(name: "Battery", celsius: 31),
+            SensorReading(name: "GPU", celsius: 48),
+            SensorReading(name: "CPU Performance Core 1", celsius: 62),
+        ], pressure: .nominal)
+        XCTAssertEqual(TemperaturePageContent.rankedSources(sample: sample, hasBattery: true).map(\.source), [.cpu, .gpu, .battery])
+        XCTAssertEqual(TemperaturePageContent.rankedSources(sample: sample, hasBattery: false).map(\.source), [.cpu, .gpu])
+    }
+
+    // MARK: Overview and History
+
+    func testBusiestAppsLeavesOutIdleOnesAndStopsAtThree() {
+        let apps = [84.0, 24, 18, 12, 0.4].enumerated().map { ProcessInfoItem(pid: Int32($0.offset), name: "App", cpuPercent: $0.element, memoryBytes: 0) }
+        XCTAssertEqual(BusiestAppsRow.busiest(apps).map(\.cpuPercent), [84, 24, 18])
+        XCTAssertTrue(BusiestAppsRow.busiest([apps[4]]).isEmpty)
+    }
+
+    func testChartScaleUsesRoundNumbers() {
+        XCTAssertEqual(ChartRenderer.gridDivisions(span: 100), 2)
+        XCTAssertEqual(ChartRenderer.gridDivisions(span: 15), 3)
+        XCTAssertEqual(ChartRenderer.gridDivisions(span: 0.3), 3)
+        XCTAssertEqual(ChartRenderer.gridDivisions(span: 20), 2)
+        XCTAssertEqual(ChartRenderer.gridDivisions(span: 0), 3)
     }
 
     func testSensorGroupSummaryHasNoTemperature() {

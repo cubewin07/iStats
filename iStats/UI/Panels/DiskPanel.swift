@@ -16,6 +16,7 @@ public struct DiskPanel: View {
 
     @State private var selectedTab: PopoverTab
     @State private var hoveredVolumePoint: String? = nil
+    @State private var ejectError: String?
     @State private var derivedCache = DerivedCache()
 
     public init(
@@ -80,7 +81,7 @@ public struct DiskPanel: View {
             case .overview:
                 nowPage(sample: sample, derived: derived)
             case .detail:
-                volumesPage(sample: sample)
+                detailsPage(sample: sample)
             case .history:
                 HistoryPage(category: .disk, coordinator: coordinator, preferences: preferences)
             }
@@ -89,6 +90,12 @@ public struct DiskPanel: View {
             if rememberLastTab {
                 preferences.setLastSelectedTab(newTab, for: .disk)
             }
+        }
+        .onAppear {
+            coordinator.startProcessDemand()
+        }
+        .onDisappear {
+            coordinator.stopProcessDemand()
         }
     }
 
@@ -169,6 +176,7 @@ public struct DiskPanel: View {
             insight: insight,
             chartMode: chartMode,
             chartHeight: Instrument.Size.chartHeightStandard,
+            visual: .activity(reads: dualPoints.map(\.primary), writes: dualPoints.map(\.secondary)),
             scrubFormat: { Units.formatCompactRate($0, standard: std) }
         )
 
@@ -221,6 +229,7 @@ public struct DiskPanel: View {
             VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
                 bootStorageSection(volume: boot, status: derived.status, std: std)
                 throughputSection(io: s.io, std: std)
+                TopConsumersModule(criterion: .disk, processes: coordinator.latestProcesses?.value.topDisk, standard: std)
             }
         } else {
             InsetEmptyState(
@@ -323,18 +332,19 @@ public struct DiskPanel: View {
     ) -> some View {
         let breakdown = buildStorageBreakdown(volume: volume, std: std)
 
-        Section("\(volume.name) Storage") {
+        Section(volume.name) {
             storageHeaderTrailing(volume: volume, status: status, std: std)
         } content: {
             VStack(alignment: .leading, spacing: Instrument.Space.s) {
                 SplitCapsule(
                     segments: breakdown.segments,
-                    height: 14,
+                    height: 10,
                     minVisibleWidth: 4,
                     gap: 1
                 )
 
-                // Structured 2-column legend: swatch · label · formatted bytes · %
+                // Used and free are in the header and the big number. Only a third kind needs a legend.
+                if breakdown.legendItems.count > 2 {
                 LazyVGrid(
                     columns: [
                         GridItem(.flexible(), spacing: Instrument.Space.l),
@@ -348,6 +358,7 @@ public struct DiskPanel: View {
                     }
                 }
                 .padding(.top, Instrument.Space.xxs)
+                }
             }
         }
     }
@@ -364,7 +375,7 @@ public struct DiskPanel: View {
                     .fill(status.color)
                     .frame(width: 6, height: 6)
             }
-            Text("\(statusHealthLabel(for: status)) · \(Units.formatBytes(volume.total, standard: std))")
+            Text("\(status.isQuiet ? "" : statusHealthLabel(for: status) + " · ")\(Units.formatBytes(volume.used, standard: std, fractionDigits: 1)) used")
                 .font(Instrument.Typography.caption.monospacedDigit())
                 .foregroundStyle(status.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(status.color))
         }
@@ -451,6 +462,53 @@ public struct DiskPanel: View {
     // MARK: - Details Page (Mounted Volumes)
 
     @ViewBuilder
+    private func detailsPage(sample: DiskSample?) -> some View {
+        VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
+            volumesPage(sample: sample)
+            if let health = sample?.health {
+                healthSection(health)
+            }
+        }
+    }
+
+    /// Wear and lifetime of the internal SSD, from the drive's own log.
+    private func healthSection(_ health: DiskHealth) -> some View {
+        let std = preferences.byteUnitStandard
+        return Section("SSD Health", glossaryKey: .ssdWear) {
+            Text(health.needsAttention ? "Needs attention" : "Good")
+                .font(Instrument.Typography.caption.weight(.medium))
+                .foregroundStyle(health.needsAttention ? AnyShapeStyle(CategoryPalette.statusColor(for: .critical)) : AnyShapeStyle(.secondary))
+        } content: {
+            VStack(spacing: 0) {
+                MetricRow(label: "Wear", valueText: "\(health.percentageUsed)% used", showHairline: true)
+                MetricRow(label: "Data Written", valueText: Units.formatBytes(health.bytesWritten, standard: std, fractionDigits: 1), showHairline: true)
+                MetricRow(label: "Time Powered On", valueText: Self.powerOnText(hours: health.powerOnHours), showHairline: health.temperatureCelsius != nil)
+                if let celsius = health.temperatureCelsius {
+                    MetricRow(label: "Temperature", valueText: Units.formatTemperature(Double(celsius), unit: preferences.temperatureUnit, fractionDigits: 0))
+                }
+            }
+        }
+    }
+
+    static func powerOnText(hours: UInt64) -> String {
+        hours < 48 ? "\(hours) h" : "\(hours / 24) days"
+    }
+
+    private func eject(_ volume: VolumeCapacity) {
+        let url = URL(fileURLWithPath: volume.mountPoint)
+        let name = volume.name
+        ejectError = nil
+        // Unmounting blocks until the volume is flushed, so it runs off the main actor.
+        Task.detached(priority: .userInitiated) {
+            do {
+                try NSWorkspace.shared.unmountAndEjectDevice(at: url)
+            } catch {
+                await MainActor.run { ejectError = "Could not eject \(name). It may be in use." }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func volumesPage(sample: DiskSample?) -> some View {
         if let s = sample, !s.volumes.isEmpty {
             let std = preferences.byteUnitStandard
@@ -471,6 +529,13 @@ public struct DiskPanel: View {
                                 .fill(Instrument.Surface.hairline)
                                 .frame(height: 0.5)
                         }
+                    }
+                    if let ejectError {
+                        Text(ejectError)
+                            .font(Instrument.Typography.caption)
+                            .foregroundStyle(CategoryPalette.statusColor(for: .warning))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, Instrument.Space.s)
                     }
                     if others.count > Self.maxVisibleVolumeRows {
                         ScrollView {
@@ -583,6 +648,19 @@ public struct DiskPanel: View {
                 Text("\(Int(round(usedPct)))% used")
                     .font(Instrument.Typography.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
+
+                if vol.mountPoint.hasPrefix("/Volumes/") {
+                    Button { eject(vol) } label: {
+                        Image(systemName: "eject.fill")
+                            .font(Instrument.Typography.icon(Instrument.Icon.small))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16, height: 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Eject \(vol.name)")
+                    .accessibilityLabel("Eject \(vol.name)")
+                }
             }
 
             // Thin 6 pt capacity Meter

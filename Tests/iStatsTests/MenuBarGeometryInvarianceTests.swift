@@ -191,12 +191,12 @@ final class MenuBarGeometryInvarianceTests: XCTestCase {
         for chg in [nil, 0.0, 15.0, 50.0, 85.0, 100.0] as [Double?] {
             for state in [BatteryState.discharging, .charging] {
                 let power = PowerSample(hasBattery: true, charge: chg, state: state)
-                XCTAssertEqual(image(.power, .symbol, snapshot: WidgetSnapshot(power: power)).size, NSSize(width: 25, height: 16))
+                XCTAssertEqual(image(.power, .symbol, snapshot: WidgetSnapshot(power: power)).size, NSSize(width: 28, height: 16))
             }
-            XCTAssertEqual(image(.power, .symbol, snapshot: WidgetSnapshot(power: PowerSample(hasBattery: false))).size, NSSize(width: 25, height: 16))
+            XCTAssertEqual(image(.power, .symbol, snapshot: WidgetSnapshot(power: PowerSample(hasBattery: false))).size, NSSize(width: 28, height: 16))
             for variant in PowerStateVariant.allCases {
                 XCTAssertEqual(MenuBarIconRenderer.drawBatteryInstrument(charge: chg, state: nil, hasBattery: true, variant: variant).size,
-                               NSSize(width: 25, height: 16), "variant \(variant)")
+                               NSSize(width: 28, height: 16), "variant \(variant)")
             }
         }
         for (draw, adapter) in [(0.0, 0.0), (15.2, 67.0), (95.0, 140.0)] {

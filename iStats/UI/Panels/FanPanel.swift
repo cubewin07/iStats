@@ -101,6 +101,8 @@ public struct FanPanel: View {
                 preferences.setLastSelectedTab(newTab, for: .fan)
             }
         }
+        .onAppear { coordinator.startProcessDemand() }
+        .onDisappear { coordinator.stopProcessDemand() }
     }
 
     // MARK: - Glance Derivation (B8 + B14)
@@ -162,38 +164,35 @@ public struct FanPanel: View {
             insight: insight,
             chartMode: chartMode,
             chartHeight: Instrument.Size.chartHeightStandard,
+            visual: isFanless ? nil : currentSample.map { sample in
+                .fans(sample.fans.enumerated().map { CategoryVisual.Fan($0.element, index: $0.offset) })
+            },
             scrubFormat: { "\(Int(round($0))) RPM" }
         )
     }
 
-    // MARK: - Now Page (single Fans section)
+    // MARK: - Now Page (heat and load behind the fan speed)
 
     @ViewBuilder
     private func nowPage(sample: FanSample?) -> some View {
         if isFanless {
             fanlessModule
         } else if let s = sample, !s.fans.isEmpty {
-            Section(FanPanelCopy.nowSectionTitle, glossaryKey: .fanRpmRange) {
-                VStack(spacing: Instrument.Space.m) {
-                    ForEach(Array(s.fans.enumerated()), id: \.offset) { index, fan in
-                        VStack(alignment: .leading, spacing: Instrument.Space.xs) {
-                            if s.fans.count > 1 {
-                                Text(fanTitle(fan, index: index))
-                                    .font(Instrument.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            fanRowBody(fan: fan)
-                        }
-                        .padding(.bottom, index < s.fans.count - 1 ? Instrument.Space.s : 0)
-                        .overlay(alignment: .bottom) {
-                            if index < s.fans.count - 1 {
-                                Rectangle()
-                                    .fill(Instrument.Surface.hairline)
-                                    .frame(height: 0.5)
-                            }
-                        }
+            VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
+                // Each fan's speed sits under its dial. Below is what the fans are reacting to.
+                let heat = (coordinator.latestThermal?.value).map {
+                    TemperaturePageContent.rankedSources(sample: $0, hasBattery: false).filter { $0.source != .ssd }
+                } ?? []
+                if !heat.isEmpty {
+                    Section(FanPanelCopy.nowSectionTitle) {
+                        ThermalSourceRows(
+                            sources: heat, unit: preferences.temperatureUnit, interval: preferences.refreshInterval
+                        )
                     }
                 }
+                TopConsumersModule(
+                    criterion: .cpu, processes: coordinator.latestProcesses?.value.topCPU, title: "Busiest Apps", limit: 3
+                )
             }
         } else {
             InsetEmptyState(
@@ -276,45 +275,6 @@ public struct FanPanel: View {
     }
 
     @ViewBuilder
-    private func fanRowBody(fan: FanReading) -> some View {
-        VStack(alignment: .leading, spacing: Instrument.Space.m) {
-            HStack(alignment: .center, spacing: Instrument.Space.m) {
-                TurbineView(
-                    rpm: fan.rpm,
-                    minRPM: fan.minRPM,
-                    maxRPM: fan.maxRPM,
-                    size: 28,
-                    isPaused: coordinator.isSamplingPaused
-                )
-
-                LiveNumber(
-                    value: Double(fan.rpm),
-                    format: { Units.formatRPM(Int(round($0))) },
-                    font: Instrument.Typography.displayCompact
-                )
-                .foregroundColor(.primary)
-
-                Spacer()
-
-                if let minBound = fan.minRPM, let maxBound = fan.maxRPM, maxBound > minBound {
-                    let pct = Int(round(FanMath.fraction(rpm: fan.rpm, min: minBound, max: maxBound) * 100.0))
-                    Text("\(pct)% range")
-                        .font(Instrument.Typography.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            FanRPMRangeBar(
-                currentRPM: fan.rpm,
-                minRPM: fan.minRPM,
-                maxRPM: fan.maxRPM,
-                targetRPM: nil,
-                tint: CategoryPalette.tint(for: .fan)
-            )
-        }
-    }
-
-    @ViewBuilder
     private func fanHardwareRows(fan: FanReading) -> some View {
         VStack(spacing: 0) {
             MetricRow(
@@ -341,113 +301,12 @@ public struct FanPanel: View {
 /// User-facing Fans copy. Kept separate so tests can assert there is no internal doc
 /// reference (ADR numbers) and no policy essay in the UI.
 enum FanPanelCopy {
-    static let nowSectionTitle = "Fans"
+    static let nowSectionTitle = "Heat"
     static let detailsSectionTitle = "Fan Hardware"
     static let fanlessSectionTitle = "Cooling"
     static let fanlessTitle = "Fanless by design"
     static let fanlessReason = "This Mac cools passively. See Temperature for heat."
     static let footnote = "macOS manages fan speed automatically."
-}
-
-// MARK: - Min–Max RPM Range Bar
-
-/// Horizontal range bar showing live fan RPM between hardware `minRPM` and `maxRPM`,
-/// with a glowing position pill and optional target RPM tick.
-private struct FanRPMRangeBar: View {
-    let currentRPM: Int
-    let minRPM: Int?
-    let maxRPM: Int?
-    let targetRPM: Int?
-    let tint: Color
-
-    @Environment(\.motionPolicy) private var motionPolicy
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-
-    var body: some View {
-        if let minBound = minRPM, let maxBound = maxRPM, maxBound > minBound {
-            let fraction = FanMath.fraction(rpm: currentRPM, min: minBound, max: maxBound)
-            let targetFraction: Double? = targetRPM.map { target in
-                let span = Double(maxBound - minBound)
-                return max(0.0, min(1.0, Double(target - minBound) / span))
-            }
-
-            VStack(alignment: .leading, spacing: 5) {
-                GeometryReader { proxy in
-                    let width = max(1.0, proxy.size.width)
-                    let trackHeight: CGFloat = 6.0
-                    let fillWidth = max(trackHeight, width * CGFloat(fraction))
-                    let markerX = min(max(5.0, width * CGFloat(fraction)), width - 5.0)
-
-                    ZStack(alignment: .leading) {
-                        Capsule(style: .continuous)
-                            .fill(Instrument.Surface.inset)
-                            .frame(height: trackHeight)
-                            .overlay {
-                                if colorSchemeContrast == .increased {
-                                    Capsule(style: .continuous)
-                                        .stroke(Color.primary.opacity(0.25), lineWidth: 0.75)
-                                }
-                            }
-
-                        Capsule(style: .continuous)
-                            .fill(tint.opacity(0.45))
-                            .frame(width: fillWidth, height: trackHeight)
-
-                        if let tFrac = targetFraction {
-                            let tickX = min(max(1.0, width * CGFloat(tFrac)), width - 1.0)
-                            RoundedRectangle(cornerRadius: 0.75, style: .continuous)
-                                .fill(Color.primary.opacity(0.55))
-                                .frame(width: 1.5, height: 10)
-                                .position(x: tickX, y: proxy.size.height / 2.0)
-                        }
-
-                        Capsule(style: .continuous)
-                            .fill(tint)
-                            .frame(width: 10, height: 10)
-                            .overlay(
-                                Capsule(style: .continuous)
-                                    .stroke(Instrument.Surface.panel, lineWidth: 1.5)
-                            )
-                            .shadow(
-                                color: currentRPM > 0 ? tint.opacity(0.45) : .clear,
-                                radius: 4,
-                                x: 0,
-                                y: 0
-                            )
-                            .position(x: markerX, y: proxy.size.height / 2.0)
-                    }
-                    .animation(motionPolicy.allowsEasing ? Motion.smooth : nil, value: fraction)
-                }
-                .frame(height: 12)
-
-                HStack {
-                    Text(Units.formatRPM(minBound))
-                        .font(Instrument.Typography.micro)
-                        .foregroundStyle(.secondary)
-
-                    Spacer()
-
-                    if let targetRPM {
-                        Text("Target \(Units.formatRPM(targetRPM))")
-                            .font(Instrument.Typography.micro)
-                            .foregroundStyle(.tertiary)
-                        Spacer()
-                    }
-
-                    Text(Units.formatRPM(maxBound))
-                        .font(Instrument.Typography.micro)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Fan speed range")
-            .accessibilityValue("\(Units.formatRPM(currentRPM)), range \(Units.formatRPM(minBound)) to \(Units.formatRPM(maxBound))")
-        } else {
-            Text("Hardware bounds not exposed by SMC")
-                .font(Instrument.Typography.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
 }
 
 #if DEBUG

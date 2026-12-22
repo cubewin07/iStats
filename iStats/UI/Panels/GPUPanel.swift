@@ -101,6 +101,12 @@ public struct GPUPanel: View {
                 preferences.setLastSelectedTab(newTab, for: .gpu)
             }
         }
+        .onAppear {
+            coordinator.startProcessDemand()
+        }
+        .onDisappear {
+            coordinator.stopProcessDemand()
+        }
     }
 
     // MARK: - Memoised Glance & State Derivation (B8 + B14)
@@ -159,6 +165,7 @@ public struct GPUPanel: View {
             headline: headline,
             insight: insight,
             chartMode: chartMode,
+            visual: .columns(utilPoints.map(\.value)),
             scrubFormat: { String(format: "%.0f%%", $0) }
         )
     }
@@ -177,13 +184,14 @@ public struct GPUPanel: View {
         return nil
     }
 
-    // MARK: - Now Page (Engine Activity only; telemetry lives on Details)
+    // MARK: - Now Page (Engine Activity + apps; memory and power live on Details)
 
     @ViewBuilder
     private func nowPage(sample: GPUSample?, rings: [RingData]) -> some View {
         if let s = sample {
             VStack(alignment: .leading, spacing: Instrument.Space.sectionGap) {
                 engineActivitySection(sample: s, rings: rings)
+                TopConsumersModule(criterion: .gpu, processes: coordinator.latestProcesses?.value.topGPU)
             }
         }
     }
@@ -208,7 +216,7 @@ public struct GPUPanel: View {
                 }
             }
         ) {
-            HStack(alignment: .center, spacing: Instrument.Space.l) {
+            HStack(alignment: .center, spacing: Instrument.Space.xxl) {
                 RingStack(
                     rings: rings,
                     size: 92,
@@ -258,15 +266,9 @@ public struct GPUPanel: View {
             Text(label)
                 .font(Instrument.Typography.body)
                 .foregroundStyle(.secondary)
-                .frame(width: 56, alignment: .leading)
                 .lineLimit(1)
 
-            Meter(
-                progress: value / 100.0,
-                height: .small,
-                tint: color,
-                interval: preferences.refreshInterval
-            )
+            Spacer(minLength: Instrument.Space.s)
 
             LiveNumber(
                 value: value,
@@ -283,7 +285,7 @@ public struct GPUPanel: View {
         let hasTemp = sample.tempCelsius != nil
         let hasTelemetry = hasPower || hasTemp
 
-        return Section("Memory & Telemetry") {
+        return Section("Memory & Power") {
             VStack(spacing: 0) {
                 if let allocated = sample.allocatedMemory, let maxMem = sample.recommendedMaxMemory, maxMem > 0 {
                     let ratio = Double(allocated) / Double(maxMem)
@@ -297,7 +299,7 @@ public struct GPUPanel: View {
                     VStack(alignment: .leading, spacing: Instrument.Space.s) {
                         HStack {
                             HStack(spacing: Instrument.Space.xs) {
-                                Text("VRAM Working Set")
+                                Text("Memory in Use")
                                     .font(Instrument.Typography.body)
                                     .foregroundStyle(.secondary)
                                 InfoButton(term: .vramWorkingSet)
@@ -326,7 +328,7 @@ public struct GPUPanel: View {
                     }
                 } else if let memUsed = sample.memoryUsed {
                     MetricRow(
-                        label: "Allocated Memory",
+                        label: "Memory in Use",
                         valueText: Units.formatBytes(memUsed, standard: preferences.byteUnitStandard),
                         glossaryKey: .vramWorkingSet,
                         showHairline: hasTelemetry
@@ -335,16 +337,15 @@ public struct GPUPanel: View {
 
                 if let watts = sample.powerWatts {
                     MetricRow(
-                        label: "Power Consumption",
-                        valueText: String(format: "%.1f", watts),
-                        unit: "W",
+                        label: "Power",
+                        valueText: String(format: "%.1f W", watts),
                         showHairline: hasTemp
                     )
                 }
 
                 if let temp = sample.tempCelsius {
                     MetricRow(
-                        label: "Die Temperature",
+                        label: "Temperature",
                         valueText: Units.formatTemperature(temp, unit: preferences.temperatureUnit, fractionDigits: 1),
                         showHairline: false
                     )
@@ -488,13 +489,13 @@ public struct GPUPanel: View {
 
 /// Pure content rules for the GPU panel (Task 9.5), kept testable without rendering.
 enum GPUPageContent {
-    /// State word only: utilization is the hero and die temperature sits on Details.
+    /// State word and power: utilization is the hero and the temperature sits on Details.
     static func headline(sample: GPUSample?) -> String {
         guard let sample else { return "GPU telemetry unavailable" }
         let util = sample.utilization ?? 0.0
-        if util >= 80.0 { return "Heavy GPU load" }
-        if util >= 25.0 { return "Active" }
-        return "Idle"
+        let state = util >= 80.0 ? "Heavy GPU load" : (util >= 25.0 ? "Active" : "Idle")
+        guard let watts = sample.powerWatts, watts > 0 else { return state }
+        return state + String(format: " · %.1f W", watts)
     }
 }
 

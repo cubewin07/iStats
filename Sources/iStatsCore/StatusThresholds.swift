@@ -49,25 +49,19 @@ public enum StatusThresholds {
         }
     }
 
-    /// Evaluates memory health based on kernel memory pressure and swap utilization.
-    public static func memory(pressure: MemoryPressure, swapUsedBytes: UInt64 = 0) -> StatusLevel {
+    /// Memory health is the kernel's own pressure level. Swap in use at normal pressure is
+    /// ordinary: macOS parks idle memory there for days.
+    public static func memory(pressure: MemoryPressure) -> StatusLevel {
         switch pressure {
-        case .critical:
-            return .critical
-        case .warning:
-            return .warning
-        case .normal:
-            // High swap usage (> 1 GB) on normal pressure indicates moderate memory churn
-            if swapUsedBytes >= 1_000_000_000 {
-                return .elevated
-            }
-            return .fine
+        case .critical: return .critical
+        case .warning: return .warning
+        case .normal: return .fine
         }
     }
 
     /// Evaluates memory health based on a MemorySample.
     public static func memory(sample: MemorySample) -> StatusLevel {
-        memory(pressure: sample.pressure, swapUsedBytes: sample.swapUsed)
+        memory(pressure: sample.pressure)
     }
 
     /// Evaluates GPU utilization percentage.
@@ -250,7 +244,4 @@ public enum StatusThresholds {
     public static let temperatureChartWarningCelsius: Double = 85.0
     public static let temperatureChartCriticalCelsius: Double = 98.0
 
-    /// Chart reference lines for the Memory used-% chart.
-    public static let memoryChartWarningPercent: Double = 60.0
-    public static let memoryChartCriticalPercent: Double = 80.0
 }

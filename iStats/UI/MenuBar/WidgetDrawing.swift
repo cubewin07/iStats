@@ -3,6 +3,58 @@ import CoreText
 import SwiftUI
 import iStatsCore
 
+/// The fonts of the menu bar widgets, created once. Widgets redraw every few seconds for as long as the
+/// app runs, and making a system font on every redraw is wasted work.
+@MainActor
+enum WidgetFont {
+    static let digits = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+    static let suffix = NSFont.systemFont(ofSize: 9, weight: .medium)
+    static let title = suffix
+    static let prefix = NSFont.systemFont(ofSize: 9, weight: .bold)
+    static let smallDigits = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold)
+    static let fanDigits = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+    static let batteryDigits = NSFont.systemFont(ofSize: 9.5, weight: .heavy)
+    static let led = NSFont.systemFont(ofSize: 9.5, weight: .black)
+    static let label = NSFont.monospacedSystemFont(ofSize: MenuBarIconRenderer.minimumWidgetFontSize, weight: .heavy)
+}
+
+/// Outlines of the rotated category labels ("CPU", "RAM"), built once per label and then only filled.
+///
+/// Laying these labels out as attributed strings on every redraw crashed inside CoreText once
+/// (a nil attribute value while it applied the monospaced system font).
+@MainActor
+enum LabelOutline {
+    private static var cache: [String: CGPath] = [:]
+
+    /// The label on one line, centered on the origin and tightened to fit `width`.
+    static func path(_ text: String, fitting width: CGFloat, font nsFont: NSFont = WidgetFont.label) -> CGPath {
+        let key = "\(text)|\(width)|\(nsFont.fontName)|\(nsFont.pointSize)"
+        if let cached = cache[key] { return cached }
+        let font = nsFont as CTFont
+        let characters = Array(text.uppercased().utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+        CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count)
+        var advances = [CGSize](repeating: .zero, count: glyphs.count)
+        CTFontGetAdvancesForGlyphs(font, .horizontal, glyphs, &advances, glyphs.count)
+
+        let natural = advances.reduce(0) { $0 + $1.width }
+        let kern = max(-2, min(0, (width - natural) / CGFloat(max(1, glyphs.count - 1))))
+        let path = CGMutablePath()
+        var x: CGFloat = 0
+        for (glyph, advance) in zip(glyphs, advances) {
+            if let outline = CTFontCreatePathForGlyph(font, glyph, nil) {
+                path.addPath(outline, transform: CGAffineTransform(translationX: x, y: 0))
+            }
+            x += advance.width + kern
+        }
+        let bounds = path.boundingBoxOfPath
+        var center = CGAffineTransform(translationX: -bounds.midX, y: -bounds.midY)
+        let centered = path.copy(using: &center) ?? path
+        cache[key] = centered
+        return centered
+    }
+}
+
 extension MenuBarIconRenderer {
     /// Helper that formats numeric values with a clean suffix symbol (%, °, k, etc.)
     /// matching the modern elegant typography preferred by the user.
@@ -16,8 +68,8 @@ extension MenuBarIconRenderer {
         let digits = String(trimmed.prefix(while: { $0.isNumber || $0 == "." || $0 == "-" }))
         let suffix = String(trimmed.dropFirst(digits.count))
 
-        let digitFont = NSFont.monospacedDigitSystemFont(ofSize: 11.0, weight: .medium)
-        let suffixFont = NSFont.systemFont(ofSize: 9.0, weight: .medium)
+        let digitFont = WidgetFont.digits
+        let suffixFont = WidgetFont.suffix
 
         let digitAttrs: [NSAttributedString.Key: Any] = [
             .font: digitFont,
@@ -38,11 +90,26 @@ extension MenuBarIconRenderer {
         return attrString
     }
 
+    /// Draws an SF Symbol centered on `center` in `color`.
+    static func drawSymbol(_ name: String, center: NSPoint, pointSize: CGFloat, weight: NSFont.Weight = .semibold, color: NSColor) {
+        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration) else { return }
+        let size = symbol.size
+        symbol.draw(in: NSRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height))
+    }
+
+    /// Fills the area under a graph line, strong at the line and fading out at the baseline.
+    static func fillArea(_ path: NSBezierPath, color: NSColor, angle: CGFloat = -90) {
+        NSGradient(starting: color.withAlphaComponent(0.34), ending: color.withAlphaComponent(0.04))?.draw(in: path, angle: angle)
+    }
+
     /// Smallest text size used by any menu bar widget (points).
     public static let minimumWidgetFontSize: CGFloat = 9.0
 
     /// Draws a category acronym (e.g. "SSD", "CPU", "RAM") as one rotated line that reads bottom to top.
-    /// Always uses `minimumWidgetFontSize`; kerning tightens (instead of shrinking the font) to fit `rect`.
+    /// Always uses `minimumWidgetFontSize`; spacing tightens (instead of shrinking the font) to fit `rect`.
     public static func drawVerticalCategoryText(
         _ text: String,
         in rect: NSRect,
@@ -50,22 +117,13 @@ extension MenuBarIconRenderer {
     ) {
         guard !text.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
 
-        let font = NSFont.monospacedSystemFont(ofSize: minimumWidgetFontSize, weight: .heavy)
-        func attributed(kern: CGFloat) -> NSAttributedString {
-            NSAttributedString(string: text.uppercased(), attributes: [.font: font, .foregroundColor: color, .kern: kern])
-        }
-        var str = attributed(kern: 0.0)
-        var kern: CGFloat = 0.0
-        while str.size().width > rect.height && kern > -2.0 {
-            kern -= 0.25
-            str = attributed(kern: kern)
-        }
-        let size = str.size()
-
+        let path = LabelOutline.path(text, fitting: rect.height)
         context.saveGState()
         context.translateBy(x: rect.midX, y: rect.midY)
         context.rotate(by: .pi / 2)
-        str.draw(at: NSPoint(x: -size.width / 2.0, y: -size.height / 2.0))
+        context.setFillColor(color.cgColor)
+        context.addPath(path)
+        context.fillPath()
         context.restoreGState()
     }
 

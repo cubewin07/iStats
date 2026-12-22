@@ -267,4 +267,11 @@ final class DiskSamplerTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(io2.writeOpsPerSec, 0.0)
         }
     }
+
+    func testHostSSDHealthIsPlausibleWhenReported() {
+        guard let health = SSDHealthReader.read() else { return }
+        print("SSD: used \(health.percentageUsed)% spare \(health.availableSparePercent)% temp \(health.temperatureCelsius ?? -1)")
+        XCTAssertLessThanOrEqual(health.availableSparePercent, 100)
+    }
+
 }

@@ -86,8 +86,7 @@ extension MenuBarIconRenderer {
                 }
                 inFill.line(to: NSPoint(x: graphBounds.maxX - 1.0, y: midY))
                 inFill.close()
-                inStroke.withAlphaComponent(0.28).setFill()
-                inFill.fill()
+                fillArea(inFill, color: inStroke)
 
                 inLine.lineWidth = 1.2
                 inLine.lineJoinStyle = .round
@@ -118,8 +117,7 @@ extension MenuBarIconRenderer {
                 }
                 outFill.line(to: NSPoint(x: graphBounds.maxX - 1.0, y: midY))
                 outFill.close()
-                outStroke.withAlphaComponent(0.25).setFill()
-                outFill.fill()
+                fillArea(outFill, color: outStroke, angle: 90)
 
                 outLine.lineWidth = 1.2
                 outLine.lineJoinStyle = .round
@@ -209,8 +207,7 @@ extension MenuBarIconRenderer {
                 }
                 rFill.line(to: NSPoint(x: graphBounds.maxX - 1.0, y: midY))
                 rFill.close()
-                readStroke.withAlphaComponent(0.28).setFill()
-                rFill.fill()
+                fillArea(rFill, color: readStroke)
 
                 rLine.lineWidth = 1.2
                 rLine.lineJoinStyle = .round
@@ -241,8 +238,7 @@ extension MenuBarIconRenderer {
                 }
                 wFill.line(to: NSPoint(x: graphBounds.maxX - 1.0, y: midY))
                 wFill.close()
-                writeStroke.withAlphaComponent(0.25).setFill()
-                wFill.fill()
+                fillArea(wFill, color: writeStroke, angle: 90)
 
                 wLine.lineWidth = 1.2
                 wLine.lineJoinStyle = .round
@@ -284,7 +280,6 @@ extension MenuBarIconRenderer {
                 values: history,
                 maxValue: 100.0,
                 strokeColor: userColor,
-                fillColor: userColor.withAlphaComponent(0.25),
                 label: label,
                 isTemplate: isTemplate
             )
@@ -348,13 +343,11 @@ extension MenuBarIconRenderer {
 
             totalFill.line(to: NSPoint(x: lastTotalPt.x, y: innerBounds.minY))
             totalFill.close()
-            sysColor.withAlphaComponent(0.25).setFill()
-            totalFill.fill()
+            fillArea(totalFill, color: sysColor)
 
             userFill.line(to: NSPoint(x: lastUserPt.x, y: innerBounds.minY))
             userFill.close()
-            userColor.withAlphaComponent(0.35).setFill()
-            userFill.fill()
+            fillArea(userFill, color: userColor)
 
             userLine.lineWidth = 1.2
             userLine.lineJoinStyle = .round
@@ -382,7 +375,6 @@ extension MenuBarIconRenderer {
         values: [Double],
         maxValue: Double,
         strokeColor: NSColor,
-        fillColor: NSColor,
         label: String? = nil,
         isTemplate: Bool = false
     ) -> NSImage {
@@ -439,8 +431,7 @@ extension MenuBarIconRenderer {
 
             fillPath.line(to: NSPoint(x: lastPoint.x, y: innerBounds.minY))
             fillPath.close()
-            fillColor.setFill()
-            fillPath.fill()
+            fillArea(fillPath, color: strokeColor)
 
             linePath.lineWidth = 1.4
             linePath.lineJoinStyle = .round
@@ -496,7 +487,6 @@ struct GraphWidget: WidgetRenderer {
                 values: series.primary,
                 maxValue: series.primaryMax,
                 strokeColor: color,
-                fillColor: color.withAlphaComponent(0.25),
                 label: model.label,
                 isTemplate: model.prefersTemplate
             )

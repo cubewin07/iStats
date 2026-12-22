@@ -39,7 +39,7 @@ public enum Instrument {
     public enum Size {
         public static let panelWidth: CGFloat = 352
         public static let contentWidth: CGFloat = 320
-        public static let maxHeight: CGFloat = 560
+        public static let maxHeight: CGFloat = 640
         /// Header strip / title row band at the top of a panel.
         public static let headerStripHeight: CGFloat = 28
         /// Slim footer band at the bottom of a panel.

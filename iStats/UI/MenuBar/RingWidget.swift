@@ -10,7 +10,7 @@ extension MenuBarIconRenderer {
     }
 
     /// Draws a donut gauge (18 pt bare, 32 x 22 with a rotated label); arcs stack clockwise from 12 o'clock.
-    static func drawRing(arcs: [RingArc], label: String?, isTemplate: Bool = false) -> NSImage {
+    static func drawRing(arcs: [RingArc], label: String?, symbol: String? = nil, isTemplate: Bool = false) -> NSImage {
         let hasLabel = (label != nil && !label!.isEmpty)
         let size = NSSize(width: hasLabel ? 32.0 : 18.0, height: hasLabel ? 22.0 : 18.0)
 
@@ -31,6 +31,11 @@ extension MenuBarIconRenderer {
             track.lineWidth = lineWidth
             (isTemplate ? NSColor.labelColor.withAlphaComponent(0.20) : NSColor.secondaryLabelColor.withAlphaComponent(0.20)).setStroke()
             track.stroke()
+
+            // Without a label, the symbol in the middle tells one ring from another.
+            if !hasLabel, let symbol {
+                drawSymbol(symbol, center: center, pointSize: 6.5, weight: .bold, color: .labelColor)
+            }
 
             var startAngle: CGFloat = 90.0
             for arc in arcs where arc.fraction > 0 {
@@ -77,12 +82,14 @@ struct RingWidget: WidgetRenderer {
                     .init(fraction: f[1], color: sysColor, roundCap: false)
                 ],
                 label: model.label,
+                symbol: CategoryIdentity(.cpu).symbol(),
                 isTemplate: isTemplate
             )
         }
         return MenuBarIconRenderer.drawRing(
             arcs: [.init(fraction: f.first ?? 0, color: WidgetColor.resolve(model.colorRole, category: model.category), roundCap: true)],
             label: model.label,
+            symbol: CategoryIdentity(model.category).symbol(),
             isTemplate: isTemplate
         )
     }

@@ -173,7 +173,7 @@ public struct WelcomeView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("iStats Setup")
+                Text("iStats")
                     .font(.headline)
                 Text("Step \(model.step.rawValue + 1) of \(WelcomeFlowModel.Step.allCases.count) · \(model.step.title)")
                     .font(.caption)
@@ -198,63 +198,42 @@ public struct WelcomeView: View {
     // MARK: - Step 1: Welcome + In-Memory Privacy Promise
 
     private var welcomeStep: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Welcome to iStats")
+                Text("See how your Mac is doing")
                     .font(.title.weight(.bold))
-                Text("Live system telemetry in your macOS menu bar — CPU, memory, GPU, thermals, fans, network, disk, and power.")
-                    .font(.body)
+                Text("iStats lives in the menu bar. Click it to see what your Mac is busy with, and which app is behind it.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 12) {
-                featureCard(
-                    symbol: "lock.shield",
-                    tint: .green,
-                    title: "Private by Design (In-Memory Only)",
-                    detail: "Metrics stay in memory while iStats runs. Nothing is written to disk or sent over the network. Only your preferences are saved."
-                )
-
-                featureCard(
-                    symbol: "menubar.rectangle",
-                    tint: .accentColor,
-                    title: "At-a-Glance Menu Bar & Panels",
-                    detail: "Pick the exact sensors you care about in the menu bar, or open Overview anytime to inspect every subsystem."
-                )
-
-                featureCard(
-                    symbol: "info.circle",
-                    tint: .orange,
-                    title: "Explained in Context",
-                    detail: "Click any info button or press ? inside a panel to read plain-English explanations and typical ranges."
-                )
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                ForEach(MetricCategory.allCases.filter { $0 != .fan || model.hasFans }) { category in
+                    VStack(spacing: 7) {
+                        Image(systemName: category.identity.symbol(hasBattery: model.hasBattery))
+                            .font(.title2)
+                            .foregroundStyle(CategoryPalette.color(for: category))
+                            .frame(height: 26)
+                        Text(category.identity.displayName(hasBattery: model.hasBattery))
+                            .font(.caption.weight(.medium))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 74)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(CategoryPalette.color(for: category).opacity(0.10))
+                    )
+                    .accessibilityElement(children: .combine)
+                }
             }
-        }
-    }
 
-    private func featureCard(symbol: String, tint: Color, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.headline)
-                Text(detail)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Readings stay in memory on this Mac. Only your settings are saved.", systemImage: "lock")
+                Label("Press ? in any panel to see what a number means.", systemImage: "questionmark.circle")
             }
+            .font(.callout)
+            .foregroundStyle(.secondary)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
-        )
     }
 
     // MARK: - Step 2: Preset + Live Menu Bar Preview
@@ -262,9 +241,9 @@ public struct WelcomeView: View {
     private var presetStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Choose Your Menu Bar")
+                Text("Choose your menu bar")
                     .font(.title2.weight(.bold))
-                Text("Start with a preset tailored to your Mac's hardware. You can customize widgets anytime in Settings.")
+                Text("Pick a starting point. You can change every widget later in Settings.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -272,10 +251,6 @@ public struct WelcomeView: View {
 
             // Live Menu Bar Preview
             VStack(alignment: .leading, spacing: 6) {
-                Text("LIVE MENU BAR PREVIEW")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-
                 menuBarPreviewStrip
             }
 
@@ -298,7 +273,7 @@ public struct WelcomeView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 310)
+                .fixedSize()
             }
             .padding(.top, 2)
         }
@@ -340,7 +315,7 @@ public struct WelcomeView: View {
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Live menu bar preview with \(configs.count) widgets")
+        .accessibilityLabel("Menu bar preview with \(configs.count) widgets")
     }
 
     private func presetOptionRow(_ preset: MenuBarPreset) -> some View {
@@ -393,9 +368,9 @@ public struct WelcomeView: View {
     private var setupStep: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Optional Setup")
+                Text("Two last things")
                     .font(.title2.weight(.bold))
-                Text("Both options are completely optional and can be changed anytime in Settings.")
+                Text("Both are optional, and you can change them later in Settings.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -409,9 +384,9 @@ public struct WelcomeView: View {
                         .foregroundStyle(.orange)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Metric Alerts")
+                        Text("Alerts")
                             .font(.headline)
-                        Text("Receive macOS notifications when sustained CPU, memory pressure, temperature, disk, or battery thresholds trigger.")
+                        Text("Get a notification when your Mac stays hot or busy, or runs low on memory, disk space or battery.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -456,7 +431,7 @@ public struct WelcomeView: View {
                 .font(.headline)
                 .accessibilityLabel("Open iStats at login")
 
-                Text("Off by default. When enabled, macOS registers iStats as a login item via System Settings.")
+                Text("iStats starts with your Mac, so the menu bar is always up to date.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -476,6 +451,7 @@ public struct WelcomeView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -489,11 +465,11 @@ public struct WelcomeView: View {
         case .authorized, .provisional, .ephemeral:
             return "Notifications are allowed."
         case .denied:
-            return "Notifications are currently denied in System Settings."
+            return "Notifications are turned off in System Settings."
         case .notDetermined:
-            return "Permission not requested yet."
+            return "macOS will ask for your permission."
         @unknown default:
-            return "Permission status unknown."
+            return "Check notifications in System Settings."
         }
     }
 

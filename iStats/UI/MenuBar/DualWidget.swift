@@ -17,8 +17,8 @@ extension MenuBarIconRenderer {
         prefixColor1: NSColor? = nil,
         prefixColor2: NSColor? = nil
     ) -> NSImage {
-        let pFont = NSFont.systemFont(ofSize: 9.0, weight: .bold)
-        let vFont = NSFont.monospacedDigitSystemFont(ofSize: 9.0, weight: .bold)
+        let pFont = WidgetFont.prefix
+        let vFont = WidgetFont.smallDigits
 
         let pAttrs1: [NSAttributedString.Key: Any] = [
             .font: pFont,
@@ -59,11 +59,13 @@ extension MenuBarIconRenderer {
             let y2: CGFloat = 2.0
 
             if hasPrefix {
+                // The prefixes sit right beside the wider value; spare width stays on the outside.
+                let prefixX = max(leftPadding, bounds.maxX - rightPadding - maxValWidth - 3.0 - maxPrefixWidth)
                 if !prefix1.isEmpty {
-                    (prefix1 as NSString).draw(at: NSPoint(x: leftPadding, y: y1), withAttributes: pAttrs1)
+                    (prefix1 as NSString).draw(at: NSPoint(x: prefixX, y: y1), withAttributes: pAttrs1)
                 }
                 if !prefix2.isEmpty {
-                    (prefix2 as NSString).draw(at: NSPoint(x: leftPadding, y: y2), withAttributes: pAttrs2)
+                    (prefix2 as NSString).draw(at: NSPoint(x: prefixX, y: y2), withAttributes: pAttrs2)
                 }
 
                 let vX1 = bounds.maxX - rightPadding - sv1.width
@@ -105,8 +107,8 @@ extension MenuBarIconRenderer {
             return cached
         }
 
-        let pFont = NSFont.systemFont(ofSize: 9.0, weight: .bold)
-        let vFont = NSFont.monospacedDigitSystemFont(ofSize: 9.0, weight: .bold)
+        let pFont = WidgetFont.prefix
+        let vFont = WidgetFont.smallDigits
 
         let pAttrs1: [NSAttributedString.Key: Any] = [
             .font: pFont,
@@ -138,14 +140,14 @@ extension MenuBarIconRenderer {
 
             // Slot 1: [2.0 ... 2.0 + halfWidth]
             let slot1X: CGFloat = 2.0
-            (prefix1 as NSString).draw(at: NSPoint(x: slot1X, y: y), withAttributes: pAttrs1)
             let v1X = slot1X + halfWidth - sv1.width
+            (prefix1 as NSString).draw(at: NSPoint(x: max(slot1X, v1X - 2.0 - sp1.width), y: y), withAttributes: pAttrs1)
             (value1 as NSString).draw(at: NSPoint(x: max(slot1X + sp1.width + 1.0, v1X), y: y), withAttributes: vAttrs1)
 
             // Slot 2: [slot2X ... bounds.maxX - 2.0]
             let slot2X: CGFloat = slot1X + halfWidth + 2.0
-            (prefix2 as NSString).draw(at: NSPoint(x: slot2X, y: y), withAttributes: pAttrs2)
             let v2X = bounds.maxX - 2.0 - sv2.width
+            (prefix2 as NSString).draw(at: NSPoint(x: max(slot2X, v2X - 2.0 - sp2.width), y: y), withAttributes: pAttrs2)
             (value2 as NSString).draw(at: NSPoint(x: max(slot2X + sp2.width + 1.0, v2X), y: y), withAttributes: vAttrs2)
 
             return true

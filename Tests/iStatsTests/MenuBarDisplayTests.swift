@@ -193,20 +193,20 @@ final class MenuBarDisplayTests: XCTestCase {
             (.thermal, .gauge, NSSize(width: 18, height: 18)),
             (.network, .symbol, NSSize(width: 18, height: 18)),
             (.disk, .symbol, NSSize(width: 20, height: 18)),
-            (.power, .symbol, NSSize(width: 25, height: 16)),
+            (.power, .symbol, NSSize(width: 28, height: 16)),
             (.fan, .glyph, NSSize(width: 44, height: 22))
         ] {
             XCTAssertEqual(widgetImage(category, style, snap).size, size, "\(category) \(style)")
             XCTAssertEqual(widgetImage(category, style).size, size, "\(category) \(style) with no data")
         }
         // No battery still draws the 25x16 instrument
-        XCTAssertEqual(widgetImage(.power, .symbol, WidgetSnapshot(power: PowerSample(hasBattery: false))).size, NSSize(width: 25, height: 16))
+        XCTAssertEqual(widgetImage(.power, .symbol, WidgetSnapshot(power: PowerSample(hasBattery: false))).size, NSSize(width: 28, height: 16))
     }
 
     func testPowerIconVariantRendering() {
         for variant in PowerStateVariant.allCases {
             let symbolImg = MenuBarIconRenderer.drawBatteryInstrument(charge: 65.0, state: .discharging, hasBattery: true, variant: variant)
-            XCTAssertEqual(symbolImg.size, NSSize(width: 25, height: 16))
+            XCTAssertEqual(symbolImg.size, NSSize(width: 28, height: 16))
         }
     }
 
@@ -368,19 +368,19 @@ final class MenuBarDisplayTests: XCTestCase {
 
     func testDrawBatteryInstrument() {
         let batDischarging = MenuBarIconRenderer.drawBatteryInstrument(charge: 75.0, state: .discharging, hasBattery: true)
-        XCTAssertEqual(batDischarging.size, NSSize(width: 25, height: 16))
+        XCTAssertEqual(batDischarging.size, NSSize(width: 28, height: 16))
         XCTAssertNotNil(batDischarging)
 
         let batCharging = MenuBarIconRenderer.drawBatteryInstrument(charge: 88.0, state: .charging, hasBattery: true)
-        XCTAssertEqual(batCharging.size, NSSize(width: 25, height: 16))
+        XCTAssertEqual(batCharging.size, NSSize(width: 28, height: 16))
         XCTAssertNotNil(batCharging)
 
         let desktopAC = MenuBarIconRenderer.drawBatteryInstrument(charge: nil, state: nil, hasBattery: false)
-        XCTAssertEqual(desktopAC.size, NSSize(width: 25, height: 16))
+        XCTAssertEqual(desktopAC.size, NSSize(width: 28, height: 16))
         XCTAssertNotNil(desktopAC)
 
         let unmetered = MenuBarIconRenderer.drawBatteryInstrument(charge: nil, state: nil, hasBattery: true)
-        XCTAssertEqual(unmetered.size, NSSize(width: 25, height: 16))
+        XCTAssertEqual(unmetered.size, NSSize(width: 28, height: 16))
     }
 
     // MARK: - Design Rationalization & Semantic Contract Tests

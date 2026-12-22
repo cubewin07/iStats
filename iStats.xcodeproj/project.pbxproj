@@ -16,7 +16,6 @@
 		990000000000000000000002 /* SettingsSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000001 /* SettingsSidebar.swift */; };
 		990000000000000000000004 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000003 /* SettingsView.swift */; };
 		990000000000000000000006 /* GeneralSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000005 /* GeneralSettingsPage.swift */; };
-		990000000000000000000008 /* AppearanceSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990000000000000000000007 /* AppearanceSettingsPage.swift */; };
 		9A0000000000000000000002 /* MenuBarSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000001 /* MenuBarSettingsView.swift */; };
 		9A0000000000000000000004 /* CategorySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000003 /* CategorySettingsView.swift */; };
 		9A0000000000000000000006 /* AlertsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0000000000000000000005 /* AlertsSettingsView.swift */; };
@@ -143,6 +142,14 @@
 		9C0000000000000000000007 /* UpdaterMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000006 /* UpdaterMain.swift */; };
 		9C0000000000000000000008 /* iStatsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 110000000000000000000005 /* iStatsCore */; };
 		9C0000000000000000000012 /* iStatsUpdater in Embed Updater Helper */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000005 /* iStatsUpdater */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		ACFA4BA578A8EFA07914591E /* CategoryVisual.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFA4BA578A8EFA07914591E /* CategoryVisual.swift */; };
+		AC562BDCA902FD351CF37E0D /* PanelRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB562BDCA902FD351CF37E0D /* PanelRenderTests.swift */; };
+		AC3AD14432C6663D436F8220 /* Phase7RefinementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */; };
+		AC08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift */; };
+		ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */; };
+		AC73D74B892E21012BE9898A /* GPUClientReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB73D74B892E21012BE9898A /* GPUClientReader.swift */; };
+		ACCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */; };
+		AC8DE60F7F53472756C65AC7 /* PanelItemsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB8DE60F7F53472756C65AC7 /* PanelItemsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -187,7 +194,6 @@
 		990000000000000000000001 /* SettingsSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/SettingsSidebar.swift; sourceTree = "<group>"; };
 		990000000000000000000003 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/SettingsView.swift; sourceTree = "<group>"; };
 		990000000000000000000005 /* GeneralSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/GeneralSettingsPage.swift; sourceTree = "<group>"; };
-		990000000000000000000007 /* AppearanceSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AppearanceSettingsPage.swift; sourceTree = "<group>"; };
 		9A0000000000000000000001 /* MenuBarSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/MenuBarSettingsView.swift; sourceTree = "<group>"; };
 		9A0000000000000000000003 /* CategorySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/CategorySettingsView.swift; sourceTree = "<group>"; };
 		9A0000000000000000000005 /* AlertsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AlertsSettingsView.swift; sourceTree = "<group>"; };
@@ -313,6 +319,14 @@
 		9C0000000000000000000003 /* UpdateManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateManagerTests.swift; sourceTree = "<group>"; };
 		9C0000000000000000000005 /* iStatsUpdater */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = iStatsUpdater; sourceTree = BUILT_PRODUCTS_DIR; };
 		9C0000000000000000000006 /* UpdaterMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterMain.swift; sourceTree = "<group>"; };
+		ABFA4BA578A8EFA07914591E /* CategoryVisual.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/CategoryVisual.swift; sourceTree = "<group>"; };
+		AB562BDCA902FD351CF37E0D /* PanelRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelRenderTests.swift; sourceTree = "<group>"; };
+		AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase7RefinementTests.swift; sourceTree = "<group>"; };
+		AB08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryVisualTests.swift; sourceTree = "<group>"; };
+		ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUFrequencyReader.swift; sourceTree = "<group>"; };
+		AB73D74B892E21012BE9898A /* GPUClientReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUClientReader.swift; sourceTree = "<group>"; };
+		ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSDHealthReader.swift; sourceTree = "<group>"; };
+		AB8DE60F7F53472756C65AC7 /* PanelItemsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelItemsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -400,6 +414,9 @@
 				1100000000000000000000C0 /* GPUSampler.swift */,
 				1100000000000000000001D6 /* ProcessSampler.swift */,
 				110000000000000000000130 /* AppleSMCClient.swift */,
+				ABDE32896B7A9959662BE60C /* CPUFrequencyReader.swift */,
+				AB73D74B892E21012BE9898A /* GPUClientReader.swift */,
+				ABCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift */,
 			);
 			path = Sampling;
 			sourceTree = "<group>";
@@ -411,7 +428,6 @@
 				990000000000000000000001 /* SettingsSidebar.swift */,
 				990000000000000000000003 /* SettingsView.swift */,
 				990000000000000000000005 /* GeneralSettingsPage.swift */,
-				990000000000000000000007 /* AppearanceSettingsPage.swift */,
 				9A0000000000000000000001 /* MenuBarSettingsView.swift */,
 				9A0000000000000000000003 /* CategorySettingsView.swift */,
 				9A0000000000000000000005 /* AlertsSettingsView.swift */,
@@ -461,6 +477,7 @@
 				1100000000000000000000F0 /* MenuBarIconRenderer.swift */,
 				110000000000000000000950 /* MenuBar */,
 				980000000000000000000003 /* WidgetCatalogView.swift */,
+				ABFA4BA578A8EFA07914591E /* CategoryVisual.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -543,6 +560,10 @@
 				9A0000000000000000000007 /* MenuBarSettingsTests.swift */,
 				9B0000000000000000000007 /* WelcomeFlowTests.swift */,
 				9C0000000000000000000003 /* UpdateManagerTests.swift */,
+				AB562BDCA902FD351CF37E0D /* PanelRenderTests.swift */,
+				AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */,
+				AB08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift */,
+				AB8DE60F7F53472756C65AC7 /* PanelItemsTests.swift */,
 			);
 			path = iStatsTests;
 			sourceTree = "<group>";
@@ -699,7 +720,6 @@
 				990000000000000000000002 /* SettingsSidebar.swift in Sources */,
 				990000000000000000000004 /* SettingsView.swift in Sources */,
 				990000000000000000000006 /* GeneralSettingsPage.swift in Sources */,
-				990000000000000000000008 /* AppearanceSettingsPage.swift in Sources */,
 				9A0000000000000000000002 /* MenuBarSettingsView.swift in Sources */,
 				9A0000000000000000000004 /* CategorySettingsView.swift in Sources */,
 				9A0000000000000000000006 /* AlertsSettingsView.swift in Sources */,
@@ -777,6 +797,10 @@
 				110000000000000000000121 /* AlertCoordinator.swift in Sources */,
 				110000000000000000000131 /* AppleSMCClient.swift in Sources */,
 				9C0000000000000000000002 /* UpdateManager.swift in Sources */,
+				ACFA4BA578A8EFA07914591E /* CategoryVisual.swift in Sources */,
+				ACDE32896B7A9959662BE60C /* CPUFrequencyReader.swift in Sources */,
+				AC73D74B892E21012BE9898A /* GPUClientReader.swift in Sources */,
+				ACCCAD634E32DB0DC12F33B5 /* SSDHealthReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -835,6 +859,10 @@
 				9A0000000000000000000008 /* MenuBarSettingsTests.swift in Sources */,
 				9B0000000000000000000008 /* WelcomeFlowTests.swift in Sources */,
 				9C0000000000000000000004 /* UpdateManagerTests.swift in Sources */,
+				AC562BDCA902FD351CF37E0D /* PanelRenderTests.swift in Sources */,
+				AC3AD14432C6663D436F8220 /* Phase7RefinementTests.swift in Sources */,
+				AC08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift in Sources */,
+				AC8DE60F7F53472756C65AC7 /* PanelItemsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -978,6 +1006,7 @@
 		110000000000000000000024 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
@@ -999,6 +1028,7 @@
 		110000000000000000000025 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;

@@ -243,7 +243,6 @@ final class InstrumentKitTests: XCTestCase {
         let cpuModule = TopConsumersModule(
             criterion: .cpu,
             processes: items,
-            skippedCount: 1,
             sparklines: [101: [10, 25, 45.2]]
         )
         let memModule = TopConsumersModule(criterion: .memory, processes: [])

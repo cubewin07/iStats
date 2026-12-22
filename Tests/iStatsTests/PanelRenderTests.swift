@@ -1,0 +1,341 @@
+import XCTest
+import AppKit
+import SwiftUI
+@testable import iStatsCore
+@testable import iStats
+
+/// Renders every panel and Settings section from fixture data. Set `ISTATS_SNAPSHOT_DIR`
+/// to also write the images as PNG files for visual review.
+@MainActor
+final class PanelRenderTests: XCTestCase {
+
+    private struct Variant {
+        let name: String
+        var appearance: NSAppearance.Name = .darkAqua
+        var hasBattery = true
+        var hasFans = true
+        var hasData = true
+        var isUnderPressure = false
+    }
+
+    private let gb: UInt64 = 1_073_741_824
+
+    func testEveryPanelRenders() throws {
+        let variants = [
+            Variant(name: "dark"),
+            Variant(name: "light", appearance: .aqua),
+            Variant(name: "desktop-fanless", hasBattery: false, hasFans: false),
+            Variant(name: "no-data", hasData: false),
+        ]
+        for variant in variants {
+            let (preferences, coordinator) = makeContext(variant)
+            let destinations = [PanelDestination.overview] + MetricCategory.allCases.map(PanelDestination.category)
+            for destination in destinations {
+                let view = PanelFactory.makePanelView(
+                    destination: destination, initialTab: .overview, coordinator: coordinator, preferences: preferences
+                )
+                .environmentObject(preferences)
+                .environmentObject(coordinator)
+                .background(Color(nsColor: .windowBackgroundColor))
+                let size = try render(view, appearance: variant.appearance, name: "\(variant.name)-\(destination.renderName)")
+                XCTAssertGreaterThan(size.height, 100)
+            }
+        }
+    }
+
+    /// The Battery panel in every charging state, dark and light.
+    func testEveryBatteryStateRenders() throws {
+        let states: [(name: String, sample: PowerSample, variant: PowerStateVariant)] = [
+            ("hold", PowerSample(hasBattery: true, charge: 76, state: .acConnected, powerDrawWatts: 5.1, adapterWatts: 96), .onHold),
+            ("charging", PowerSample(hasBattery: true, charge: 41, state: .charging, timeRemaining: 4_200, powerDrawWatts: 38, adapterWatts: 96, amperageMilliAmps: 2_600), .charging),
+            ("low", PowerSample(hasBattery: true, charge: 14, state: .discharging, timeRemaining: 1_900, powerDrawWatts: 11), .lowBattery),
+            ("charged", PowerSample(hasBattery: true, charge: 100, state: .charged, powerDrawWatts: 9, adapterWatts: 96), .charged),
+        ]
+        for state in states {
+            XCTAssertEqual(state.sample.variant, state.variant)
+            let (preferences, coordinator) = makeContext(Variant(name: "battery"))
+            coordinator.handleReadings([.power(Sample(value: state.sample, timestamp: Date()))])
+            for (suffix, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+                let view = PanelFactory.makePanelView(
+                    destination: .category(.power), initialTab: .overview, coordinator: coordinator, preferences: preferences
+                )
+                .environmentObject(preferences)
+                .environmentObject(coordinator)
+                .background(Color(nsColor: .windowBackgroundColor))
+                _ = try render(view, appearance: appearance, name: "battery-\(state.name)-\(suffix)")
+            }
+        }
+    }
+
+    /// Details and History of every category, the help sheet and the welcome window.
+    func testSecondaryPagesRender() throws {
+        let (preferences, coordinator) = makeContext(Variant(name: "pages"))
+        for category in MetricCategory.allCases {
+            for tab in [PopoverTab.detail, .history] {
+                let view = PanelFactory.makePanelView(
+                    destination: .category(category), initialTab: tab, coordinator: coordinator, preferences: preferences
+                )
+                .environmentObject(preferences)
+                .environmentObject(coordinator)
+                .background(Color(nsColor: .windowBackgroundColor))
+                _ = try render(view, appearance: .darkAqua, name: "page-\(category.rawValue)-\(tab == .detail ? "details" : "history")")
+            }
+        }
+        let help = GlossarySheetView(
+            destination: .overview, enabledCategories: Set(MetricCategory.allCases), hasBattery: true, onDismiss: {}
+        )
+        .background(Color(nsColor: .windowBackgroundColor))
+        _ = try render(help, appearance: .darkAqua, name: "help")
+
+        let welcome = WelcomeFlowModel(store: preferences, coordinator: coordinator, hasBattery: true, hasFans: true)
+        for step in WelcomeFlowModel.Step.allCases {
+            welcome.step = step
+            _ = try render(WelcomeView(model: welcome), appearance: .darkAqua, name: "welcome-\(step.rawValue)")
+        }
+    }
+
+    /// Every widget style on light and dark menu bars, three times their real size.
+    func testMenuBarWidgetsRender() throws {
+        let (preferences, coordinator) = makeContext(Variant(name: "widgets"))
+        for (variant, appearance, color) in [
+            ("dark", NSAppearance.Name.darkAqua, MenuBarAppearance.statusTint),
+            ("light", .aqua, .statusTint), ("color", .darkAqua, .categoryColor),
+        ] {
+            preferences.menuBarAppearance = color
+            let batteries: [(Double, PowerStateVariant)] = [
+                (100, .charged), (64, .charging), (80, .onHold), (45, .powerDeficit), (52, .discharging), (8, .lowBattery),
+            ]
+            let view = VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 22) {
+                    ForEach(batteries, id: \.0) { charge, state in
+                        let image = MenuBarIconRenderer.drawBatteryInstrument(
+                            charge: charge, state: nil, hasBattery: true, variant: state,
+                            colorRole: color == .categoryColor ? .category : .label
+                        )
+                        Image(nsImage: image).scaleEffect(2.4).frame(width: 28 * 2.4, height: 44)
+                    }
+                }
+                ForEach(MetricCategory.allCases, id: \.self) { category in
+                    HStack(spacing: 22) {
+                        Text(category.rawValue).frame(width: 60, alignment: .leading)
+                        ForEach(WidgetCatalog.entries(for: category), id: \.style) { entry in
+                            let result = MenuBarIconRenderer.render(
+                                config: MenuBarItemConfig(category: category, style: entry.style),
+                                coordinator: coordinator, preferences: preferences
+                            )
+                            VStack(spacing: 4) {
+                                if let image = result.image {
+                                    Image(nsImage: image).scaleEffect(2.4)
+                                        .frame(width: image.size.width * 2.4, height: 50)
+                                }
+                                Text(entry.style.rawValue).font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(20)
+            .background(Color(nsColor: .windowBackgroundColor))
+            _ = try render(view, appearance: appearance, name: "widgets-\(variant)")
+        }
+    }
+
+    func testEverySettingsSectionRenders() throws {
+        let (preferences, coordinator) = makeContext(Variant(name: "settings"))
+        let navigation = SettingsNavigationModel(store: preferences)
+        for section in [SettingsSection.general, .menuBar, .category(.cpu), .category(.network), .notifications, .about] {
+            navigation.select(section)
+            let view = SettingsView(store: preferences, coordinator: coordinator, navigation: navigation)
+                .frame(width: 920, height: 700)
+                .background(Color(nsColor: .windowBackgroundColor))
+            _ = try render(view, appearance: .darkAqua, name: "settings-\(section.storageKey)")
+        }
+    }
+
+    // MARK: - Rendering
+
+    private func render<V: View>(_ view: V, appearance: NSAppearance.Name, name: String) throws -> CGSize {
+        let hosting = NSHostingView(rootView: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 700, height: 900),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: appearance)
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        defer { window.close() }
+
+        // Preferences and lazy grids settle after the first pass.
+        for _ in 0..<2 {
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        let size = hosting.fittingSize
+        window.setContentSize(size)
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+
+        if let directory = ProcessInfo.processInfo.environment["ISTATS_SNAPSHOT_DIR"] {
+            let bitmap = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+            hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+            let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(name).png"))
+        }
+        return size
+    }
+
+    // MARK: - Fixtures
+
+    private func makeContext(_ variant: Variant) -> (PreferencesStore, MetricsCoordinator) {
+        let suite = "test.istats.render.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let preferences = PreferencesStore(userDefaults: defaults)
+        let coordinator = MetricsCoordinator(
+            scheduler: SampleScheduler(),
+            store: MetricsStore(),
+            preferencesStore: preferences
+        )
+        coordinator.samplesProcessesOnDemand = false
+        guard variant.hasData else { return (preferences, coordinator) }
+
+        // An hour of readings: a build 23 minutes ago, a GPU job 48 minutes ago, a download 40 minutes ago.
+        let now = Date()
+        for tick in Array(stride(from: -3_600.0, to: -60, by: 5)) + Array(stride(from: -60.0, through: 0, by: 1.5)) {
+            coordinator.handleReadings(readings(variant, tick: tick, date: now.addingTimeInterval(tick)))
+        }
+        coordinator.updateProcessesForTesting(processes(building: false))
+        return (preferences, coordinator)
+    }
+
+    private func bump(_ tick: Double, at minute: Double, width: Double) -> Double {
+        exp(-pow((tick / 60 - minute) / width, 2))
+    }
+
+    private func readings(_ variant: Variant, tick: Double, date: Date) -> [MetricReading] {
+        let noise = (sin(tick / 37) + sin(tick / 91) * 0.6 + 1.6) / 3.2
+        let build = bump(tick, at: -23, width: 3)
+        let wave = min(1, noise * 0.3 + bump(tick, at: -40, width: 3) + bump(tick, at: -48, width: 4) * 0.8)
+        let usage = min(98, 9 + noise * 12 + build * 82)
+        let cpu = CPUSample(
+            totalUsage: usage,
+            perCore: (0..<14).map { min(100, usage * (1.6 - Double($0) * 0.09)) },
+            user: usage * 0.7, system: usage * 0.3, idle: 100 - usage,
+            loadAverage: LoadAverage(oneMinute: 3.1, fiveMinute: 2.8, fifteenMinute: 2.4),
+            frequencyHz: 2_900_000_000,
+            efficiencyCoreCount: 4, performanceCoreCount: 10
+        )
+        let memory = MemorySample(
+            total: 48 * gb, used: UInt64((29 + build * 9) * Double(gb)), free: 6 * gb, wired: 5 * gb, compressed: 4 * gb,
+            cached: 11 * gb, swapUsed: 2 * gb, pressure: variant.isUnderPressure && tick > -300 ? .critical : .normal, appMemory: 20 * gb,
+            swapTotal: 4 * gb, swapFree: 2 * gb,
+            pageInBytesPerSec: 80_000, pageOutBytesPerSec: 0, swapInBytesPerSec: 1_200_000, swapOutBytesPerSec: 340_000
+        )
+        let gpu = GPUSample(
+            utilization: 9 + wave * 30 + (tick > -40 && tick < -15 ? 45 * noise : 0), tempCelsius: 48, powerWatts: 3.4, coreCount: 20,
+            deviceName: "Apple M4 Pro", allocatedMemory: 3 * gb, recommendedMaxMemory: 36 * gb,
+            rendererUtilization: 12 + wave * 8, tilerUtilization: 7 + wave * 5, isUnifiedMemory: true,
+            displayCount: 1, metalFeatureSet: "Metal 3"
+        )
+        let thermal = ThermalSample(
+            sensors: [
+                SensorReading(name: "CPU Performance Core 1", celsius: 46 + bump(tick, at: -2.2, width: 0.9) * 41 + noise * 4),
+                SensorReading(name: "CPU Efficiency Core 1", celsius: 51),
+                SensorReading(name: "GPU Cluster", celsius: 48),
+                SensorReading(name: "SSD NAND", celsius: 39),
+                SensorReading(name: "Battery", celsius: 31),
+            ],
+            pressure: .nominal
+        )
+        let fans = FanSample(fans: variant.hasFans ? [
+            FanReading(name: "Left Fan", rpm: 2317, minRPM: 1500, maxRPM: 5800),
+            FanReading(name: "Right Fan", rpm: 2502, minRPM: 1500, maxRPM: 6200),
+        ] : [])
+        let network = NetworkSample(
+            interfaces: [InterfaceThroughput(
+                interfaceName: "en0", bytesInPerSec: 20_000 + noise * 90_000 + bump(tick, at: -40, width: 2) * 40_000_000, bytesOutPerSec: 6_000 + noise * 40_000,
+                totalBytesIn: 4 * gb, totalBytesOut: gb, ipv4Address: "192.168.1.23", type: .wifi
+            )],
+            primaryInterface: "en0", primaryType: .wifi, localIPv4: "192.168.1.23",
+            gatewayIPv4: "192.168.1.1", primaryDNS: "192.168.1.1",
+            wifiDetails: WiFiLinkTelemetry(ssid: "Home", rssi: -58, noise: -92, txRate: 866, channel: 44, band: "5 GHz"),
+            connectionHealth: NetworkConnectionHealth(
+                status: .connected, reason: "Connected", isPathSatisfied: true,
+                isInternetReachable: true, latencyMs: 18
+            )
+        )
+        let disk = DiskSample(
+            volumes: [
+                VolumeCapacity(name: "Macintosh HD", mountPoint: "/", total: 994 * gb, used: 612 * gb, free: 382 * gb),
+                VolumeCapacity(name: "Backup Drive", mountPoint: "/Volumes/Backup", total: 1863 * gb, used: 1200 * gb, free: 663 * gb),
+            ],
+            io: DiskIO(bytesReadPerSec: (tick > -55 && tick < -30 ? 40_000_000 * noise : 0) + noise * 60_000 + build * 300_000_000, bytesWrittenPerSec: 30_000 + noise * 90_000 + build * 120_000_000, readOpsPerSec: 210, writeOpsPerSec: 80),
+            health: DiskHealth(smartLog: smartLog)
+        )
+        let power = variant.hasBattery
+            ? PowerSample(
+                hasBattery: true, charge: 76 - tick / 60 * 0.3, state: .discharging, timeRemaining: 4.5 * 3600, cycleCount: 112,
+                condition: "Normal", designCapacity: 6249, currentMaxCapacity: 5890, powerDrawWatts: 12.4,
+                voltageVolts: 12.6, amperageMilliAmps: -980, designCycleCount: 1000, systemWatts: 11.8,
+                accessories: [AccessoryBattery(name: "Magic Keyboard", percent: 82), AccessoryBattery(name: "Magic Mouse", percent: 14)]
+            )
+            : PowerSample(hasBattery: false, state: .acConnected, powerDrawWatts: 38, systemWatts: 38)
+
+        return [
+            .cpu(Sample(value: cpu, timestamp: date)),
+            .memory(Sample(value: memory, timestamp: date)),
+            .gpu(Sample(value: gpu, timestamp: date)),
+            .thermal(Sample(value: thermal, timestamp: date)),
+            .fan(Sample(value: fans, timestamp: date)),
+            .network(Sample(value: network, timestamp: date)),
+            .disk(Sample(value: disk, timestamp: date)),
+            .power(Sample(value: power, timestamp: date)),
+        ]
+    }
+
+    /// SMART log of a healthy drive: 3% used, 38 °C, 42 TB written, 190 days powered on.
+    private var smartLog: [UInt8] {
+        var log = [UInt8](repeating: 0, count: 512)
+        func put(_ value: UInt64, at offset: Int, bytes: Int) {
+            for i in 0..<bytes { log[offset + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
+        }
+        put(311, at: 1, bytes: 2)
+        log[3] = 100
+        log[5] = 3
+        put(82_000_000, at: 48, bytes: 8)
+        put(4560, at: 128, bytes: 8)
+        return log
+    }
+
+    private func processes(building: Bool) -> ProcessSample {
+        func app(_ pid: Int32, _ name: String, _ path: String, cpu: Double, memory: UInt64, disk: Double = 0, watts: Double = 0, gpu: Double = 0) -> ProcessInfoItem {
+            ProcessInfoItem(pid: pid, name: name, cpuPercent: cpu, memoryBytes: memory, diskBytesPerSec: disk, energyWatts: watts, gpuPercent: gpu, appPath: path)
+        }
+        let apps = [
+            app(1, "Xcode", "/Applications/Xcode.app", cpu: building ? 980 : 12, memory: 8 * gb, disk: 2_400_000, watts: 1.9, gpu: 2),
+            app(2, "Safari", "/Applications/Safari.app", cpu: 84, memory: 4 * gb, disk: 380_000, watts: 1.24, gpu: 9),
+            app(3, "Music", "/System/Applications/Music.app", cpu: 24, memory: gb, disk: 24_000, watts: 0.31, gpu: 1),
+            app(4, "Mail", "/System/Applications/Mail.app", cpu: 18, memory: gb / 2, watts: 0.12),
+            app(5, "Notes", "/System/Applications/Notes.app", cpu: 3.2, memory: gb / 4, watts: 0.04),
+        ]
+        func top(_ value: (ProcessInfoItem) -> Double) -> [ProcessInfoItem] { apps.sorted { value($0) > value($1) } }
+        return ProcessSample(
+            topCPU: top(\.cpuPercent), topMemory: apps,
+            topDisk: top(\.diskBytesPerSec), topEnergy: top(\.energyWatts),
+            sleepBlockers: [SleepBlocker(pid: 3, name: "Music", reason: "Playing audio", kind: .system)],
+            topGPU: top(\.gpuPercent)
+        )
+    }
+}
+
+private extension PanelDestination {
+    var renderName: String {
+        switch self {
+        case .overview: return "overview"
+        case .category(let category): return category.rawValue
+        }
+    }
+}
