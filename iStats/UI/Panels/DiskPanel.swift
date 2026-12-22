@@ -169,6 +169,7 @@ public struct DiskPanel: View {
             insight: insight,
             chartMode: chartMode,
             chartHeight: Instrument.Size.chartHeightStandard,
+            visual: .activity(reads: dualPoints.map(\.primary), writes: dualPoints.map(\.secondary)),
             scrubFormat: { Units.formatCompactRate($0, standard: std) }
         )
 

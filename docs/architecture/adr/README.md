@@ -27,4 +27,4 @@ Each ADR uses this structure:
 | [0010](0010-time-domain-chart-engine-and-synchronized-panel-motion.md) | Time-domain chart engine v3, synchronized panel motion, and Instrument 2 polish | Accepted |
 | [0011](0011-native-premium-redesign.md) | Native-premium redesign: category identity, navigable popover, per-category Settings | Accepted |
 | [0012](0012-github-self-updater.md) | GitHub self-updater, embedded relaunch helper, and release contract | Accepted |
-
+| [0016](0016-signature-visuals.md) | One signature visual per category, and slower background reading of slow sensors | Accepted |

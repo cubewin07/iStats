@@ -162,6 +162,9 @@ public struct FanPanel: View {
             insight: insight,
             chartMode: chartMode,
             chartHeight: Instrument.Size.chartHeightStandard,
+            visual: isFanless ? nil : currentSample.map { sample in
+                .fans(sample.fans.enumerated().map { CategoryVisual.Fan($0.element, index: $0.offset) })
+            },
             scrubFormat: { "\(Int(round($0))) RPM" }
         )
     }
@@ -279,18 +282,10 @@ public struct FanPanel: View {
     private func fanRowBody(fan: FanReading) -> some View {
         VStack(alignment: .leading, spacing: Instrument.Space.m) {
             HStack(alignment: .center, spacing: Instrument.Space.m) {
-                TurbineView(
-                    rpm: fan.rpm,
-                    minRPM: fan.minRPM,
-                    maxRPM: fan.maxRPM,
-                    size: 28,
-                    isPaused: coordinator.isSamplingPaused
-                )
-
                 LiveNumber(
                     value: Double(fan.rpm),
                     format: { Units.formatRPM(Int(round($0))) },
-                    font: Instrument.Typography.displayCompact
+                    font: Instrument.Typography.titleNumeric
                 )
                 .foregroundColor(.primary)
 

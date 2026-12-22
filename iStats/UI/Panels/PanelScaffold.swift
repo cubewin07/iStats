@@ -13,6 +13,8 @@ public struct PanelGlance: Sendable {
     public var insight: String?
     public var chartMode: LiveChartMode?
     public var chartHeight: CGFloat
+    /// Replaces the line graph on the Now page. The graph stays on Details.
+    public var visual: CategoryVisual?
     public var scrubFormat: (@Sendable (Double) -> String)?
 
     public init(
@@ -25,6 +27,7 @@ public struct PanelGlance: Sendable {
         insight: String? = nil,
         chartMode: LiveChartMode? = nil,
         chartHeight: CGFloat = Instrument.Size.chartHeightCompact,
+        visual: CategoryVisual? = nil,
         scrubFormat: (@Sendable (Double) -> String)? = nil
     ) {
         self.value = value
@@ -36,6 +39,7 @@ public struct PanelGlance: Sendable {
         self.insight = insight
         self.chartMode = chartMode
         self.chartHeight = chartHeight
+        self.visual = visual
         self.scrubFormat = scrubFormat
     }
 }
@@ -686,11 +690,17 @@ public struct PanelScaffold<Content: View>: View {
 
     // MARK: - Zone ③: Living Chart
 
+    private var nowVisual: CategoryVisual? {
+        selection == .overview && !chrome.isLoading ? glance.visual : nil
+    }
+
     private var targetChartHeight: CGFloat {
         if let avail = chrome.availability, !avail.isAvailable {
             return 12
         } else if selection == .history {
             return 0
+        } else if let nowVisual {
+            return CategoryVisualView.height(of: nowVisual) + Instrument.Space.s * 2
         } else if glance.chartMode != nil {
             return glance.chartHeight
         } else {
@@ -706,6 +716,12 @@ public struct PanelScaffold<Content: View>: View {
             } else if selection == .history {
                 Color.clear
                     .frame(height: 0)
+            } else if let nowVisual {
+                CategoryVisualView(visual: nowVisual, isPaused: chrome.isPaused)
+                    .frame(height: CategoryVisualView.height(of: nowVisual))
+                    .padding(.horizontal, Instrument.Space.xl)
+                    .opacity(chrome.isPaused ? 0.4 : 1.0)
+                    .accessibilityHidden(true)
             } else if let mode = glance.chartMode {
                 LiveChart(
                     category: category,

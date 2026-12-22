@@ -1,0 +1,22 @@
+# ADR 0016 — One Signature Visual per Category
+
+**Status:** Accepted
+**Date:** 2026-12-22
+**Amends:** [ADR 0011](0011-native-premium-redesign.md). The panels, tabs, Overview grid and Settings stay as they are.
+
+## Context
+
+Two full redesigns (branch `feature/quiet-redesign`, ADRs 0013 to 0015) were rejected by the project owner, who asked for the existing design with light changes and more variety between categories. In the existing design every Overview tile was the same line graph, and every panel opened with a number over a line.
+
+## Decision
+
+1. Each category gets one picture, drawn both on its Overview tile and at the top of its Now page: memory cells, GPU columns, a heat strip, fan dials, disk activity bars, a large battery. CPU and Network keep the line graph.
+2. The line graphs of the other categories stay on their Details and History tabs.
+3. Pictures use fixed scales, so an idle Mac looks idle.
+4. Temperature, fans and power are read every 6 seconds while every panel is closed, and at the refresh setting while one is open. Temperature is the most expensive reading.
+5. Category labels in the menu bar are cached outlines. The former text drawing crashed once inside CoreText; the cause was not proven.
+
+## Consequences
+
+- With every panel closed, temperature, fan and battery widgets, and temperature alerts, can be up to 6 seconds behind.
+- The heat strip averages readings per time slot, because they are not evenly spaced.

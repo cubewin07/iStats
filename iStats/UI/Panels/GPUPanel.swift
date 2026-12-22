@@ -159,6 +159,7 @@ public struct GPUPanel: View {
             headline: headline,
             insight: insight,
             chartMode: chartMode,
+            visual: .columns(utilPoints.map(\.value)),
             scrubFormat: { String(format: "%.0f%%", $0) }
         )
     }

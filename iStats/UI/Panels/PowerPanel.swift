@@ -169,7 +169,15 @@ public struct PowerPanel: View {
             heroValue: heroValue,
             headline: headline,
             insight: insight,
-            chartMode: chartMode
+            chartMode: chartMode,
+            visual: currentSample.flatMap { sample in
+                guard sample.hasBattery, let charge = sample.charge else { return nil }
+                return .battery(
+                    charge: charge,
+                    isCharging: sample.state == .charging,
+                    caption: sample.timeRemaining.flatMap { $0 > 0 ? "\(Self.formatDurationHM(seconds: $0)) \(sample.state == .charging ? "to full" : "left")" : nil }
+                )
+            }
         )
 
         let (status, ribbon) = deriveStatusAndRibbon(sample: currentSample)
@@ -183,7 +191,8 @@ public struct PowerPanel: View {
         heroValue: Double?,
         headline: String,
         insight: String?,
-        chartMode: LiveChartMode?
+        chartMode: LiveChartMode?,
+        visual: CategoryVisual? = nil
     ) -> PanelGlance {
         let unit = hasBattery ? "%" : "W"
         let format = hasBattery ? "%.0f" : "%.1f"
@@ -199,6 +208,7 @@ public struct PowerPanel: View {
             insight: insight,
             chartMode: chartMode,
             chartHeight: Instrument.Size.chartHeightCompact,
+            visual: visual,
             scrubFormat: { String(format: scrubFormat, $0) }
         )
     }
@@ -288,34 +298,10 @@ public struct PowerPanel: View {
                     .foregroundStyle(status.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(status.color))
             } content: {
                 VStack(alignment: .leading, spacing: Instrument.Space.m) {
-                    HStack(alignment: .center, spacing: Instrument.Space.l) {
-                        BatteryGlyph(
-                            charge: sample.charge,
-                            isCharging: sample.state == .charging,
-                            statusLevel: status
-                        )
-
-                        VStack(alignment: .leading, spacing: Instrument.Space.xxs) {
-                            Text(batteryHeaderSummary(for: sample))
-                                .font(Instrument.Typography.headline)
-                                .foregroundColor(.primary)
-                                .lineLimit(1)
-
-                            if let detail = batteryHeaderDetail(for: sample) {
-                                Text(detail)
-                                    .font(Instrument.Typography.caption)
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-                            }
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.bottom, Instrument.Space.s)
-                    .overlay(alignment: .bottom) {
-                        Rectangle()
-                            .fill(Instrument.Surface.hairline)
-                            .frame(height: 0.5)
+                    if let detail = batteryHeaderDetail(for: sample) {
+                        Text(detail)
+                            .font(Instrument.Typography.caption)
+                            .foregroundColor(.secondary)
                     }
 
                     PowerFlowView(flow: flow, variant: sample.variant)
@@ -414,12 +400,6 @@ public struct PowerPanel: View {
                 }
             }
         }
-    }
-
-    /// Power Flow caption: live watts (also in the headline) with direction.
-    private func batteryHeaderSummary(for sample: PowerSample) -> String {
-        guard let watts = sample.powerDrawWatts, watts > 0 else { return sample.variant.displayName }
-        return String(format: "%.1f W", watts)
     }
 
     private func batteryHeaderDetail(for sample: PowerSample) -> String? {

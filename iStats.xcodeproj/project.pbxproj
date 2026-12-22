@@ -143,6 +143,10 @@
 		9C0000000000000000000007 /* UpdaterMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000006 /* UpdaterMain.swift */; };
 		9C0000000000000000000008 /* iStatsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 110000000000000000000005 /* iStatsCore */; };
 		9C0000000000000000000012 /* iStatsUpdater in Embed Updater Helper */ = {isa = PBXBuildFile; fileRef = 9C0000000000000000000005 /* iStatsUpdater */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		ACFA4BA578A8EFA07914591E /* CategoryVisual.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFA4BA578A8EFA07914591E /* CategoryVisual.swift */; };
+		AC562BDCA902FD351CF37E0D /* PanelRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB562BDCA902FD351CF37E0D /* PanelRenderTests.swift */; };
+		AC3AD14432C6663D436F8220 /* Phase7RefinementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */; };
+		AC08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -313,6 +317,10 @@
 		9C0000000000000000000003 /* UpdateManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateManagerTests.swift; sourceTree = "<group>"; };
 		9C0000000000000000000005 /* iStatsUpdater */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = iStatsUpdater; sourceTree = BUILT_PRODUCTS_DIR; };
 		9C0000000000000000000006 /* UpdaterMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterMain.swift; sourceTree = "<group>"; };
+		ABFA4BA578A8EFA07914591E /* CategoryVisual.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/CategoryVisual.swift; sourceTree = "<group>"; };
+		AB562BDCA902FD351CF37E0D /* PanelRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelRenderTests.swift; sourceTree = "<group>"; };
+		AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase7RefinementTests.swift; sourceTree = "<group>"; };
+		AB08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryVisualTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -461,6 +469,7 @@
 				1100000000000000000000F0 /* MenuBarIconRenderer.swift */,
 				110000000000000000000950 /* MenuBar */,
 				980000000000000000000003 /* WidgetCatalogView.swift */,
+				ABFA4BA578A8EFA07914591E /* CategoryVisual.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -543,6 +552,9 @@
 				9A0000000000000000000007 /* MenuBarSettingsTests.swift */,
 				9B0000000000000000000007 /* WelcomeFlowTests.swift */,
 				9C0000000000000000000003 /* UpdateManagerTests.swift */,
+				AB562BDCA902FD351CF37E0D /* PanelRenderTests.swift */,
+				AB3AD14432C6663D436F8220 /* Phase7RefinementTests.swift */,
+				AB08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift */,
 			);
 			path = iStatsTests;
 			sourceTree = "<group>";
@@ -777,6 +789,7 @@
 				110000000000000000000121 /* AlertCoordinator.swift in Sources */,
 				110000000000000000000131 /* AppleSMCClient.swift in Sources */,
 				9C0000000000000000000002 /* UpdateManager.swift in Sources */,
+				ACFA4BA578A8EFA07914591E /* CategoryVisual.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -835,6 +848,9 @@
 				9A0000000000000000000008 /* MenuBarSettingsTests.swift in Sources */,
 				9B0000000000000000000008 /* WelcomeFlowTests.swift in Sources */,
 				9C0000000000000000000004 /* UpdateManagerTests.swift in Sources */,
+				AC562BDCA902FD351CF37E0D /* PanelRenderTests.swift in Sources */,
+				AC3AD14432C6663D436F8220 /* Phase7RefinementTests.swift in Sources */,
+				AC08FE84FFBA3F09F417F9D0 /* CategoryVisualTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

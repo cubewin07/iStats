@@ -12,7 +12,6 @@ public struct MemoryPanel: View {
         let bytes: UInt64
         let color: Color
         let formattedBytes: String
-        let percent: Int
     }
 
     private final class DerivedStateCache {
@@ -74,7 +73,6 @@ public struct MemoryPanel: View {
     @ObservedObject public var preferences: PreferencesStore
 
     @State private var selectedTab: PopoverTab
-    @State private var hoveredSegmentSummary: String?
     @State private var derivedCache = DerivedStateCache()
 
     public init(
@@ -202,6 +200,7 @@ public struct MemoryPanel: View {
             headline: headline,
             insight: insight,
             chartMode: chartMode,
+            visual: sample.map(CategoryVisual.memory),
             scrubFormat: { MemoryPageContent.scrubReadout(percentUsed: $0, totalBytes: totalBytes, standard: standard) }
         )
     }
@@ -248,7 +247,6 @@ public struct MemoryPanel: View {
             ?? (sample.used > sample.wired + sample.compressed
                 ? sample.used - sample.wired - sample.compressed
                 : 0)
-        let totalDenom = Double(max(1, sample.total))
 
         let specs: [(id: String, label: String, bytes: UInt64, color: Color)] = [
             ("app", "App", appBytes, CategoryPalette.tint(for: .memory)),
@@ -259,61 +257,23 @@ public struct MemoryPanel: View {
         ]
 
         let legendItems: [AllocationLegendItem] = specs.map { spec in
-            let pct = Int(round((Double(spec.bytes) / totalDenom) * 100.0))
             let formatted = Units.formatBytes(spec.bytes, standard: standard, fractionDigits: 1)
             return AllocationLegendItem(
                 id: spec.id,
                 label: spec.label,
                 bytes: spec.bytes,
                 color: spec.color,
-                formattedBytes: formatted,
-                percent: pct
-            )
-        }
-
-        let segments: [CapsuleSegment] = legendItems.compactMap { item in
-            guard item.bytes > 0 else { return nil }
-            return CapsuleSegment(
-                id: item.id,
-                value: Double(item.bytes),
-                color: item.color,
-                label: item.label,
-                formattedValue: "\(item.label): \(item.formattedBytes) (\(item.percent)%)"
+                formattedBytes: formatted
             )
         }
 
         let legendColumns = [
-            GridItem(.flexible(minimum: 0), spacing: Instrument.Space.s),
-            GridItem(.flexible(minimum: 0), spacing: Instrument.Space.s)
+            GridItem(.flexible(minimum: 0), spacing: Instrument.Space.l),
+            GridItem(.flexible(minimum: 0), spacing: Instrument.Space.l)
         ]
 
-        return Section(
-            "Memory Allocation",
-            trailing: {
-                if let hovered = hoveredSegmentSummary {
-                    Text(hovered)
-                        .font(Instrument.Typography.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-        ) {
+        return Section("Memory Allocation") {
             VStack(alignment: .leading, spacing: Instrument.Space.m) {
-                SplitCapsule(
-                    segments: segments,
-                    height: 14,
-                    minVisibleWidth: 4,
-                    gap: 1,
-                    onHoverSegment: { seg in
-                        if let s = seg {
-                            let pct = Int(round(s.value / totalDenom * 100.0))
-                            hoveredSegmentSummary = "\(s.label): \(Units.formatBytes(UInt64(s.value), standard: standard, fractionDigits: 1)) (\(pct)%)"
-                        } else {
-                            hoveredSegmentSummary = nil
-                        }
-                    }
-                )
-
                 // 2-column tabular legend: swatch · label · bytes · %
                 LazyVGrid(columns: legendColumns, alignment: .leading, spacing: 5) {
                     ForEach(legendItems) { item in
@@ -330,7 +290,7 @@ public struct MemoryPanel: View {
                                 .font(Instrument.Typography.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                .fixedSize()
 
                             if item.id == "wired" {
                                 InfoButton(term: .wired)
@@ -345,11 +305,6 @@ public struct MemoryPanel: View {
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
-
-                            Text("\(item.percent)%")
-                                .font(Instrument.Typography.micro)
-                                .foregroundStyle(.secondary)
-                                .frame(minWidth: 22, alignment: .trailing)
                         }
                     }
                 }

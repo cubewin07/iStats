@@ -62,8 +62,8 @@ enum WidgetMetrics {
     static func width(_ widthClass: WidgetWidthClass) -> CGFloat {
         if let cached = cache[widthClass] { return cached }
         var width = CGFloat(widthClass.minWidth)
-        let pFont = NSFont.systemFont(ofSize: 9.0, weight: .bold)
-        let vFont = NSFont.monospacedDigitSystemFont(ofSize: 9.0, weight: .bold)
+        let pFont = WidgetFont.prefix
+        let vFont = WidgetFont.smallDigits
         for (prefix, value) in twoLineSamples(widthClass) {
             let p = prefix.isEmpty ? 0.0 : (prefix as NSString).size(withAttributes: [.font: pFont]).width + 2.0
             let v = (value as NSString).size(withAttributes: [.font: vFont]).width

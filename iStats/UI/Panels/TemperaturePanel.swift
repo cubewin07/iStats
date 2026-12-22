@@ -280,6 +280,10 @@ public struct TemperaturePanel: View {
             headline: headline,
             insight: insight,
             chartMode: chartMode,
+            visual: .heat(
+                points: coordinator.timedScalarHistory(for: .thermalPeakCelsius, duration: 280, referenceDate: referenceDate),
+                duration: 280, slots: 40, now: referenceDate
+            ),
             scrubFormat: { Units.formatTemperature($0, unit: unit, fractionDigits: 1) }
         )
     }

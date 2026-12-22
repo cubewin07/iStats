@@ -65,6 +65,7 @@ public final class MetricsCoordinator: ObservableObject {
 
     private let processSampler = ProcessSampler()
     private var processDemandCount: Int = 0
+    private var isPanelOpen = false
     private var processSamplingTask: Task<Void, Never>?
 
     /// Rolling chronological history of CPU samples queried on-demand from backing store.
@@ -345,6 +346,7 @@ public final class MetricsCoordinator: ObservableObject {
                 await scheduler.register(GPUSampler())
             }
             await scheduler.setDefaultInterval(interval)
+            await self?.applySlowCadence()
 
             for category in MetricCategory.allCases {
                 let enabled = enabledCategories.contains(category)
@@ -469,6 +471,7 @@ public final class MetricsCoordinator: ObservableObject {
                 guard let self = self else { return }
                 Task {
                     await self.scheduler.setDefaultInterval(newInterval)
+                    await self.applySlowCadence()
                 }
             }
             .store(in: &cancellables)
@@ -534,6 +537,39 @@ public final class MetricsCoordinator: ObservableObject {
                 self?.evaluateLowPowerModeState()
             }
             .store(in: &cancellables)
+    }
+
+    // MARK: - Slow Cadence
+
+    /// These change slowly and reading the temperature sensors is the most expensive reading of all,
+    /// so with every panel closed they are read less often than the refresh setting asks.
+    nonisolated static let slowCategories: [MetricCategory] = [.thermal, .fan, .power]
+    nonisolated static let slowInterval: TimeInterval = 6
+
+    static func interval(for category: MetricCategory, refresh: TimeInterval, isPanelOpen: Bool) -> TimeInterval {
+        !isPanelOpen && slowCategories.contains(category) ? max(refresh, slowInterval) : refresh
+    }
+
+    /// Called whenever a panel opens or closes. Opening one returns to full speed and reads at once.
+    func setPanelOpen(_ isOpen: Bool) {
+        guard isOpen != isPanelOpen else { return }
+        isPanelOpen = isOpen
+        guard isRunning else { return }
+        Task { await applySlowCadence() }
+        if isOpen {
+            for category in Self.slowCategories where preferencesStore.enabledCategories.contains(category) {
+                triggerImmediateSample(for: category)
+            }
+        }
+    }
+
+    private func applySlowCadence() async {
+        for category in Self.slowCategories {
+            await scheduler.setInterval(
+                category: category,
+                interval: Self.interval(for: category, refresh: preferencesStore.refreshInterval, isPanelOpen: isPanelOpen)
+            )
+        }
     }
 
     // MARK: - On-Demand & Event-Driven Sampling

@@ -275,7 +275,7 @@ public struct OverviewView: View {
 
     @ViewBuilder
     private func tileButton(for model: OverviewTileModel) -> some View {
-        let base = OverviewTile(model: model) {
+        let base = OverviewTile(model: model, visual: visual(for: model), note: note(for: model.category)) {
             selectCategory(model.category)
         }
         .focused($focusedCategory, equals: model.category)
@@ -284,6 +284,51 @@ public struct OverviewView: View {
             base.keyboardShortcut(.defaultAction)
         } else {
             base
+        }
+    }
+
+    /// The category's own picture. CPU and Network keep the line graph.
+    private func visual(for model: OverviewTileModel) -> CategoryVisual? {
+        guard model.hasData else { return nil }
+        switch model.category {
+        case .cpu, .network:
+            return nil
+        case .memory:
+            return (coordinator.latestMemory?.value).map(CategoryVisual.memory)
+        case .gpu:
+            return .columns(model.spark)
+        case .thermal:
+            let now = coordinator.latestThermal?.timestamp ?? Date()
+            return .heat(
+                points: coordinator.timedScalarHistory(for: .thermalPeakCelsius, duration: 280, referenceDate: now),
+                duration: 280, slots: 24, now: now
+            )
+        case .fan:
+            guard let fans = coordinator.latestFan?.value.fans, !fans.isEmpty else { return nil }
+            return .fans(fans.enumerated().map { CategoryVisual.Fan($0.element, index: $0.offset) })
+        case .disk:
+            guard let boot = coordinator.latestDisk?.value.volumes.first(where: { $0.mountPoint == "/" }), boot.total > 0 else { return nil }
+            return .capacity(Double(boot.used) / Double(boot.total))
+        case .power:
+            guard let power = coordinator.latestPower?.value, power.hasBattery, let charge = power.charge else { return nil }
+            return .battery(charge: charge, isCharging: power.state == .charging, caption: nil)
+        }
+    }
+
+    /// Second line for the tiles whose model has none, so every tile has the same height.
+    private func note(for category: MetricCategory) -> String? {
+        switch category {
+        case .cpu:
+            return (coordinator.latestCPU?.value.loadAverage?.oneMinute).map { String(format: "Load %.1f", $0) }
+        case .gpu:
+            return (coordinator.latestGPU?.value.coreCount).map { "\($0) cores" }
+        case .thermal:
+            return (coordinator.latestThermal?.value.pressure).map { "\($0.displayName) pressure" }
+        case .fan:
+            let count = coordinator.latestFan?.value.fans.count ?? 0
+            return count > 0 ? "\(count) \(count == 1 ? "fan" : "fans")" : nil
+        case .memory, .network, .disk, .power:
+            return nil
         }
     }
 
@@ -341,13 +386,22 @@ public struct OverviewView: View {
 /// Individual category summary tile rendered in `OverviewView`'s 2-column grid.
 public struct OverviewTile: View {
     public let model: OverviewTileModel
+    public let visual: CategoryVisual?
+    public let note: String?
     public let action: () -> Void
 
     @State private var isHovered: Bool = false
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
-    public init(model: OverviewTileModel, action: @escaping () -> Void) {
+    public init(
+        model: OverviewTileModel,
+        visual: CategoryVisual? = nil,
+        note: String? = nil,
+        action: @escaping () -> Void
+    ) {
         self.model = model
+        self.visual = visual
+        self.note = note
         self.action = action
     }
 
@@ -450,12 +504,11 @@ public struct OverviewTile: View {
                 Spacer(minLength: 0)
             }
 
-            if let secondary = model.secondaryText, !secondary.isEmpty {
-                Text(secondary)
-                    .font(Instrument.Typography.micro)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            // Always takes its line, so tiles in a row line up.
+            Text(secondaryText ?? " ")
+                .font(Instrument.Typography.micro)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
@@ -469,10 +522,23 @@ public struct OverviewTile: View {
                     .lineLimit(2)
             }
             .frame(height: 24, alignment: .leading)
+        } else if let visual {
+            CategoryVisualView(visual: visual, isCompact: true)
+                .frame(height: 24)
         } else {
-            OverviewSparkline(values: model.spark, color: accentColor)
+            OverviewSparkline(
+                values: model.spark,
+                color: accentColor,
+                // A calm CPU should look calm, so its graph never zooms in past 40%.
+                minimumTop: model.category == .cpu ? 40 : nil
+            )
                 .frame(height: 24)
         }
+    }
+
+    private var secondaryText: String? {
+        if let secondary = model.secondaryText, !secondary.isEmpty { return secondary }
+        return model.hasData ? note : nil
     }
 
     private var accessibilityLabelText: String {
@@ -483,7 +549,7 @@ public struct OverviewTile: View {
             return "\(model.displayName), awaiting sample"
         }
         let main = model.unit.isEmpty ? model.headline : "\(model.headline) \(model.unit)"
-        if let secondary = model.secondaryText {
+        if let secondary = secondaryText {
             return "\(model.displayName), \(main), \(secondary)"
         }
         return "\(model.displayName), \(main)"
@@ -494,6 +560,8 @@ public struct OverviewTile: View {
 private struct OverviewSparkline: View {
     let values: [Double]
     let color: Color
+    /// When set, the graph starts at zero and its top is at least this high.
+    var minimumTop: Double?
 
     var body: some View {
         Canvas { context, size in
@@ -510,8 +578,8 @@ private struct OverviewSparkline: View {
                 return
             }
 
-            let minVal = finite.min() ?? 0
-            let maxVal = finite.max() ?? 1
+            let minVal = minimumTop == nil ? finite.min() ?? 0 : 0
+            let maxVal = max(finite.max() ?? 1, minimumTop ?? -.infinity)
             let span = max(1e-6, maxVal - minVal)
             let isFlat = (maxVal - minVal) < 1e-6
 

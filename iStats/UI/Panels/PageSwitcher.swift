@@ -47,7 +47,7 @@ public struct PageSwitcher: View {
         ) { page in
             Self.label(for: page)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .fixedSize()
         .help("Switch page (← / →)")
         .accessibilityHint("Use Left and Right arrow keys to switch pages")
     }
