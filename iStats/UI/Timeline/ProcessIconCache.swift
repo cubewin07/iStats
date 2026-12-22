@@ -24,6 +24,17 @@ public final class ProcessIconCache {
         self.resolver = resolver
     }
 
+    /// Prefers the app bundle's own icon: a recorded app may have quit, and a helper's pid has no icon.
+    public func icon(for pid: Int32, bundleID: String?, appPath: String?) -> NSImage? {
+        guard let appPath else { return icon(for: pid, bundleID: bundleID) }
+        let key = "path:\(appPath)"
+        if case .icon(let image)? = cache[key] { return image }
+        if cache.count >= maxEntries { cache.removeAll(keepingCapacity: true) }
+        let image = NSWorkspace.shared.icon(forFile: appPath)
+        cache[key] = .icon(image)
+        return image
+    }
+
     public func icon(for pid: Int32, bundleID: String?) -> NSImage? {
         let key = Self.cacheKey(pid: pid, bundleID: bundleID)
         if let entry = cache[key] {

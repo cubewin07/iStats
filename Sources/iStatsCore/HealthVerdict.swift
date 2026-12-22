@@ -7,7 +7,7 @@ public struct HealthVerdict: Sendable, Equatable {
     public let status: StatusLevel
     public let category: MetricCategory?
 
-    public static let allGood = HealthVerdict(title: "All good", detail: nil, status: .fine, category: nil)
+    public static let allGood = HealthVerdict(title: "Everything is fine", detail: nil, status: .fine, category: nil)
 
     public init(title: String, detail: String?, status: StatusLevel, category: MetricCategory?) {
         self.title = title
@@ -39,16 +39,33 @@ public struct HealthVerdict: Sendable, Equatable {
         )
     }
 
+    /// Picks the most severe status at warning or above. `topApp` says who is behind it, if that is known.
+    public static func make(
+        statuses: [(category: MetricCategory, status: StatusLevel)],
+        topApp: (MetricCategory) -> String?,
+        isPaused: Bool = false
+    ) -> HealthVerdict {
+        if isPaused {
+            return HealthVerdict(title: "Paused", detail: "Readings are not updating", status: .elevated, category: nil)
+        }
+        var worst: (category: MetricCategory, status: StatusLevel)?
+        for entry in statuses where entry.status >= .warning && entry.status > (worst?.status ?? .elevated) {
+            worst = entry
+        }
+        guard let worst else { return .allGood }
+        return HealthVerdict(title: title(for: worst.category), detail: topApp(worst.category), status: worst.status, category: worst.category)
+    }
+
     private static func title(for category: MetricCategory) -> String {
         switch category {
         case .cpu: return "CPU is very busy"
-        case .memory: return "Memory pressure is high"
+        case .memory: return "Memory is under pressure"
         case .gpu: return "GPU is very busy"
         case .thermal: return "Running hot"
         case .fan: return "Fans are near maximum"
-        case .network: return "Network problem"
+        case .network: return "No network connection"
         case .disk: return "Disk is nearly full"
-        case .power: return "Battery needs attention"
+        case .power: return "Battery is low"
         }
     }
 }

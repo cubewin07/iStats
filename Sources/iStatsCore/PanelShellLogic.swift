@@ -54,6 +54,8 @@ public enum PanelKeyMap {
     public static let tabKeyCode: UInt16 = 48
     public static let leftArrowKeyCode: UInt16 = 123
     public static let rightArrowKeyCode: UInt16 = 124
+    public static let downArrowKeyCode: UInt16 = 125
+    public static let upArrowKeyCode: UInt16 = 126
 
     /// Maps a key press to a shell action, or `nil` when the key is not a shell shortcut
     /// (so it falls through to the responder chain). Space is deliberately unmapped.
@@ -86,6 +88,8 @@ public enum PanelKeyMap {
             switch input.keyCode {
             case leftArrowKeyCode: return .previousPage
             case rightArrowKeyCode: return .nextPage
+            case downArrowKeyCode: return .nextDestination
+            case upArrowKeyCode: return .previousDestination
             default: break
             }
             if chars == "?" || (chars == "/" && input.shift) {

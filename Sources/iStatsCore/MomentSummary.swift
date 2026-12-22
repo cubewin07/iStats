@@ -100,26 +100,33 @@ public struct MomentSummary: Sendable, Equatable {
 }
 
 /// Holds back a verdict until its problem has lasted, so one busy sample does not raise an alarm.
-public struct VerdictGate: Sendable, Equatable {
+/// It reads the recorded history, so a popover opened in the middle of a problem reports it at once.
+public enum VerdictGate {
     public static let sustain: TimeInterval = 10
 
-    private var pending: MetricCategory?
-    private var since: Date?
+    public static func filter(_ verdict: HealthVerdict, store: MetricsStore, now: Date = Date()) -> HealthVerdict {
+        guard verdict.status >= .warning, let category = verdict.category else { return verdict }
+        return isSustained(category, store: store, now: now) ? verdict : .allGood
+    }
 
-    public init() {}
-
-    /// Returns `verdict` once its category has been a problem for `sustain` seconds, else "Everything is fine".
-    public mutating func filter(_ verdict: HealthVerdict, now: Date = Date()) -> HealthVerdict {
-        guard verdict.status >= .warning, let category = verdict.category else {
-            pending = nil
-            since = nil
-            return verdict
+    static func isSustained(_ category: MetricCategory, store: MetricsStore, now: Date) -> Bool {
+        let key: ScalarSeriesKey
+        switch category {
+        case .cpu: key = .cpuTotal
+        case .gpu: key = .gpuUtilization
+        case .memory: key = .memoryPressureRank
+        // The rest change slowly or are states of their own.
+        case .thermal, .fan, .network, .disk, .power: return true
         }
-        if pending != category {
-            pending = category
-            since = now
+        let start = now.addingTimeInterval(-sustain)
+        let points = store.scalarPoints(for: key)
+        // The last reading before the window counts too: the problem must already be there when it starts.
+        guard let first = points.lastIndex(where: { $0.timestamp <= start }) else { return false }
+        return points[first...].allSatisfy { point in
+            category == .memory
+                ? point.value >= Double(StatusLevel.warning.severityRank)
+                : LaneStatus.status(for: category, value: point.value) >= .warning
         }
-        return now.timeIntervalSince(since ?? now) >= Self.sustain ? verdict : .allGood
     }
 }
 

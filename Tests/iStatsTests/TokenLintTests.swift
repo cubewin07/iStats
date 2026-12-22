@@ -31,14 +31,14 @@ final class TokenLintTests: XCTestCase {
     }
 
     func testNoLiteralFontSizesInPopoverAndKit() throws {
-        let panels = try swiftFiles(under: "iStats/UI/Popover")
+        let panels = try swiftFiles(under: "iStats/UI/Timeline")
         let instrument = try swiftFiles(under: "iStats/UI/Instrument", excluding: ["InstrumentTokens.swift"])
         let hits = offenders(panels + instrument, matching: #"\.system\(size:"#)
         XCTAssertTrue(hits.isEmpty, "Use Instrument.Typography tokens instead of literal sizes: \(hits)")
     }
 
     func testNoStatusThresholdLiteralsInPopover() throws {
-        let panels = try swiftFiles(under: "iStats/UI/Popover")
+        let panels = try swiftFiles(under: "iStats/UI/Timeline")
         let hits = offenders(panels, matching: #"(>=|>) ?(90|75|65)(\.0)?\b.*(\.critical|\.warning|\.elevated)"#)
         XCTAssertTrue(hits.isEmpty, "Use StatusThresholds instead of literal cutoffs: \(hits)")
     }

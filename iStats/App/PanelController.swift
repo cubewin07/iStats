@@ -361,6 +361,12 @@ public final class PanelController: NSObject, ObservableObject {
         return true
     }
 
+    /// Whether Esc steps back inside the panel before it closes it.
+    public func setCanGoBack(_ canGoBack: Bool, for destination: PanelDestination) {
+        let panel = currentDestination == destination ? transientPanel : pinnedPanels[destination]
+        panel?.canGoBack = canGoBack
+    }
+
     /// Thin wrapper over `swap(to:)` for existing category-only callers (e.g. Fanless state -> Temperature).
     public func swapToCategory(_ category: MetricCategory) {
         swap(to: .category(category))
@@ -418,6 +424,9 @@ public final class PanelController: NSObject, ObservableObject {
         }
 
         guard let panel = transientPanel, currentDestination == destination else { return }
+
+        // Every lane lives in the same panel, so one pinned panel is enough.
+        unpinAll(immediately: true)
 
         transitionGeneration &+= 1
 

@@ -37,8 +37,8 @@ public enum Instrument {
 
     // MARK: - Panel Dimensions
     public enum Size {
-        public static let panelWidth: CGFloat = 340
-        public static let contentWidth: CGFloat = 308
+        public static let panelWidth: CGFloat = 380
+        public static let contentWidth: CGFloat = 348
         public static let maxHeight: CGFloat = 640
         /// Header strip / title row band at the top of a panel.
         public static let headerStripHeight: CGFloat = 28
@@ -69,6 +69,10 @@ public enum Instrument {
         public static let headline = Font.system(size: 13, weight: .regular)
         /// Emphasized headline (13 pt, semibold)
         public static let headlineStrong = Font.system(size: 13, weight: .semibold)
+        /// The popover's summary line, its largest text (17 pt, semibold, monospaced digits)
+        public static let verdict = Font.system(size: 17, weight: .semibold).monospacedDigit()
+        /// Lane and app values (13 pt, medium, monospaced digits)
+        public static let laneValue = Font.system(size: 13, weight: .medium).monospacedDigit()
         /// Table and row labels (12 pt, regular)
         public static let body = Font.system(size: 12, weight: .regular)
         /// Table and row values (12 pt, medium, monospaced digits)

@@ -73,6 +73,18 @@ public struct LaneModel: Sendable, Equatable, Identifiable {
         self.bars = bars
     }
 
+    /// Lanes from top to bottom. Desktops show power only when the Mac reports its draw.
+    public static func categories(enabled: Set<MetricCategory>, hasBattery: Bool = true, hasSystemPower: Bool = false) -> [MetricCategory] {
+        let shown = Set(enabled.map(\.page))
+        return [.cpu, .memory, .gpu, .thermal, .network, .disk, .power].filter {
+            shown.contains($0) && ($0 != .power || hasBattery || hasSystemPower)
+        }
+    }
+
+    public static func title(for category: MetricCategory, hasBattery: Bool = true) -> String {
+        category.page == .thermal ? "Heat" : category.displayName(hasBattery: hasBattery)
+    }
+
     public static func make(
         category: MetricCategory,
         store: MetricsStore,

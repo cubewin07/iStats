@@ -179,13 +179,28 @@ final class RewindCoreTests: XCTestCase {
     }
 
     func testVerdictWaitsUntilTheProblemLasts() {
-        var gate = VerdictGate()
         let busy = HealthVerdict(title: "CPU is very busy", detail: nil, status: .warning, category: .cpu)
-        XCTAssertEqual(gate.filter(busy, now: now), .allGood)
-        XCTAssertEqual(gate.filter(busy, now: now.addingTimeInterval(9)), .allGood)
-        XCTAssertEqual(gate.filter(busy, now: now.addingTimeInterval(10)), busy)
-        XCTAssertEqual(gate.filter(.allGood, now: now.addingTimeInterval(11)), .allGood)
-        XCTAssertEqual(gate.filter(busy, now: now.addingTimeInterval(12)), .allGood)
+        var store = MetricsStore()
+        for second in 0...10 { store.append(cpu(95, at: now.addingTimeInterval(Double(second)))) }
+        XCTAssertEqual(VerdictGate.filter(busy, store: store, now: now.addingTimeInterval(9)), .allGood)
+        XCTAssertEqual(VerdictGate.filter(busy, store: store, now: now.addingTimeInterval(10)), busy)
+        store.append(cpu(20, at: now.addingTimeInterval(11)))
+        store.append(cpu(95, at: now.addingTimeInterval(12)))
+        XCTAssertEqual(VerdictGate.filter(busy, store: store, now: now.addingTimeInterval(12)), .allGood)
+    }
+
+    func testVerdictPicksTheWorstStatusAndNamesTheApp() {
+        let verdict = HealthVerdict.make(statuses: [(.cpu, .warning), (.memory, .critical), (.disk, .elevated)], topApp: { "\($0.rawValue) app" })
+        XCTAssertEqual(verdict.category, .memory)
+        XCTAssertEqual(verdict.detail, "memory app")
+        XCTAssertEqual(HealthVerdict.make(statuses: [(.cpu, .elevated)], topApp: { _ in nil }), .allGood)
+    }
+
+    func testLaneOrderAndDesktopPower() {
+        let all = Set(MetricCategory.allCases)
+        XCTAssertEqual(LaneModel.categories(enabled: all), [.cpu, .memory, .gpu, .thermal, .network, .disk, .power])
+        XCTAssertEqual(LaneModel.categories(enabled: [.fan, .power], hasBattery: false), [.thermal])
+        XCTAssertEqual(LaneModel.categories(enabled: [.power], hasBattery: false, hasSystemPower: true), [.power])
     }
 
     func testTraceColorsAreVisibleOnBothBackgrounds() {

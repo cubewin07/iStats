@@ -65,6 +65,8 @@ public final class MetricsCoordinator: ObservableObject {
 
     private let processSampler = ProcessSampler()
     private var processDemandCount: Int = 0
+    /// Tests that render fixture apps turn this off so real apps never replace them.
+    internal var samplesProcessesOnDemand = true
     private var processSamplingTask: Task<Void, Never>?
 
     /// Which apps were busy over the last 24 hours (in memory only; ADR 0014).
@@ -650,7 +652,7 @@ public final class MetricsCoordinator: ObservableObject {
 
     public func startProcessDemand() {
         processDemandCount += 1
-        guard processDemandCount == 1 else { return }
+        guard processDemandCount == 1, samplesProcessesOnDemand else { return }
         startProcessSamplingLoop()
     }
 
