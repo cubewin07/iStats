@@ -476,7 +476,8 @@ public struct PanelScaffold<Content: View>: View {
 
                 Spacer(minLength: 8)
 
-                if shouldShowInlineStatusChip {
+                // A picture beside the number already changes color, and the ribbon below says why.
+                if shouldShowInlineStatusChip, glance.visual?.sizeBesideValue == nil || resolvedRibbon == nil {
                     InlineStatusChip(status: chrome.status, detail: chrome.ribbon)
                         .background(
                             Group {
@@ -493,6 +494,16 @@ public struct PanelScaffold<Content: View>: View {
                                 }
                             }
                         )
+                }
+
+                if !chrome.isLoading, chrome.availability?.isAvailable ?? true,
+                   let visual = glance.visual, let size = visual.sizeBesideValue {
+                    CategoryVisualView(visual: visual, isPaused: chrome.isPaused)
+                        .frame(width: size.width, height: size.height)
+                        .opacity(chrome.isPaused ? 0.4 : 1.0)
+                        // Centers the picture on the digits instead of standing it on their baseline.
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 15 }
+                        .accessibilityHidden(true)
                 }
             }
 
@@ -699,6 +710,8 @@ public struct PanelScaffold<Content: View>: View {
             return 12
         } else if selection == .history {
             return 0
+        } else if let nowVisual, nowVisual.sizeBesideValue != nil {
+            return 8
         } else if let nowVisual {
             return CategoryVisualView.height(of: nowVisual) + Instrument.Space.s * 2
         } else if glance.chartMode != nil {
@@ -716,6 +729,9 @@ public struct PanelScaffold<Content: View>: View {
             } else if selection == .history {
                 Color.clear
                     .frame(height: 0)
+            } else if let nowVisual, nowVisual.sizeBesideValue != nil {
+                Color.clear
+                    .frame(height: 8)
             } else if let nowVisual {
                 CategoryVisualView(visual: nowVisual, isPaused: chrome.isPaused)
                     .frame(height: CategoryVisualView.height(of: nowVisual))

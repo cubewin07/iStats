@@ -10,7 +10,7 @@ Two full redesigns (branch `feature/quiet-redesign`, ADRs 0013 to 0015) were rej
 
 ## Decision
 
-1. Each category gets one picture, drawn both on its Overview tile and at the top of its Now page: memory cells, GPU columns, a heat strip, fan dials, disk activity bars, a large battery. CPU and Network keep the line graph.
+1. Each category gets one picture, drawn both on its Overview tile and at the top of its Now page: memory cells, GPU columns, a heat strip, fan dials, disk activity bars, a battery. The battery sits beside the percentage, because a row of its own only repeated it. CPU and Network keep the line graph.
 2. The line graphs of the other categories stay on their Details and History tabs.
 3. Pictures use fixed scales, so an idle Mac looks idle.
 4. Temperature, fans and power are read every 6 seconds while every panel is closed, and at the refresh setting while one is open. Temperature is the most expensive reading.

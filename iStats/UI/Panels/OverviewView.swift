@@ -311,7 +311,7 @@ public struct OverviewView: View {
             return .capacity(Double(boot.used) / Double(boot.total))
         case .power:
             guard let power = coordinator.latestPower?.value, power.hasBattery, let charge = power.charge else { return nil }
-            return .battery(charge: charge, isCharging: power.state == .charging, caption: nil)
+            return .battery(charge: charge, isCharging: power.state == .charging, symbol: nil)
         }
     }
 

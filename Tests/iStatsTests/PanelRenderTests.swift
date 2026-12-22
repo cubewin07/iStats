@@ -43,6 +43,30 @@ final class PanelRenderTests: XCTestCase {
         }
     }
 
+    /// The Battery panel in every charging state, dark and light.
+    func testEveryBatteryStateRenders() throws {
+        let states: [(name: String, sample: PowerSample, variant: PowerStateVariant)] = [
+            ("hold", PowerSample(hasBattery: true, charge: 76, state: .acConnected, powerDrawWatts: 5.1, adapterWatts: 96), .onHold),
+            ("charging", PowerSample(hasBattery: true, charge: 41, state: .charging, timeRemaining: 4_200, powerDrawWatts: 38, adapterWatts: 96, amperageMilliAmps: 2_600), .charging),
+            ("low", PowerSample(hasBattery: true, charge: 14, state: .discharging, timeRemaining: 1_900, powerDrawWatts: 11), .lowBattery),
+            ("charged", PowerSample(hasBattery: true, charge: 100, state: .charged, powerDrawWatts: 9, adapterWatts: 96), .charged),
+        ]
+        for state in states {
+            XCTAssertEqual(state.sample.variant, state.variant)
+            let (preferences, coordinator) = makeContext(Variant(name: "battery"))
+            coordinator.handleReadings([.power(Sample(value: state.sample, timestamp: Date()))])
+            for (suffix, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+                let view = PanelFactory.makePanelView(
+                    destination: .category(.power), initialTab: .overview, coordinator: coordinator, preferences: preferences
+                )
+                .environmentObject(preferences)
+                .environmentObject(coordinator)
+                .background(Color(nsColor: .windowBackgroundColor))
+                _ = try render(view, appearance: appearance, name: "battery-\(state.name)-\(suffix)")
+            }
+        }
+    }
+
     /// Details and History of every category, the help sheet and the welcome window.
     func testSecondaryPagesRender() throws {
         let (preferences, coordinator) = makeContext(Variant(name: "pages"))

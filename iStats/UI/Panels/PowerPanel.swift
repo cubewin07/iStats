@@ -181,13 +181,23 @@ public struct PowerPanel: View {
                 return .battery(
                     charge: charge,
                     isCharging: sample.state == .charging,
-                    caption: sample.timeRemaining.flatMap { $0 > 0 ? "\(Self.formatDurationHM(seconds: $0)) \(sample.state == .charging ? "to full" : "left")" : nil }
+                    symbol: Self.batterySymbol(for: sample.variant)
                 )
             }
         )
 
         let (status, ribbon) = deriveStatusAndRibbon(sample: currentSample)
         return DerivedState(glance: glance, status: status, ribbon: ribbon)
+    }
+
+    static func batterySymbol(for variant: PowerStateVariant) -> String? {
+        switch variant {
+        case .charging: return "bolt.fill"
+        case .onHold: return "pause.fill"
+        case .charged: return "powerplug.fill"
+        case .powerDeficit: return "exclamationmark"
+        case .discharging, .lowBattery, .acDesktop, .unavailable: return nil
+        }
     }
 
     /// One glance builder for battery and desktop. Hero unit and scrub unit always agree:

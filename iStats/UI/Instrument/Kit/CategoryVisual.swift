@@ -17,7 +17,7 @@ public enum CategoryVisual: Sendable, Equatable {
     /// Disk space in use, 0 to 1.
     case capacity(Double)
     /// Charge in percent.
-    case battery(charge: Double, isCharging: Bool, caption: String?)
+    case battery(charge: Double, isCharging: Bool, symbol: String?)
 
     public struct Fan: Sendable, Equatable {
         public let name: String
@@ -37,6 +37,13 @@ public enum CategoryVisual: Sendable, Equatable {
             guard let minRPM, let maxRPM, maxRPM > minRPM else { return nil }
             return FanMath.fraction(rpm: rpm, min: minRPM, max: maxRPM)
         }
+    }
+
+    /// Size of a picture that sits beside the big number. Nil for pictures that get their own row,
+    /// because they show something the number does not.
+    var sizeBesideValue: CGSize? {
+        if case .battery = self { return CGSize(width: 65, height: 30) }
+        return nil
     }
 
     public static func memory(_ sample: MemorySample) -> CategoryVisual {
@@ -107,8 +114,8 @@ public struct CategoryVisualView: View {
             activity(reads: reads, writes: writes)
         case let .capacity(used):
             capacity(used)
-        case let .battery(charge, isCharging, caption):
-            battery(charge: charge, isCharging: isCharging, caption: caption)
+        case let .battery(charge, isCharging, symbol):
+            battery(charge: charge, isCharging: isCharging, symbol: symbol)
         }
     }
 
@@ -263,11 +270,11 @@ public struct CategoryVisualView: View {
 
     // MARK: - Battery
 
-    private func battery(charge: Double, isCharging: Bool, caption: String?) -> some View {
+    private func battery(charge: Double, isCharging: Bool, symbol: String?) -> some View {
         let level = StatusThresholds.battery(chargePercent: charge, isCharging: isCharging)
         let tint = level.isQuiet ? CategoryPalette.color(for: .power) : CategoryPalette.statusColor(for: level)
-        let radius: CGFloat = isCompact ? 5 : 13
-        let inset: CGFloat = isCompact ? 2 : 4
+        let radius: CGFloat = isCompact ? 5 : 8
+        let inset: CGFloat = isCompact ? 2 : 3
         return HStack(spacing: 2) {
             GeometryReader { proxy in
                 let inner = proxy.size.width - inset * 2
@@ -276,23 +283,20 @@ public struct CategoryVisualView: View {
                         .strokeBorder(Color.primary.opacity(0.28), lineWidth: isCompact ? 1 : 1.5)
                     RoundedRectangle(cornerRadius: radius - inset, style: .continuous)
                         .fill(tint)
-                        .frame(width: max(radius, inner * CGFloat(min(100, max(0, charge)) / 100)))
+                        .frame(width: max(radius - inset, inner * CGFloat(min(100, max(0, charge)) / 100)))
                         .padding(inset)
-                    if !isCompact, caption != nil || isCharging {
-                        HStack(spacing: Instrument.Space.xs) {
-                            if isCharging { Image(systemName: "bolt.fill") }
-                            if let caption { Text(caption) }
-                        }
-                        .font(Instrument.Typography.headlineStrong)
-                        // On the filled part: the fill is bright in dark mode and deep in light mode.
-                        .foregroundStyle(charge >= 45 ? (colorScheme == .dark ? Color.black.opacity(0.8) : .white) : Color.primary)
-                        .padding(.leading, charge >= 45 ? Instrument.Space.l : max(radius, inner * CGFloat(charge / 100)) + Instrument.Space.l)
+                    if !isCompact, let symbol {
+                        Image(systemName: symbol)
+                            .font(Instrument.Typography.icon(13, weight: .bold))
+                            // Over the fill when it reaches the middle: bright in dark mode, deep in light mode.
+                            .foregroundStyle(charge >= 60 ? (colorScheme == .dark ? Color.black.opacity(0.75) : .white) : Color.primary)
+                            .frame(maxWidth: .infinity)
                     }
                 }
             }
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(Color.primary.opacity(0.28))
-                .frame(width: isCompact ? 2.5 : 4, height: isCompact ? 8 : 18)
+                .frame(width: isCompact ? 2.5 : 3, height: isCompact ? 8 : 11)
         }
     }
 
@@ -302,7 +306,8 @@ public struct CategoryVisualView: View {
         case .cells, .heat: return 48
         case .fans: return 88
         case .columns, .activity: return 52
-        case .battery, .capacity: return 52
+        case .battery: return 30
+        case .capacity: return 52
         }
     }
 }
