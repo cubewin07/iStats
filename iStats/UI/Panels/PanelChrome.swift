@@ -214,7 +214,7 @@ public struct PanelHeaderStrip: View {
     public let onShowGlossary: (() -> Void)?
     public let onQuit: () -> Void
 
-    @ObservedObject private var updateManager = UpdateManager.shared
+    @ObservedObject private var updateManager: UpdateManager
     @State private var hoveredDestination: PanelDestination? = nil
     @State private var isPinHovered: Bool = false
     @State private var isMenuHovered: Bool = false
@@ -235,7 +235,8 @@ public struct PanelHeaderStrip: View {
         onTogglePause: (() -> Void)? = nil,
         onOpenSettings: @escaping () -> Void,
         onShowGlossary: (() -> Void)? = nil,
-        onQuit: @escaping () -> Void
+        onQuit: @escaping () -> Void,
+        updateManager: UpdateManager = .shared
     ) {
         self.destination = destination
         self.enabledCategories = enabledCategories
@@ -249,6 +250,7 @@ public struct PanelHeaderStrip: View {
         self.onOpenSettings = onOpenSettings
         self.onShowGlossary = onShowGlossary
         self.onQuit = onQuit
+        self.updateManager = updateManager
     }
 
     private var stripItems: [PanelDestination] {

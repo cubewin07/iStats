@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SwiftUI
 import XCTest
 @testable import iStats
 @testable import iStatsCore
@@ -235,6 +236,34 @@ final class UpdateManagerTests: XCTestCase {
         for _ in 0..<3 { await manager.checkForUpdates(isAutomatic: true) }
         XCTAssertEqual(announced, ["v0.2.0", "v0.3.0"])
         XCTAssertEqual(manager.pendingUpdate?.tagName, "v0.3.0")
+    }
+
+    func testPanelHeaderMarksAPendingUpdate() async throws {
+        func image(_ manager: UpdateManager) throws -> Data {
+            let strip = PanelHeaderStrip(
+                destination: .overview, enabledCategories: Set(MetricCategory.allCases), hasBattery: true,
+                isPinned: false, isPaused: false, onSelectDestination: { _ in }, onTogglePin: {}, onClose: {},
+                onOpenSettings: {}, onQuit: {}, updateManager: manager
+            )
+            let host = NSHostingView(rootView: strip.padding(12).frame(width: Instrument.Size.panelWidth)
+                .background(Color(nsColor: .windowBackgroundColor)))
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        }
+        let manager = makeManager([.updated(makeRelease(), etag: "a")])
+        let before = try image(manager)
+        await manager.checkForUpdates(isAutomatic: true)
+        let after = try image(manager)
+        if let folder = ProcessInfo.processInfo.environment["ISTATS_RENDER_DIR"] {
+            try after.write(to: URL(fileURLWithPath: folder).appendingPathComponent("update-dot.png"))
+        }
+        XCTAssertNotEqual(before, after)
     }
 
     func testAutomaticCheckKeepsADownloadedUpdate() async {
