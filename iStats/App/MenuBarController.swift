@@ -555,6 +555,9 @@ public final class MenuBarController: NSObject {
     /// Notification posted when "Show Overview" is triggered from a status item context menu.
     public static let showOverviewNotification = Notification.Name("iStats.showOverview")
 
+    /// The update offered at the top of the context menu.
+    var pendingUpdateProvider: () -> AvailableUpdate? = { UpdateManager.shared.pendingUpdate }
+
     /// Optional hook for presenting Overview from the context menu (e.g. destination-aware PanelController).
     public var onShowOverview: ((NSStatusBarButton) -> Void)?
 
@@ -565,6 +568,17 @@ public final class MenuBarController: NSObject {
         let isFallback = (rawId == nil || rawId == Self.fallbackStatusItemId)
         let category = rawId.flatMap { categoryForConfigId($0) }
         let hasBattery = coordinator.latestPower?.value.hasBattery ?? true
+
+        if let update = pendingUpdateProvider() {
+            let updateItem = NSMenuItem(
+                title: "Update to iStats \(update.version.description)…",
+                action: #selector(openUpdateFromContextMenu),
+                keyEquivalent: ""
+            )
+            updateItem.target = self
+            menu.addItem(updateItem)
+            menu.addItem(NSMenuItem.separator())
+        }
 
         let overviewItem = NSMenuItem(
             title: "Show Overview",
@@ -656,6 +670,10 @@ public final class MenuBarController: NSObject {
         }
     }
 
+    @objc private func openUpdateFromContextMenu() {
+        PreferencesWindowController.shared.show(section: .about)
+    }
+
     @objc private func openCategorySettingsFromContextMenu(_ sender: NSMenuItem) {
         PreferencesWindowController.shared.showPreferences()
         if let sectionRaw = sender.representedObject as? String {
@@ -702,6 +720,26 @@ public final class MenuBarController: NSObject {
             startScrubbingMonitor()
         } else {
             stopScrubbingMonitor()
+            currentlyShownButton = nil
+        }
+    }
+
+    /// Opens the panel for `category` from outside the menu bar, such as a clicked alert.
+    /// Uses that category's widget, or any widget when it has none.
+    public func revealPanel(for category: MetricCategory) {
+        let own = preferences.activeMenuBarItems.first { $0.category == category }.flatMap { statusItems[$0.id]?.button }
+        let any = preferences.activeMenuBarItems.lazy.compactMap { self.statusItems[$0.id]?.button }.first
+        guard let button = own ?? any ?? statusItems[Self.fallbackStatusItemId]?.button else { return }
+        let destination = PanelDestination.category(category)
+        currentlyShownButton = button
+        PanelController.shared.show(destination: destination, itemID: button.identifier?.rawValue, relativeTo: button) {
+            PanelFactory.makePanelView(destination: destination, coordinator: self.coordinator, preferences: self.preferences)
+                .environmentObject(self.preferences)
+                .environmentObject(self.coordinator)
+        }
+        if PanelController.shared.isTransientPanelOpen(for: destination) {
+            startScrubbingMonitor()
+        } else {
             currentlyShownButton = nil
         }
     }

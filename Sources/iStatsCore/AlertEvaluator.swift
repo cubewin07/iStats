@@ -12,17 +12,23 @@ public struct AlertRuleState: Equatable, Sendable {
     public var pendingSince: Date?
     public var lastFired: Date?
     public var armed: Bool
+    public var lastEvaluated: Date?
 
-    public init(pendingSince: Date? = nil, lastFired: Date? = nil, armed: Bool = true) {
+    public init(pendingSince: Date? = nil, lastFired: Date? = nil, armed: Bool = true, lastEvaluated: Date? = nil) {
         self.pendingSince = pendingSince
         self.lastFired = lastFired
         self.armed = armed
+        self.lastEvaluated = lastEvaluated
     }
 }
 
 /// Pure, stateful alert engine with sustain window, cooldown, hysteresis re-arming,
 /// unavailable-reading reset, and backwards clock-jump safety.
 public struct AlertEvaluator: Equatable, Sendable {
+    /// A longer pause between readings means the Mac slept or monitoring stopped. Time nobody measured
+    /// does not count as sustained. Above the slowest refresh setting (60 seconds) with room to spare.
+    public static let maxReadingGap: TimeInterval = 150
+
     public private(set) var states: [AlertKind: AlertRuleState]
 
     public init(states: [AlertKind: AlertRuleState] = [:]) {
@@ -84,6 +90,11 @@ public struct AlertEvaluator: Equatable, Sendable {
     public mutating func evaluate(rule: AlertRule, value: Double?, now: Date) -> AlertDecision {
         var current = states[rule.kind] ?? AlertRuleState()
         defer { states[rule.kind] = current }
+
+        if let last = current.lastEvaluated, now.timeIntervalSince(last) > Self.maxReadingGap {
+            current.pendingSince = nil
+        }
+        current.lastEvaluated = now
 
         guard rule.enabled else {
             current.pendingSince = nil

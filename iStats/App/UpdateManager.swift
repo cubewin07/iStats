@@ -542,6 +542,19 @@ public final class UpdateManager: ObservableObject {
 
     private var activeStagingDirectory: URL?
     private var isInstalling = false
+    private var isChecking = false
+    private var automaticCheckTimer: Timer?
+
+    /// The update waiting for the user, if any. Drives the menu items and the dot in the panels.
+    public var pendingUpdate: AvailableUpdate? {
+        switch state {
+        case .available(let update), .readyToInstall(let update, _): return update
+        default: return nil
+        }
+    }
+
+    /// Called once per version when an automatic check finds an update.
+    public var onUpdateFound: ((AvailableUpdate) -> Void)?
     private let logger = Logger(subsystem: "com.istats.updater", category: "UpdateManager")
 
     public init(
@@ -584,6 +597,19 @@ public final class UpdateManager: ObservableObject {
         return parsed
     }
 
+    /// Checks now if a check is due, then looks again every hour. A menu bar app runs for weeks,
+    /// so checking only at launch would miss most releases.
+    public func startAutomaticChecks() {
+        guard automaticCheckTimer == nil else { return }
+        checkForUpdatesInBackgroundIfDue()
+        let timer = Timer(timeInterval: 3600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkForUpdatesInBackgroundIfDue() }
+        }
+        timer.tolerance = 600
+        RunLoop.main.add(timer, forMode: .common)
+        automaticCheckTimer = timer
+    }
+
     public func checkForUpdatesInBackgroundIfDue() {
         guard UpdateCheckPolicy.shouldPerformAutomaticCheck(
             isEnabled: preferencesStore.automaticallyChecksForUpdates,
@@ -598,14 +624,25 @@ public final class UpdateManager: ObservableObject {
     }
 
     public func checkForUpdates(isAutomatic: Bool = false) async {
+        if isChecking {
+            // Asked by hand while a silent check runs: show it, and let that check report its result.
+            if !isAutomatic { state = .checking }
+            return
+        }
         switch state {
         case .checking, .downloading, .verifying:
             return
+        case .readyToInstall, .needsManualInstall:
+            // A background check must not throw away an update that is already downloaded.
+            if isAutomatic { return }
         default:
             break
         }
 
-        state = .checking
+        isChecking = true
+        defer { isChecking = false }
+        // Automatic checks stay out of sight until they find something, and leave the state alone if they fail.
+        if !isAutomatic { state = .checking }
         let etagToSend = preferencesStore.lastCachedReleaseData != nil ? preferencesStore.lastUpdateETag : nil
 
         do {
@@ -638,6 +675,13 @@ public final class UpdateManager: ObservableObject {
 
             let checkedAt = nowProvider()
             preferencesStore.lastUpdateCheckDate = checkedAt
+            if isAutomatic {
+                // The user may have started a download while this check was running.
+                switch state {
+                case .idle, .checking, .upToDate, .available, .failed: break
+                default: return
+                }
+            }
 
             let evaluation = UpdateCheckPolicy.evaluateUpdate(
                 current: currentVersionProvider(),
@@ -653,22 +697,28 @@ public final class UpdateManager: ObservableObject {
                 state = .upToDate(checkedAt: checkedAt)
             case .available(let update):
                 state = .available(update)
+                if isAutomatic { announce(update) }
             case .invalidRelease(let reason):
-                if isAutomatic {
-                    state = .idle
+                if isAutomatic, state != .checking {
                     logger.info("Ignoring invalid automatic release check: \(reason, privacy: .public)")
                 } else {
                     state = .failed(message: reason)
                 }
             }
         } catch {
-            if isAutomatic {
-                state = .idle
+            if isAutomatic, state != .checking {
                 logger.info("Automatic update check failed: \(error.localizedDescription, privacy: .public)")
             } else {
                 state = .failed(message: error.localizedDescription)
             }
         }
+    }
+
+    private func announce(_ update: AvailableUpdate) {
+        let version = update.version.withoutBuild.description
+        guard preferencesStore.lastAnnouncedUpdateVersion != version else { return }
+        preferencesStore.lastAnnouncedUpdateVersion = version
+        onUpdateFound?(update)
     }
 
     public func downloadAndStage(_ update: AvailableUpdate) async {

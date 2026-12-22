@@ -66,6 +66,9 @@ public final class MetricsCoordinator: ObservableObject {
     private let processSampler = ProcessSampler()
     private var processDemandCount: Int = 0
     private var isPanelOpen = false
+
+    enum UnattendedReason { case displayAsleep, sessionInactive }
+    private(set) var unattendedReasons: Set<UnattendedReason> = []
     /// Tests that render fixture apps turn this off, so real apps never replace them.
     internal var samplesProcessesOnDemand = true
     private var processSamplingTask: Task<Void, Never>?
@@ -217,6 +220,7 @@ public final class MetricsCoordinator: ObservableObject {
 
         setupPreferencesObservation()
         setupLowPowerModeObservation()
+        setupUnattendedObservation()
 
         if lowPowerModeProvider != nil || preferencesStore === PreferencesStore.shared {
             evaluateLowPowerModeState()
@@ -348,7 +352,7 @@ public final class MetricsCoordinator: ObservableObject {
                 await scheduler.register(GPUSampler())
             }
             await scheduler.setDefaultInterval(interval)
-            await self?.applySlowCadence()
+            await self?.applyCadence()
 
             for category in MetricCategory.allCases {
                 let enabled = enabledCategories.contains(category)
@@ -473,7 +477,7 @@ public final class MetricsCoordinator: ObservableObject {
                 guard let self = self else { return }
                 Task {
                     await self.scheduler.setDefaultInterval(newInterval)
-                    await self.applySlowCadence()
+                    await self.applyCadence()
                 }
             }
             .store(in: &cancellables)
@@ -541,15 +545,49 @@ public final class MetricsCoordinator: ObservableObject {
             .store(in: &cancellables)
     }
 
-    // MARK: - Slow Cadence
+    // MARK: - Cadence
 
     /// These change slowly and reading the temperature sensors is the most expensive reading of all,
     /// so with every panel closed they are read less often than the refresh setting asks.
     nonisolated static let slowCategories: [MetricCategory] = [.thermal, .fan, .power]
     nonisolated static let slowInterval: TimeInterval = 6
 
-    static func interval(for category: MetricCategory, refresh: TimeInterval, isPanelOpen: Bool) -> TimeInterval {
-        !isPanelOpen && slowCategories.contains(category) ? max(refresh, slowInterval) : refresh
+    /// With nobody looking (display asleep, or another user logged in) readings only feed history and alerts.
+    nonisolated static let unattendedInterval: TimeInterval = 30
+
+    static func interval(
+        for category: MetricCategory,
+        refresh: TimeInterval,
+        isPanelOpen: Bool,
+        isUnattended: Bool = false
+    ) -> TimeInterval {
+        if isUnattended { return max(refresh, unattendedInterval) }
+        return !isPanelOpen && slowCategories.contains(category) ? max(refresh, slowInterval) : refresh
+    }
+
+    /// Called when the display sleeps or wakes, or the user session goes to or from the background.
+    /// Waking changes every interval, which makes the scheduler read at once.
+    func setUnattended(_ reason: UnattendedReason, active: Bool) {
+        let before = unattendedReasons.isEmpty
+        if active { unattendedReasons.insert(reason) } else { unattendedReasons.remove(reason) }
+        guard unattendedReasons.isEmpty != before, isRunning else { return }
+        Task { await applyCadence() }
+    }
+
+    private func setupUnattendedObservation() {
+        let center = NSWorkspace.shared.notificationCenter
+        let events: [(Notification.Name, UnattendedReason, Bool)] = [
+            (NSWorkspace.screensDidSleepNotification, .displayAsleep, true),
+            (NSWorkspace.screensDidWakeNotification, .displayAsleep, false),
+            (NSWorkspace.sessionDidResignActiveNotification, .sessionInactive, true),
+            (NSWorkspace.sessionDidBecomeActiveNotification, .sessionInactive, false)
+        ]
+        for (name, reason, active) in events {
+            center.publisher(for: name)
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _ in self?.setUnattended(reason, active: active) }
+                .store(in: &cancellables)
+        }
     }
 
     /// Called whenever a panel opens or closes. Opening one returns to full speed and reads at once.
@@ -557,7 +595,7 @@ public final class MetricsCoordinator: ObservableObject {
         guard isOpen != isPanelOpen else { return }
         isPanelOpen = isOpen
         guard isRunning else { return }
-        Task { await applySlowCadence() }
+        Task { await applyCadence() }
         if isOpen {
             for category in Self.slowCategories where preferencesStore.enabledCategories.contains(category) {
                 triggerImmediateSample(for: category)
@@ -565,11 +603,16 @@ public final class MetricsCoordinator: ObservableObject {
         }
     }
 
-    private func applySlowCadence() async {
-        for category in Self.slowCategories {
+    private func applyCadence() async {
+        for category in MetricCategory.allCases {
             await scheduler.setInterval(
                 category: category,
-                interval: Self.interval(for: category, refresh: preferencesStore.refreshInterval, isPanelOpen: isPanelOpen)
+                interval: Self.interval(
+                    for: category,
+                    refresh: preferencesStore.refreshInterval,
+                    isPanelOpen: isPanelOpen,
+                    isUnattended: !unattendedReasons.isEmpty
+                )
             )
         }
     }

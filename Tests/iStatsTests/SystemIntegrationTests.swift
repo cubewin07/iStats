@@ -87,4 +87,17 @@ final class SystemIntegrationTests: XCTestCase {
         XCTAssertFalse(store.launchAtLogin)
         XCTAssertFalse(testDefaults.bool(forKey: PreferencesStore.Keys.launchAtLogin))
     }
+
+    /// Turning the login item off in System Settings must stick.
+    func testLoginItemRemovedByTheUserIsNotPutBack() {
+        func action(_ wanted: Bool, _ status: SMAppService.Status, registered: String?) -> LaunchAtLoginManager.LaunchAction {
+            LaunchAtLoginManager.launchAction(isWanted: wanted, status: status, registeredBuild: registered, currentBuild: "2")
+        }
+        XCTAssertEqual(action(true, .notRegistered, registered: "2"), .turnOff)
+        XCTAssertEqual(action(true, .notRegistered, registered: "1"), .register, "An update may lose its registration")
+        XCTAssertEqual(action(true, .notRegistered, registered: nil), .register)
+        XCTAssertEqual(action(true, .requiresApproval, registered: "1"), .none)
+        XCTAssertEqual(action(true, .enabled, registered: "1"), .none)
+        XCTAssertEqual(action(false, .notRegistered, registered: "1"), .none)
+    }
 }

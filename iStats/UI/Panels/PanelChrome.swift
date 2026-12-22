@@ -46,6 +46,14 @@ public enum PanelChromeActions {
         }
     }
 
+    /// Opens Settings on the page with the update controls.
+    public static func openUpdate(from destination: PanelDestination, closeTransientIfUnpinned: Bool) {
+        if closeTransientIfUnpinned && !PanelController.shared.isPinned(for: destination) {
+            PanelController.shared.close()
+        }
+        PreferencesWindowController.shared.show(section: .about)
+    }
+
     public static func quitApp() {
         NSApp.terminate(nil)
     }
@@ -206,6 +214,7 @@ public struct PanelHeaderStrip: View {
     public let onShowGlossary: (() -> Void)?
     public let onQuit: () -> Void
 
+    @ObservedObject private var updateManager: UpdateManager
     @State private var hoveredDestination: PanelDestination? = nil
     @State private var isPinHovered: Bool = false
     @State private var isMenuHovered: Bool = false
@@ -226,7 +235,8 @@ public struct PanelHeaderStrip: View {
         onTogglePause: (() -> Void)? = nil,
         onOpenSettings: @escaping () -> Void,
         onShowGlossary: (() -> Void)? = nil,
-        onQuit: @escaping () -> Void
+        onQuit: @escaping () -> Void,
+        updateManager: UpdateManager = .shared
     ) {
         self.destination = destination
         self.enabledCategories = enabledCategories
@@ -240,6 +250,7 @@ public struct PanelHeaderStrip: View {
         self.onOpenSettings = onOpenSettings
         self.onShowGlossary = onShowGlossary
         self.onQuit = onQuit
+        self.updateManager = updateManager
     }
 
     private var stripItems: [PanelDestination] {
@@ -379,6 +390,15 @@ public struct PanelHeaderStrip: View {
         let quickAction = PanelQuickAction.menu(for: destination, hasBattery: hasBattery)
 
         return Menu {
+            if let update = updateManager.pendingUpdate {
+                Button {
+                    PanelChromeActions.openUpdate(from: destination, closeTransientIfUnpinned: !isPinned)
+                } label: {
+                    Label("Update to iStats \(update.version.description)…", systemImage: "arrow.down.circle")
+                }
+                Divider()
+            }
+
             Button {
                 PanelChromeActions.perform(
                     quickAction,
@@ -438,6 +458,14 @@ public struct PanelHeaderStrip: View {
                 pillFill: isMenuHovered ? Color.primary.opacity(0.09) : .clear,
                 dimension: 22
             )
+            .overlay(alignment: .topTrailing) {
+                if updateManager.pendingUpdate != nil {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 6, height: 6)
+                        .padding(2)
+                }
+            }
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -448,8 +476,8 @@ public struct PanelHeaderStrip: View {
                 isMenuHovered = hovering
             }
         }
-        .help("More Actions")
-        .accessibilityLabel("More Actions")
+        .help(updateManager.pendingUpdate == nil ? "More Actions" : "More Actions (update available)")
+        .accessibilityLabel(updateManager.pendingUpdate == nil ? "More Actions" : "More Actions, update available")
     }
 
     private var closePinnedButton: some View {
