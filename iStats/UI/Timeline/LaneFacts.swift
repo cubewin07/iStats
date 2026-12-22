@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import iStatsCore
 
-/// The few facts that explain an open lane, in at most four short rows.
+/// The few facts that explain a metric, in one column beside its ring.
 struct LaneFacts: View {
     let category: MetricCategory
     let coordinator: MetricsCoordinator
@@ -22,8 +22,9 @@ struct LaneFacts: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Instrument.Space.xs)
     }
+
+    private var tint: Color { CategoryPalette.color(for: category) }
 
     @ViewBuilder
     private var content: some View {
@@ -42,7 +43,7 @@ struct LaneFacts: View {
 
     @ViewBuilder
     private func cpu(_ sample: CPUSample) -> some View {
-        CoreStrip(sample: sample)
+        CoreStrip(sample: sample, tint: tint)
             .frame(height: 24)
         FactGrid(facts: [
             sample.efficiencyUsage.map { Fact("Efficiency", LaneReadout.percent($0)) },
@@ -63,20 +64,19 @@ struct LaneFacts: View {
             HStack(spacing: 1) {
                 ForEach(parts, id: \.name) { part in
                     Rectangle()
-                        .fill(TraceColor.calm.opacity(part.opacity))
+                        .fill(tint.opacity(part.opacity))
                         .frame(width: max(0, proxy.size.width * Double(part.bytes) / Double(max(sample.total, 1)) - 1))
                 }
                 Spacer(minLength: 0)
             }
         }
-        .frame(height: 8)
+        .frame(height: 6)
         .background(Color.primary.opacity(0.06))
         .accessibilityHidden(true)
         FactGrid(facts: parts.map { part in
-            Fact(part.name, LaneReadout.bytes(Double(part.bytes), preferences), swatch: part.opacity)
+            Fact(part.name, LaneReadout.bytes(Double(part.bytes), preferences), swatch: tint.opacity(part.opacity))
         } + [
-            Fact("Pressure", sample.pressure.displayName, status: StatusThresholds.memory(pressure: sample.pressure)),
-            Fact("Swap", LaneReadout.bytes(Double(sample.swapUsed), preferences))
+            Fact("Pressure", sample.pressure.displayName, status: StatusThresholds.memory(pressure: sample.pressure))
         ])
     }
 
@@ -113,8 +113,6 @@ struct LaneFacts: View {
     private func network(_ sample: NetworkSample) -> some View {
         let health = sample.connectionHealth
         FactGrid(facts: [
-            Fact("Down", LaneReadout.rate(sample.totalBytesInPerSec, .network, preferences)),
-            Fact("Up", LaneReadout.rate(sample.totalBytesOutPerSec, .network, preferences)),
             Fact(sample.primaryType?.displayName ?? "Link", sample.wifiDetails?.ssid ?? sample.primaryInterface ?? "Not connected"),
             sample.wifiDetails?.qualityRating.map { Fact("Signal", $0) },
             health?.latencyMs.map { Fact("Latency", "\(Int($0.rounded())) ms") },
@@ -153,10 +151,10 @@ struct Fact {
     let label: String
     let value: String
     var status: StatusLevel = .fine
-    /// Opacity of the matching part in the composition bar.
-    var swatch: Double?
+    /// Color of the matching part in the composition bar.
+    var swatch: Color?
 
-    init(_ label: String, _ value: String, status: StatusLevel = .fine, swatch: Double? = nil) {
+    init(_ label: String, _ value: String, status: StatusLevel = .fine, swatch: Color? = nil) {
         self.label = label
         self.value = value
         self.status = status
@@ -164,8 +162,9 @@ struct Fact {
     }
 }
 
-/// Label and value pairs in two columns.
+/// Label and value pairs, one per line.
 struct FactGrid: View {
+    static let limit = 6
     let facts: [Fact]
 
     init(facts: [Fact?]) {
@@ -173,16 +172,12 @@ struct FactGrid: View {
     }
 
     var body: some View {
-        LazyVGrid(
-            columns: [GridItem(.flexible(), spacing: Instrument.Space.l, alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-            alignment: .leading,
-            spacing: Instrument.Space.xs
-        ) {
-            ForEach(Array(facts.prefix(8).enumerated()), id: \.offset) { _, fact in
+        VStack(spacing: Instrument.Space.xxs) {
+            ForEach(Array(facts.prefix(Self.limit).enumerated()), id: \.offset) { _, fact in
                 HStack(spacing: Instrument.Space.xs) {
                     if let swatch = fact.swatch {
-                        Rectangle()
-                            .fill(TraceColor.calm.opacity(swatch))
+                        Circle()
+                            .fill(swatch)
                             .frame(width: 6, height: 6)
                     }
                     Text(fact.label)
@@ -195,6 +190,7 @@ struct FactGrid: View {
                 }
                 .font(Instrument.Typography.caption)
                 .lineLimit(1)
+                .frame(height: 15)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -204,6 +200,7 @@ struct FactGrid: View {
 /// One small column per core, efficiency cores first, with a gap before the performance cores.
 struct CoreStrip: View {
     let sample: CPUSample
+    let tint: Color
 
     var body: some View {
         let cores = sample.perCore
@@ -216,7 +213,7 @@ struct CoreStrip: View {
                 let x = CGFloat(index) * (width + gap) + (split.map { index >= $0 } == true ? groupGap : 0)
                 let height = max(1, size.height * min(1, max(0, usage / 100)))
                 context.fill(Path(CGRect(x: x, y: 0, width: width, height: size.height)), with: .color(.primary.opacity(0.06)))
-                context.fill(Path(CGRect(x: x, y: size.height - height, width: width, height: height)), with: .color(TraceColor.calm))
+                context.fill(Path(CGRect(x: x, y: size.height - height, width: width, height: height)), with: .color(tint))
             }
         }
         .accessibilityElement()
@@ -257,21 +254,11 @@ private struct DiskFacts: View {
     }
 
     private func volumeRow(_ volume: VolumeCapacity) -> some View {
-        let used = volume.total > 0 ? Double(volume.used) / Double(volume.total) : 0
-        return HStack(spacing: Instrument.Space.m) {
+        HStack(spacing: Instrument.Space.xs) {
             Text(volume.name)
                 .foregroundStyle(.secondary)
-                .frame(width: 92, alignment: .leading)
-            GeometryReader { proxy in
-                Rectangle()
-                    .fill(Color.primary.opacity(0.06))
-                    .overlay(alignment: .leading) {
-                        Rectangle()
-                            .fill(TraceColor.bar(StatusThresholds.disk(usedPercent: used * 100)))
-                            .frame(width: proxy.size.width * used)
-                    }
-            }
-            .frame(height: 6)
+                .layoutPriority(-1)
+            Spacer(minLength: Instrument.Space.xxs)
             Text("\(LaneReadout.bytes(Double(volume.free), preferences, digits: 0)) free")
                 .monospacedDigit()
             if volume.mountPoint.hasPrefix("/Volumes/") {
@@ -284,7 +271,7 @@ private struct DiskFacts: View {
         }
         .font(Instrument.Typography.caption)
         .lineLimit(1)
-        .frame(height: 16)
+        .frame(height: 15)
     }
 
     private func eject(_ volume: VolumeCapacity) {

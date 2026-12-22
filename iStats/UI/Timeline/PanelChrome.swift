@@ -86,18 +86,22 @@ struct HeaderButton: View {
     }
 }
 
-/// Colors of the timeline (ADR 0014): graphite, and one warm family that only ever means a problem.
+/// Warm colors that only ever mean a problem. Everything else wears its category color.
 enum TraceColor {
-    static let calm = CategoryPalette.dynamicColor(lightHex: PaletteContrast.Hex.trace.light, darkHex: PaletteContrast.Hex.trace.dark)
     static let problem = CategoryPalette.dynamicColor(lightHex: PaletteContrast.Hex.traceProblem.light, darkHex: PaletteContrast.Hex.traceProblem.dark)
     static let critical = CategoryPalette.dynamicColor(lightHex: PaletteContrast.Hex.traceCritical.light, darkHex: PaletteContrast.Hex.traceCritical.dark)
 
     static func bar(_ status: StatusLevel) -> Color {
         switch status {
-        case .fine, .elevated: return calm
+        case .fine, .elevated: return .primary
         case .warning: return problem
         case .critical: return critical
         }
+    }
+
+    /// Heat is orange by itself, so its problems skip straight to red.
+    static func problem(_ status: StatusLevel, for category: MetricCategory) -> Color {
+        category.page == .thermal ? critical : bar(status)
     }
 
     static func text(_ status: StatusLevel) -> Color {

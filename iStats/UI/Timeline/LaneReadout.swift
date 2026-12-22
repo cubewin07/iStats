@@ -87,6 +87,58 @@ enum LaneReadout {
         }
     }
 
+    /// How full the metric's ring is, 0 to 1. Network has no maximum and so no ring.
+    static func gauge(for category: MetricCategory, coordinator: MetricsCoordinator) -> Double? {
+        if case .unavailable = coordinator.categoryAvailability[category] { return nil }
+        switch category {
+        case .cpu:
+            return coordinator.latestCPU.map { $0.value.totalUsage / 100 }
+        case .memory:
+            return coordinator.latestMemory.flatMap { $0.value.total > 0 ? Double($0.value.used) / Double($0.value.total) : nil }
+        case .gpu:
+            return coordinator.latestGPU?.value.utilization.map { $0 / 100 }
+        case .thermal, .fan:
+            return coordinator.latestThermal?.value.peakTemperatureCelsius.map(LaneScale.celsius.fraction)
+        case .disk:
+            return coordinator.latestDisk?.value.volumes.first.flatMap { $0.total > 0 ? Double($0.used) / Double($0.total) : nil }
+        case .power:
+            guard let sample = coordinator.latestPower?.value else { return nil }
+            return sample.hasBattery ? sample.charge.map { $0 / 100 } : sample.powerDrawWatts.map(LaneScale.watts.fraction)
+        case .network:
+            return nil
+        }
+    }
+
+    static func heatWord(coordinator: MetricsCoordinator) -> String? {
+        guard let peak = coordinator.latestThermal?.value.peakTemperatureCelsius else { return nil }
+        switch status(for: .thermal, coordinator: coordinator) {
+        case .critical: return "Too hot"
+        case .warning: return "Hot"
+        case .fine, .elevated: return peak < 65 ? "Cool" : "Warm"
+        }
+    }
+
+    /// The short text of a row under the rings.
+    static func rowText(for category: MetricCategory, coordinator: MetricsCoordinator, preferences: PreferencesStore) -> String? {
+        if case .unavailable = coordinator.categoryAvailability[category] { return nil }
+        switch category {
+        case .network:
+            guard let sample = coordinator.latestNetwork?.value else { return nil }
+            if status(for: .network, coordinator: coordinator) >= .warning { return "Not connected" }
+            return "↓ \(rate(sample.totalBytesInPerSec, .network, preferences))   ↑ \(rate(sample.totalBytesOutPerSec, .network, preferences))"
+        case .disk:
+            return coordinator.latestDisk?.value.volumes.first.map { "\(bytes(Double($0.free), preferences, digits: 0)) free" }
+        case .power:
+            guard let sample = coordinator.latestPower?.value, sample.hasBattery, let charge = sample.charge else {
+                return value(for: category, coordinator: coordinator, preferences: preferences)
+            }
+            let time = sample.timeRemaining.flatMap { $0 > 0 ? Units.formatUptime($0) : nil }
+            return [percent(charge), sample.state == .charging ? "charging" : time].compactMap { $0 }.joined(separator: ", ")
+        default:
+            return value(for: category, coordinator: coordinator, preferences: preferences)
+        }
+    }
+
     static func appValue(_ value: Double, category: MetricCategory?, preferences: PreferencesStore) -> String {
         switch category {
         case .memory?: return bytes(value, preferences)

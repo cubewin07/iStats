@@ -9,7 +9,7 @@ public enum PanelFactory {
         coordinator: MetricsCoordinator = .shared,
         preferences: PreferencesStore = .shared
     ) -> some View {
-        RewindView(destination: destination, coordinator: coordinator, preferences: preferences)
+        RingsView(destination: destination, coordinator: coordinator, preferences: preferences)
     }
 
     public static func makePanelView(

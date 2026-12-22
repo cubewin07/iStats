@@ -37,8 +37,8 @@ public enum Instrument {
 
     // MARK: - Panel Dimensions
     public enum Size {
-        public static let panelWidth: CGFloat = 380
-        public static let contentWidth: CGFloat = 348
+        public static let panelWidth: CGFloat = 300
+        public static let contentWidth: CGFloat = 268
         public static let maxHeight: CGFloat = 640
         /// Header strip / title row band at the top of a panel.
         public static let headerStripHeight: CGFloat = 28

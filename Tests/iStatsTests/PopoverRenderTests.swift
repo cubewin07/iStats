@@ -37,7 +37,7 @@ final class PopoverRenderTests: XCTestCase {
         var states: [State] = []
         for variant in [dark, light] {
             states.append(State(name: "calm", variant: variant))
-            states.append(State(name: "rewound", variant: variant, playhead: 37))
+            states.append(State(name: "rewound-cpu", variant: variant, destination: .category(.cpu), playhead: 37))
             for category in LaneModel.categories(enabled: Set(MetricCategory.allCases)) {
                 states.append(State(name: category.rawValue, variant: variant, destination: .category(category)))
                 states.append(State(name: "\(category.rawValue)-details", variant: variant, destination: .category(category), showsDetails: true))
@@ -45,8 +45,8 @@ final class PopoverRenderTests: XCTestCase {
         }
         states += [
             State(name: "rewound-memory", variant: dark, destination: .category(.memory), playhead: 37),
-            State(name: "ten-minutes", variant: dark, range: .tenMinutes),
-            State(name: "day", variant: dark, range: .day),
+            State(name: "ten-minutes", variant: dark, destination: .category(.gpu), range: .tenMinutes),
+            State(name: "day", variant: dark, destination: .category(.cpu), range: .day),
             State(name: "pressure", variant: Variant(name: "dark", isUnderPressure: true)),
             State(name: "calm", variant: desktop),
             State(name: "thermal", variant: desktop, destination: .category(.thermal)),
@@ -60,7 +60,7 @@ final class PopoverRenderTests: XCTestCase {
             let (preferences, coordinator) = contexts[key] ?? makeContext(state.variant)
             contexts[key] = (preferences, coordinator)
             preferences.timelineRange = state.range
-            let view = RewindView(
+            let view = RingsView(
                 destination: state.destination, coordinator: coordinator, preferences: preferences,
                 playhead: state.playhead, showsDetails: state.showsDetails
             )
@@ -69,10 +69,7 @@ final class PopoverRenderTests: XCTestCase {
             let size = try render(view, appearance: state.variant.appearance, name: name)
             XCTAssertEqual(size.width, Instrument.Size.panelWidth, accuracy: 1, name)
             XCTAssertLessThanOrEqual(size.height, Instrument.Size.maxHeight, name)
-            if state.variant.hasBattery, state.variant.hasData {
-                let restingHeight = LaneMetrics.stackHeight(lanes: 7) + 230
-                XCTAssertEqual(size.height, restingHeight, accuracy: 15, "\(name): opening a lane must not resize the popover")
-            }
+            XCTAssertEqual(size.height, RingsView.contentHeight + 2 * Instrument.Space.xl, accuracy: 1, "\(name): opening a metric must not resize the popover")
         }
     }
 

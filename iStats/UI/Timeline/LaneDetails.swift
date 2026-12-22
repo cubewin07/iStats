@@ -68,6 +68,7 @@ struct LaneDetails: View {
             guard let sample = coordinator.latestMemory?.value else { break }
             add("Installed", bytes(sample.total))
             add("Free", bytes(sample.free))
+            add("Swap used", bytes(sample.swapUsed))
             add("Swap file size", sample.swapTotal.flatMap { $0 > 0 ? bytes($0) : nil })
             add("Swap in", sample.swapInBytesPerSec.map(rate))
             add("Swap out", sample.swapOutBytesPerSec.map(rate))

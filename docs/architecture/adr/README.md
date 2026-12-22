@@ -28,4 +28,5 @@ Each ADR uses this structure:
 | [0011](0011-native-premium-redesign.md) | Native-premium redesign: category identity, navigable popover, per-category Settings | Accepted |
 | [0012](0012-github-self-updater.md) | GitHub self-updater, embedded relaunch helper, and release contract | Accepted |
 | [0013](0013-quiet-instrument-redesign.md) | "Quiet Instrument": Overview-first popover, one page per category | Accepted (UI superseded by ADR 0014) |
-| [0014](0014-rewind-single-timeline.md) | "Rewind": one surface, one shared timeline | Accepted |
+| [0014](0014-rewind-single-timeline.md) | "Rewind": one surface, one shared timeline | Accepted (layout superseded by ADR 0015) |
+| [0015](0015-rings-popover.md) | Rings popover: three rings, one line for the rest | Accepted |
