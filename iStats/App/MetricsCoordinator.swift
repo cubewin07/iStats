@@ -67,6 +67,15 @@ public final class MetricsCoordinator: ObservableObject {
     private var processDemandCount: Int = 0
     private var processSamplingTask: Task<Void, Never>?
 
+    /// Which apps were busy over the last 24 hours (in memory only; ADR 0014).
+    public private(set) var appHistory = AppHistory()
+    /// Sleep, charger, network and app launch events (in memory only; ADR 0014).
+    public private(set) var eventLog = EventLog()
+
+    /// Separate from `processSampler`: rates are measured against each sampler's own previous pass.
+    private let historySampler = ProcessSampler()
+    private var appHistoryTask: Task<Void, Never>?
+
     /// Rolling chronological history of CPU samples queried on-demand from backing store.
     public var cpuHistory: [Sample<CPUSample>] { store.cpuHistory() }
 
@@ -214,6 +223,7 @@ public final class MetricsCoordinator: ObservableObject {
 
         setupPreferencesObservation()
         setupLowPowerModeObservation()
+        setupEventObservation()
 
         if lowPowerModeProvider != nil || preferencesStore === PreferencesStore.shared {
             evaluateLowPowerModeState()
@@ -225,6 +235,7 @@ public final class MetricsCoordinator: ObservableObject {
     deinit {
         startTask?.cancel()
         streamTask?.cancel()
+        appHistoryTask?.cancel()
         teardownPowerNotifications()
     }
 
@@ -313,6 +324,7 @@ public final class MetricsCoordinator: ObservableObject {
 
         startListeningToStream()
         setupPowerNotifications()
+        startAppHistory()
 
         let interval = preferencesStore.refreshInterval
         let enabledCategories = preferencesStore.enabledCategories
@@ -367,6 +379,7 @@ public final class MetricsCoordinator: ObservableObject {
         startTask = nil
         streamTask?.cancel()
         streamTask = nil
+        stopAppHistory()
         teardownPowerNotifications()
 
         let scheduler = self.scheduler
@@ -406,6 +419,7 @@ public final class MetricsCoordinator: ObservableObject {
                 availabilityChanged = true
             }
             updatedCategories.insert(reading.category)
+            noteEvents(from: reading)
         }
 
         if availabilityChanged {
@@ -421,6 +435,7 @@ public final class MetricsCoordinator: ObservableObject {
     public func handleReading(_ reading: MetricReading) {
         singleIngestionCount += 1
         store.append(reading)
+        noteEvents(from: reading)
         if self.categoryAvailability[reading.category] != reading.availability {
             self.categoryAvailability[reading.category] = reading.availability
         }
@@ -458,6 +473,88 @@ public final class MetricsCoordinator: ObservableObject {
         case .gpu:
             self.latestGPU = store.latestGPU()
         }
+    }
+
+    // MARK: - Timeline History (ADR 0014)
+
+    private func noteEvents(from reading: MetricReading) {
+        switch reading {
+        case .power(let sample) where sample.value.hasBattery:
+            if let state = sample.value.state, state != .unknown {
+                eventLog.notePower(onAC: state != .discharging, at: sample.timestamp)
+            }
+        case .network(let sample):
+            if let health = sample.value.connectionHealth, !health.isProbing {
+                eventLog.noteNetwork(online: health.isPathSatisfied, at: sample.timestamp)
+            }
+        default:
+            break
+        }
+    }
+
+    private func setupEventObservation() {
+        let center = NSWorkspace.shared.notificationCenter
+        for (name, kind) in [(NSWorkspace.willSleepNotification, TimelineEvent.Kind.slept), (NSWorkspace.didWakeNotification, .woke)] {
+            center.publisher(for: name)
+                .sink { [weak self] _ in self?.eventLog.add(kind) }
+                .store(in: &cancellables)
+        }
+        for (name, opened) in [(NSWorkspace.didLaunchApplicationNotification, true), (NSWorkspace.didTerminateApplicationNotification, false)] {
+            center.publisher(for: name)
+                .sink { [weak self] notification in
+                    guard let self, self.isRunning, self.preferencesStore.recordsAppHistory,
+                          let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                          app.activationPolicy == .regular, let name = app.localizedName else { return }
+                    self.eventLog.add(opened ? .appOpened(name) : .appQuit(name))
+                }
+                .store(in: &cancellables)
+        }
+        preferencesStore.$recordsAppHistory
+            .dropFirst()
+            .sink { [weak self] isOn in
+                guard let self else { return }
+                if isOn, self.isRunning {
+                    self.startAppHistory(isOn: true)
+                } else if !isOn {
+                    self.stopAppHistory()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func startAppHistory(isOn: Bool? = nil) {
+        appHistoryTask?.cancel()
+        guard isOn ?? preferencesStore.recordsAppHistory else { return }
+        appHistoryTask = Task.detached(priority: .background) { [weak self, historySampler] in
+            // The first pass only sets the counters that later passes are compared with.
+            _ = historySampler.sample(appMap: [:])
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(AppHistory.sampleInterval), tolerance: .seconds(3))
+                guard !Task.isCancelled else { return }
+                let sample = historySampler.sample(appMap: [:])
+                guard await self?.recordAppMoment(sample) != nil else { return }
+            }
+        }
+    }
+
+    private func stopAppHistory() {
+        appHistoryTask?.cancel()
+        appHistoryTask = nil
+    }
+
+    internal func recordAppMoment(_ sample: ProcessSample, at timestamp: Date = Date()) {
+        guard preferencesStore.recordsAppHistory else { return }
+        appHistory.add(AppMoment(sample: sample, coreCount: ProcessInfo.processInfo.processorCount, timestamp: timestamp))
+    }
+
+    internal func recordEventForTesting(_ kind: TimelineEvent.Kind, at timestamp: Date) {
+        eventLog.add(kind, at: timestamp)
+    }
+
+    /// Forgets which apps were busy and what happened.
+    public func clearAppHistory() {
+        appHistory.clear()
+        eventLog.clear()
     }
 
     // MARK: - Preferences Synchronization
