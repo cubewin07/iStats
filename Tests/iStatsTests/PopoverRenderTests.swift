@@ -75,6 +75,9 @@ final class PopoverRenderTests: XCTestCase {
 
     func testEverySettingsTabRenders() throws {
         let (preferences, coordinator) = makeContext(Variant(name: "settings"))
+        preferences.notificationsEnabled = true
+        for kind in [AlertKind.cpu, .temperature, .batteryLow, .disk] { preferences.updateAlertRule(kind) { $0.enabled = true } }
+        preferences.updateAlertRule(.cpu) { $0.threshold = 60; $0.sustainSeconds = 60 }
         let navigation = SettingsNavigationModel(store: preferences)
         for (variant, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
             for tab in SettingsTab.allCases {
@@ -84,6 +87,22 @@ final class PopoverRenderTests: XCTestCase {
                 let size = try render(view, appearance: appearance, name: "settings-\(variant)-\(tab.rawValue)")
                 XCTAssertEqual(size.width, SettingsView.windowSize.width, accuracy: 1)
             }
+            navigation.select(.menuBar)
+            preferences.menuBarIsQuiet = false
+            let widgets = SettingsView(store: preferences, coordinator: coordinator, navigation: navigation)
+                .background(Color(nsColor: .windowBackgroundColor))
+            _ = try render(widgets, appearance: appearance, name: "settings-\(variant)-widgets")
+            preferences.menuBarIsQuiet = true
+
+            // The parts of the long pages that need scrolling.
+            let pages: [(String, AnyView)] = [
+                ("general", AnyView(GeneralPage(store: preferences, coordinator: coordinator))),
+                ("alerts", AnyView(AlertsPage(store: preferences, coordinator: coordinator))),
+            ]
+            for (name, page) in pages {
+                let tall = page.frame(width: 620, height: 1_250).background(Color(nsColor: .windowBackgroundColor))
+                _ = try render(tall, appearance: appearance, name: "settings-\(variant)-\(name)-full")
+            }
         }
     }
 
@@ -91,7 +110,10 @@ final class PopoverRenderTests: XCTestCase {
         let (preferences, coordinator) = makeContext(Variant(name: "welcome"))
         let view = WelcomeView(model: WelcomeFlowModel(store: preferences, coordinator: coordinator))
             .background(Color(nsColor: .windowBackgroundColor))
-        _ = try render(view, appearance: .darkAqua, name: "welcome")
+        for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            let size = try render(view, appearance: appearance, name: "welcome-\(name)")
+            XCTAssertEqual(size.height, WelcomeView.windowSize.height, accuracy: 1)
+        }
     }
 
     // MARK: - Rendering

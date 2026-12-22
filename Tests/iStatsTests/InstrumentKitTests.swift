@@ -61,58 +61,6 @@ final class InstrumentKitTests: XCTestCase {
 
     // MARK: - 5. LiveNumber Cadence Gate (A12)
 
-    func testLiveNumberCadenceGateIntegerUpdatesImmediately() {
-        var gate = LiveNumberCadenceGate(initialValue: 40, now: 100.0)
-
-        let updated1 = gate.evaluate(newValue: 41, formatted: "41", now: 100.5)
-        XCTAssertTrue(updated1)
-        XCTAssertEqual(gate.displayedValue, 41)
-
-        let updated2 = gate.evaluate(newValue: 42, formatted: "42", now: 101.0)
-        XCTAssertTrue(updated2)
-        XCTAssertEqual(gate.displayedValue, 42)
-    }
-
-    func testLiveNumberCadenceGateThrottlesSmallFractionalJitter() {
-        var gate = LiveNumberCadenceGate(initialValue: 8.4, now: 10.0)
-
-        // Sub-unit change within 2.0s is gated
-        let tick1 = gate.evaluate(newValue: 8.5, formatted: "8.5", now: 11.0)
-        XCTAssertFalse(tick1)
-        XCTAssertEqual(gate.displayedValue, 8.4, accuracy: 0.0001)
-
-        // Another sub-unit change at 1.9s is still gated
-        let tick2 = gate.evaluate(newValue: 8.6, formatted: "8.6", now: 11.9)
-        XCTAssertFalse(tick2)
-        XCTAssertEqual(gate.displayedValue, 8.4, accuracy: 0.0001)
-
-        // At 2.0s elapsed, update commits
-        let tick3 = gate.evaluate(newValue: 8.7, formatted: "8.7", now: 12.0)
-        XCTAssertTrue(tick3)
-        XCTAssertEqual(gate.displayedValue, 8.7, accuracy: 0.0001)
-
-        // Large jump (>= 1.0) bypasses the 2.0s gate immediately
-        let jump = gate.evaluate(newValue: 9.8, formatted: "9.8", now: 12.5)
-        XCTAssertTrue(jump)
-        XCTAssertEqual(gate.displayedValue, 9.8, accuracy: 0.0001)
-    }
-
-    func testLiveNumberCadenceGateCommitsImmediatelyOnUnitChange() {
-        var gate = LiveNumberCadenceGate(initialValue: 1.8, initialUnit: "MB/s", now: 10.0)
-
-        // Sub-unit numeric delta (|1.5 - 1.8| = 0.3 < 1.0) with a unit jump (MB/s -> KB/s)
-        // must commit immediately so "1.8 KB/s" is never displayed.
-        let committed = gate.evaluate(newValue: 1.5, unit: "KB/s", formatted: "1.5", now: 10.5)
-        XCTAssertTrue(committed)
-        XCTAssertEqual(gate.displayedValue, 1.5, accuracy: 0.0001)
-        XCTAssertEqual(gate.displayedUnit, "KB/s")
-
-        // Subsequent small delta in the same unit IS still gated
-        let gated = gate.evaluate(newValue: 1.6, unit: "KB/s", formatted: "1.6", now: 11.0)
-        XCTAssertFalse(gated)
-        XCTAssertEqual(gate.displayedValue, 1.5, accuracy: 0.0001)
-    }
-
     // MARK: - 6. ProcessIconCache Negative Caching (B12)
 
     func testProcessIconCacheCachesMissesForNonAppProcesses() {

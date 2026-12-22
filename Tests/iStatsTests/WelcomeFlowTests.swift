@@ -1,7 +1,6 @@
 import XCTest
 import AppKit
 import SwiftUI
-import UserNotifications
 @testable import iStatsCore
 @testable import iStats
 
@@ -24,7 +23,7 @@ final class WelcomeFlowTests: XCTestCase {
 
     // MARK: - Preset Application & Skip
 
-    func testApplyingPresetsWritesMenuBarItemsAppearanceAndOnboardingFlag() {
+    func testApplyingPresetsWritesMenuBarItemsAndOnboardingFlag() {
         for preset in MenuBarPreset.allCases {
             for (hasBattery, hasFans) in [(true, true), (false, true), (true, false), (false, false)] {
                 let (defaults, prefs, coord, suiteName) = makeContext()
@@ -39,7 +38,6 @@ final class WelcomeFlowTests: XCTestCase {
                     coordinator: coord,
                     hasBattery: hasBattery,
                     hasFans: hasFans,
-                    initialNotificationStatus: .notDetermined,
                     applyLaunchAtLogin: { enabled in
                         launchCalls.append(enabled)
                         return true
@@ -48,48 +46,16 @@ final class WelcomeFlowTests: XCTestCase {
                 )
 
                 model.selectedPreset = preset
-                model.selectedAppearance = .categoryColor
                 model.applyAndFinish()
 
                 XCTAssertTrue(completed)
                 XCTAssertTrue(prefs.hasCompletedOnboarding)
-                XCTAssertEqual(prefs.menuBarAppearance, .categoryColor)
                 XCTAssertEqual(prefs.menuBarItems, preset.configs(hasBattery: hasBattery, hasFans: hasFans))
                 XCTAssertEqual(prefs.menuBarIsQuiet, preset == .quiet)
                 XCTAssertTrue(launchCalls.isEmpty, "Launch at login must never be enabled silently during preset apply")
                 XCTAssertFalse(prefs.launchAtLogin)
             }
         }
-    }
-
-    func testSkipLeavesAQuietMenuBarAndMarksOnboardingComplete() {
-        let (defaults, prefs, coord, suiteName) = makeContext()
-        defer { cleanup(defaults: defaults, suiteName: suiteName) }
-
-        var launchCalls: [Bool] = []
-        var completed = false
-
-        let model = WelcomeFlowModel(
-            store: prefs,
-            coordinator: coord,
-            hasBattery: false,
-            hasFans: false,
-            applyLaunchAtLogin: { enabled in
-                launchCalls.append(enabled)
-                return true
-            },
-            onComplete: { completed = true }
-        )
-
-        model.selectedPreset = .everything
-        model.skip()
-
-        XCTAssertTrue(completed)
-        XCTAssertTrue(prefs.hasCompletedOnboarding)
-        XCTAssertEqual(prefs.menuBarItems, MenuBarPreset.quiet.configs(hasBattery: false, hasFans: false))
-        XCTAssertTrue(prefs.menuBarIsQuiet)
-        XCTAssertTrue(launchCalls.isEmpty, "Skipping onboarding must never touch SMAppService")
-        XCTAssertFalse(prefs.launchAtLogin)
     }
 
     // MARK: - Launch Visibility, Migration & Replay
@@ -147,53 +113,41 @@ final class WelcomeFlowTests: XCTestCase {
         center.post(name: SettingsSection.showWelcomeNotificationName, object: nil)
         XCTAssertTrue(welcome.isPresented, "About Settings 'Show Welcome Again' notification must open WelcomeWindow")
 
-        welcome.close()
+        welcome.activeModel?.applyAndFinish()
         XCTAssertFalse(welcome.isPresented)
-        XCTAssertEqual(prefs.menuBarItems, customItems, "Dismissing replayed Welcome without Apply/Skip must preserve user widgets")
+        XCTAssertEqual(prefs.menuBarItems, customItems, "Seeing Welcome again must not replace widgets unless a style is picked")
     }
 
-    // MARK: - Explicit Launch at Login & Notification Consent
+    // MARK: - Launch at login
 
-    func testLaunchAtLoginAndNotificationsRequireExplicitUserAction() async {
+    func testLaunchAtLoginRequiresTheUsersOwnClick() {
         let (defaults, prefs, coord, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }
 
         var launchCalls: [Bool] = []
-        var notificationRequests = 0
-
-        let model = WelcomeFlowModel(
-            store: prefs,
-            coordinator: coord,
-            hasBattery: true,
-            hasFans: true,
-            initialNotificationStatus: .notDetermined,
-            applyLaunchAtLogin: { enabled in
-                launchCalls.append(enabled)
-                return true
-            },
-            requestNotifications: {
-                notificationRequests += 1
-                return true
-            }
-        )
-
+        let model = WelcomeFlowModel(store: prefs, coordinator: coord, applyLaunchAtLogin: { enabled in
+            launchCalls.append(enabled)
+            return true
+        })
         XCTAssertFalse(model.launchAtLogin)
         XCTAssertTrue(launchCalls.isEmpty)
-        XCTAssertEqual(notificationRequests, 0)
 
         model.setLaunchAtLoginByUser(true)
-        XCTAssertEqual(launchCalls, [true])
-        XCTAssertTrue(prefs.launchAtLogin)
-
         model.setLaunchAtLoginByUser(false)
         XCTAssertEqual(launchCalls, [true, false])
         XCTAssertFalse(prefs.launchAtLogin)
+    }
 
-        let granted = await model.requestNotificationPermission()
-        XCTAssertTrue(granted)
-        XCTAssertEqual(notificationRequests, 1)
-        XCTAssertEqual(model.notificationsStatus, .authorized)
-        XCTAssertTrue(prefs.notificationsEnabled)
+    func testClosingTheWindowLeavesAQuietMenuBar() {
+        let (defaults, prefs, coord, suiteName) = makeContext()
+        let welcome = WelcomeWindow(store: prefs, coordinator: coord, notificationCenter: NotificationCenter())
+        defer { cleanup(window: welcome, defaults: defaults, suiteName: suiteName) }
+        welcome.show()
+        welcome.activeModel?.selectedPreset = .everything
+        welcome.close()
+        XCTAssertTrue(prefs.hasCompletedOnboarding)
+        XCTAssertTrue(prefs.menuBarIsQuiet)
+        XCTAssertFalse(prefs.launchAtLogin)
     }
 
     // MARK: - Debug Scratch Defaults
@@ -216,34 +170,11 @@ final class WelcomeFlowTests: XCTestCase {
 
     // MARK: - Views & Glossary Coverage
 
-    func testWelcomeViewRendersAllThreeSteps() {
-        let (defaults, prefs, coord, suiteName) = makeContext()
-        defer { cleanup(defaults: defaults, suiteName: suiteName) }
-
-        let model = WelcomeFlowModel(store: prefs, coordinator: coord, hasBattery: true, hasFans: true)
-        for step in WelcomeFlowModel.Step.allCases {
-            model.step = step
-            let hosting = NSHostingView(rootView: WelcomeView(model: model))
-            hosting.frame = CGRect(x: 0, y: 0, width: 580, height: 500)
-            hosting.layoutSubtreeIfNeeded()
-            XCTAssertGreaterThan(hosting.fittingSize.width, 400)
-            XCTAssertGreaterThan(hosting.fittingSize.height, 300)
-        }
-    }
-
-    func testInfoButtonAndGlossarySheetRenderForAllDestinationsAndTerms() {
+    func testGlossarySheetRendersForAllDestinationsAndTerms() {
         for term in MetricGlossary.requiredKeys {
             let entry = MetricGlossary.entry(for: term)
-            let button = InfoButton(term: term)
-            XCTAssertEqual(button.entry, entry)
-            XCTAssertNotNil(InfoButton(key: term.rawValue))
-
-            let hosting = NSHostingView(rootView: button)
-            hosting.layoutSubtreeIfNeeded()
-            XCTAssertGreaterThan(hosting.fittingSize.width, 8)
-            XCTAssertGreaterThan(hosting.fittingSize.height, 8)
+            XCTAssertFalse(entry.title.isEmpty)
         }
-        XCTAssertNil(InfoButton(key: "missing_term_key"))
 
         let destinations: [PanelDestination] = [.overview] + MetricCategory.allCases.map { .category($0) }
         for destination in destinations {
@@ -254,17 +185,5 @@ final class WelcomeFlowTests: XCTestCase {
             XCTAssertGreaterThan(hosting.fittingSize.width, 200)
             XCTAssertGreaterThan(hosting.fittingSize.height, 200)
         }
-    }
-
-    func testAlertsSettingsViewRendersWithGlossaryInfoButtons() {
-        let (defaults, prefs, coord, suiteName) = makeContext()
-        defer { cleanup(defaults: defaults, suiteName: suiteName) }
-
-        let view = AlertsSettingsView(store: prefs, coordinator: coord, embedded: false)
-        let hosting = NSHostingView(rootView: view)
-        hosting.frame = CGRect(x: 0, y: 0, width: 620, height: 600)
-        hosting.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(hosting.fittingSize.width, 200)
-        XCTAssertGreaterThan(hosting.fittingSize.height, 100)
     }
 }

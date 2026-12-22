@@ -12,6 +12,9 @@ struct QuietItem: Equatable {
     var toolTip = "iStats: everything is fine"
     var trace = WidgetSeries()
 
+    /// A calm item with sample readings, for previews.
+    static let example = QuietItem(trace: WidgetSeries(primary: [12, 14, 11, 18, 34, 28, 16, 12, 13, 22, 41, 30, 18, 14, 12, 15]))
+
     static func make(coordinator: MetricsCoordinator, preferences: PreferencesStore, now: Date = Date()) -> QuietItem {
         let categories = LaneModel.categories(
             enabled: preferences.enabledCategories,

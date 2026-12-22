@@ -100,10 +100,11 @@ extension MenuBarIconRenderer {
 
         let image = NSImage(size: size, flipped: false) { bounds in
             if let sfSymbol = NSImage(systemSymbolName: isFanless ? "fan.slash" : "fan", accessibilityDescription: nil) {
+                // A symbol ignores the current fill color, so the color goes into its configuration.
                 let symConfig = NSImage.SymbolConfiguration(pointSize: 10.0, weight: .bold)
+                    .applying(NSImage.SymbolConfiguration(paletteColors: [iconColor]))
                 if let configured = sfSymbol.withSymbolConfiguration(symConfig) {
                     let iconRect = NSRect(x: 2.0, y: (bounds.height - 11.0) / 2.0, width: 11.0, height: 11.0)
-                    iconColor.set()
                     configured.draw(in: iconRect)
                 }
             }

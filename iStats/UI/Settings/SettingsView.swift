@@ -25,18 +25,17 @@ public final class SettingsNavigationModel: ObservableObject {
     }
 }
 
-/// The four Settings tabs. A `SettingsSection` deep link lands on one of them.
+/// The three Settings tabs. A `SettingsSection` deep link lands on one of them.
 public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
-    case general, menuBar, alerts, about
+    case menuBar, alerts, general
 
     public var id: String { rawValue }
 
     public init(section: SettingsSection) {
         switch section {
-        case .general, .appearance: self = .general
-        case .menuBar, .category: self = .menuBar
+        case .general, .about: self = .general
+        case .menuBar, .appearance, .category: self = .menuBar
         case .notifications: self = .alerts
-        case .about: self = .about
         }
     }
 
@@ -45,7 +44,6 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .general: return .general
         case .menuBar: return .menuBar
         case .alerts: return .notifications
-        case .about: return .about
         }
     }
 
@@ -54,7 +52,6 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .general: return "General"
         case .menuBar: return "Menu Bar"
         case .alerts: return "Alerts"
-        case .about: return "About"
         }
     }
 
@@ -63,7 +60,6 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .general: return "gearshape"
         case .menuBar: return "menubar.rectangle"
         case .alerts: return "bell"
-        case .about: return "info.circle"
         }
     }
 }
@@ -127,14 +123,12 @@ public struct SettingsView: View {
     private func page(for tab: SettingsTab) -> some View {
         switch tab {
         case .general:
-            GeneralSettingsPage(store: store, coordinator: coordinator)
+            GeneralPage(store: store, coordinator: coordinator)
         case .menuBar:
-            MenuBarSettingsView(store: store, coordinator: coordinator, focus: focusedCategory)
+            MenuBarPage(store: store, coordinator: coordinator, focus: focusedCategory)
                 .id(focusedCategory)
         case .alerts:
-            NotificationsSettingsPage(store: store, coordinator: coordinator)
-        case .about:
-            AboutSettingsPage(coordinator: coordinator)
+            AlertsPage(store: store, coordinator: coordinator)
         }
     }
 

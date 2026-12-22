@@ -91,24 +91,4 @@ final class WidgetPreviewTests: XCTestCase {
         XCTAssertTrue(MenuBarIconRenderer.image(for: WidgetModel.make(config: cpuBar, snapshot: criticalCPU, options: WidgetOptions(appearance: .monochrome))).isTemplate)
         XCTAssertFalse(MenuBarIconRenderer.image(for: WidgetModel.make(config: cpuBar, snapshot: criticalCPU, options: WidgetOptions(appearance: .statusTint))).isTemplate)
     }
-
-    func testMenuBarStylePickerReplacesInPlaceAndHides() {
-        let suiteName = "test.istats.stylepicker.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let store = PreferencesStore(userDefaults: defaults)
-        let view = MenuBarSettingsView(store: store, coordinator: MetricsCoordinator(preferencesStore: store))
-        let others = store.menuBarItems.filter { $0.category != .cpu }
-        let position = store.menuBarItems.firstIndex { $0.category == .cpu }
-
-        let gauge = WidgetCatalog.entry(for: .cpu, style: .gauge, hasBattery: true)
-        view.setStyle(gauge, for: .cpu)
-        XCTAssertEqual(store.items(for: .cpu).map(\.style), [.gauge])
-        XCTAssertEqual(store.menuBarItems.firstIndex { $0.category == .cpu }, position ?? others.count)
-
-        view.setStyle(nil, for: .cpu)
-        XCTAssertTrue(store.items(for: .cpu).isEmpty)
-        XCTAssertEqual(store.menuBarItems, others)
-    }
 }

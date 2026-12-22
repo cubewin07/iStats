@@ -16,9 +16,9 @@ A high-performance, native macOS menu bar system monitor (AppKit `NSStatusItem` 
 ## Highlights
 
 - ⚡ **100% Native & Hyper-Efficient:** Pure Swift 6 with zero third-party dependencies. All kernel sampling executes asynchronously on background tasks—zero main-thread blocking.
-- 📊 **Modular Menu Bar Widgets:** Multi-item customizable menu bar layouts with authentic instrument aesthetics, CoreText vector glyphs, and dynamic decay-max scaling.
-- 💡 **Human-First Verdict Architecture:** Instant answers with plain-English summaries ("Dad sentences") and 4 universal status colors (`Fine`, `Elevated`, `Warning`, `Critical`) before diving into diagnostic telemetry.
-- 🔬 **Silicon Die & Hardware Visualizations:** Custom interactive SwiftUI hardware illustrations (CPU die with P/E cores, RAM stick PCB, Network streaming pipes, Volumetric disk tank, 4-zone thermal heat map, RPM tachometers, and GPU compute clusters).
+- 📊 **Quiet or Detailed Menu Bar:** One small graph that names a problem when there is one, or multi-item customizable menu bar layouts with authentic instrument aesthetics, CoreText vector glyphs, and dynamic decay-max scaling.
+- 💡 **Answer First:** One sentence says whether your Mac is fine or what is wrong. Three rings show CPU, memory and GPU, with the temperature in the middle.
+- ⏪ **Look Back:** Point at any graph to see an earlier moment, up to 24 hours ago, and which apps were busy then.
 - 🔒 **Privacy by Design (ADR 0006):** In-memory ring buffers only. Zero telemetry, logs, or sensor readings are ever saved to disk or transmitted over the network.
 - 🛡️ **Fault-Tolerant (ADR 0002 & ADR 0005):** Missing sensors, denied permissions, or unsupported hardware degrade cleanly to `.unavailable(reason:)` without crashing.
 
@@ -141,13 +141,10 @@ iStats/
 │   │   └── GPUSampler.swift            # IOKit GPU utilization & VRAM
 │   └── UI/                             # SwiftUI presentation layer
 │       ├── MenuBarIconRenderer.swift   # High-resolution vector icon renderer
-│       ├── MetricVerdict.swift         # 4-stage human verdict evaluator
-│       ├── DetailPopoverView.swift     # Main aggregated metric popover
-│       ├── CategoryDetailPopoverView.swift # Dedicated category popovers
-│       ├── PopoverCommonComponents.swift # Shared popover UI components
-│       ├── RollingGraphView.swift      # Historical sparklines and graphs
-│       ├── PreferencesView.swift       # Settings & customization UI
-│       └── *IllustrationView.swift     # Hardware die & component visualizers
+│       ├── MenuBar/                    # One renderer per widget family, quiet item
+│       ├── Timeline/                   # Rings popover, history graph, apps
+│       ├── Settings/                   # Menu Bar, Alerts, General
+│       └── Welcome/                    # First-run window
 ├── Tests/
 │   ├── iStatsCoreTests/                # Core domain & math test suite
 │   └── iStatsTests/                    # Sampling, integration & UI test suite

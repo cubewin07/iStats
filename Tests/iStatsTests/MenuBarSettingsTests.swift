@@ -20,7 +20,7 @@ final class MenuBarSettingsTests: XCTestCase {
     }
 
     func testReorderingUpdatesActiveMenuBarItemsAndSyncsWithObservedOrder() {
-        let (defaults, prefs, coord, suiteName) = makeContext()
+        let (defaults, prefs, _, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }
 
         let cpu = MenuBarItemConfig(category: .cpu, style: .bar)
@@ -28,12 +28,11 @@ final class MenuBarSettingsTests: XCTestCase {
         let net = MenuBarItemConfig(category: .network, style: .throughput)
         prefs.menuBarItems = [cpu, mem, net]
 
-        let view = MenuBarSettingsView(store: prefs, coordinator: coord)
-        view.moveCategory(.network, before: .cpu)
+        let editor = MenuBarEditor(store: prefs)
+        editor.move(net.id, to: 0)
         XCTAssertEqual(prefs.activeMenuBarItems.map(\.id), [net.id, cpu.id, mem.id])
 
-        // Moving rightwards lands after the target, so a row can reach the end.
-        view.moveCategory(.cpu, before: .memory)
+        editor.move(cpu.id, to: 9)
         XCTAssertEqual(prefs.activeMenuBarItems.map(\.id), [net.id, mem.id, cpu.id])
 
         // Simulated Cmd-drag via MenuBarOrdering.observedOrder updates PreferencesStore
@@ -51,16 +50,47 @@ final class MenuBarSettingsTests: XCTestCase {
     }
 
     func testAddAndRemoveWidgetUpdatesStore() {
-        let (defaults, prefs, coord, suiteName) = makeContext()
+        let (defaults, prefs, _, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }
 
-        let view = MenuBarSettingsView(store: prefs, coordinator: coord)
-        let gpu = MenuBarItemConfig(category: .gpu, style: .gauge)
-        view.addItem(gpu)
-        XCTAssertTrue(prefs.isExactItemEnabled(category: .gpu, style: .gauge))
+        let editor = MenuBarEditor(store: prefs)
+        prefs.setCategory(.gpu, isEnabled: false)
+        let entry = WidgetCatalog.entry(for: .gpu, style: .gauge)!
+        let id = editor.add(entry)
+        XCTAssertEqual(editor.items.first?.id, id, "Adding a widget turns its category on")
+        editor.add(entry)
+        XCTAssertEqual(editor.items.filter { $0.id == id }.count, 1)
 
-        view.removeItem(gpu)
+        editor.remove(id)
         XCTAssertFalse(prefs.isExactItemEnabled(category: .gpu, style: .gauge))
+    }
+
+    func testChangingStyleKeepsPlaceSensorAndLabel() {
+        let (defaults, prefs, _, suiteName) = makeContext()
+        defer { cleanup(defaults: defaults, suiteName: suiteName) }
+        let editor = MenuBarEditor(store: prefs)
+        prefs.menuBarItems = [
+            MenuBarItemConfig(category: .cpu, style: .bar),
+            MenuBarItemConfig(category: .thermal, style: .text, source: .gpu),
+            MenuBarItemConfig(category: .cpu, style: .gauge, showLabel: true),
+        ]
+        let glyph = editor.setStyle(WidgetCatalog.entry(for: .thermal, style: .glyph)!, of: "thermal.text.gpu")
+        XCTAssertEqual(glyph, "thermal.glyph.gpu")
+        XCTAssertEqual(editor.items[1].id, glyph)
+
+        let taken = editor.setStyle(WidgetCatalog.entry(for: .cpu, style: .bar)!, of: "cpu.gauge")
+        XCTAssertEqual(taken, "cpu.gauge", "A style that is already in the bar is not duplicated")
+        let graph = editor.setStyle(WidgetCatalog.entry(for: .cpu, style: .sparkline)!, of: "cpu.gauge")
+        XCTAssertEqual(editor.items.last?.id, graph)
+        XCTAssertEqual(editor.items.last?.showLabel, true)
+    }
+
+    func testDropIndexCountsWidgetsPassed() {
+        let frames = ["a": CGRect(x: 0, y: 0, width: 30, height: 20), "b": CGRect(x: 30, y: 0, width: 60, height: 20), "c": CGRect(x: 90, y: 0, width: 30, height: 20)]
+        XCTAssertEqual(MenuBarEditor.dropIndex(of: "a", centerX: 15, frames: frames), 0)
+        XCTAssertEqual(MenuBarEditor.dropIndex(of: "a", centerX: 70, frames: frames), 1)
+        XCTAssertEqual(MenuBarEditor.dropIndex(of: "a", centerX: 200, frames: frames), 2)
+        XCTAssertEqual(MenuBarEditor.dropIndex(of: "c", centerX: -5, frames: frames), 0)
     }
 
     func testEditingAlertRulePersistsAcrossStoreInstances() {

@@ -60,7 +60,7 @@ public final class WelcomeWindow: NSObject, NSWindowDelegate {
 
         let hostingController = NSHostingController(rootView: WelcomeView(model: model))
         let newWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 580, height: 500),
+            contentRect: NSRect(origin: .zero, size: WelcomeView.windowSize),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

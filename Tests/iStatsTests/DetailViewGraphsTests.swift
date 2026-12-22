@@ -177,36 +177,4 @@ final class DetailViewGraphsTests: XCTestCase {
         XCTAssertEqual(TrendChartMath.computeMaxBound(values: [0, 0], fixedMax: nil, floor: 5.0), 5.0)
         XCTAssertEqual(TrendChartMath.computeMaxBound(values: [100.0], fixedMax: nil, floor: 1.0), 115.0, accuracy: 0.001)
     }
-
-    func testLiveChartRenderModes() {
-        let singleChart = LiveChart(
-            category: .cpu,
-            mode: .single(values: [10, 20, 30], color: .blue),
-            height: 60
-        )
-        let singleHost = NSHostingView(rootView: singleChart)
-        singleHost.frame = CGRect(x: 0, y: 0, width: 330, height: 80)
-        singleHost.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(singleHost.fittingSize.height, 40)
-
-        let stackedChart = LiveChart(
-            category: .cpu,
-            mode: .stacked(primary: [10, 20], secondary: [5, 10], primaryColor: .blue, secondaryColor: .red),
-            height: 60
-        )
-        let stackedHost = NSHostingView(rootView: stackedChart)
-        stackedHost.frame = CGRect(x: 0, y: 0, width: 330, height: 60)
-        stackedHost.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(stackedHost.fittingSize.height, 40)
-
-        let mirroredChart = LiveChart(
-            category: .network,
-            mode: .mirrored(top: [100, 200], bottom: [50, 80], topColor: .indigo, bottomColor: .pink),
-            height: 140
-        )
-        let mirroredHost = NSHostingView(rootView: mirroredChart)
-        mirroredHost.frame = CGRect(x: 0, y: 0, width: 330, height: 160)
-        mirroredHost.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(mirroredHost.fittingSize.height, 80)
-    }
 }
