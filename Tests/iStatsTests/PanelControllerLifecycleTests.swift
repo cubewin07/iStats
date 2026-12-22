@@ -267,6 +267,35 @@ final class PanelControllerLifecycleTests: XCTestCase {
         }
     }
 
+    func testSettleHeightFinishesADroppedResizeAndKeepsTheTopEdge() throws {
+        let (defaults, prefs, _, suiteName) = makeContext()
+        defer { cleanup(defaults: defaults, suiteName: suiteName) }
+
+        PanelController.shared.configure(preferences: prefs)
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(statusItem) }
+        let button = try XCTUnwrap(statusItem.button)
+        PanelController.shared.show(category: .network, relativeTo: button) {
+            Color.clear.frame(width: Instrument.Size.panelWidth, height: 220)
+        }
+        let panel = try XCTUnwrap(PanelController.shared.transientPanel)
+
+        // The state issue #29 describes: the content wants 400, the window is still 560.
+        panel.setFrame(NSRect(x: panel.frame.minX, y: 200, width: panel.frame.width, height: 560), display: false)
+        panel.targetHeight = 400
+        let top = panel.frame.maxY
+        PanelController.shared.settleHeight(of: panel)
+
+        XCTAssertEqual(panel.frame.height, 400, accuracy: 0.5)
+        XCTAssertEqual(panel.frame.maxY, top, accuracy: 0.5)
+    }
+
+    func testBodyHeightsAreKeptPerPageDuringACrossFade() {
+        var heights: [PopoverTab: CGFloat] = [.overview: 210]
+        PanelBodyHeightKey.reduce(value: &heights) { [.detail: 480] }
+        XCTAssertEqual(heights, [.overview: 210, .detail: 480])
+    }
+
     func testMenuBarControllerInjectsStatusItemHitTestClosure() {
         let (defaults, prefs, coord, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }

@@ -786,9 +786,12 @@ public struct PanelScaffold<Content: View>: View {
                 )
                 : .opacity
 
-            ScrollView(.vertical, showsIndicators: false) {
-                PageBodySlot(tab: selection, activeTab: selection) {
-                    content(selection)
+            // The identity sits on the scroll view, so every page opens scrolled to its top.
+            ZStack(alignment: .top) {
+                ScrollView(.vertical, showsIndicators: false) {
+                    PageBodySlot(tab: selection) {
+                        content(selection)
+                    }
                 }
                 .id(selection)
                 .transition(transition)
@@ -815,8 +818,9 @@ public struct PanelScaffold<Content: View>: View {
                         .frame(height: 8)
                 }
             )
-            .onPreferenceChange(PanelBodyHeightKey.self) { height in
-                guard height > 0, abs((measuredBodyHeight ?? -1) - height) > 0.5 else { return }
+            .onPreferenceChange(PanelBodyHeightKey.self) { heights in
+                guard let height = heights[selection], height > 0,
+                      abs((measuredBodyHeight ?? -1) - height) > 0.5 else { return }
                 measuredBodyHeight = height
             }
             .padding(.top, Instrument.Space.m)
@@ -989,13 +993,12 @@ public struct PanelContentHeightKey: PreferenceKey {
     }
 }
 
-private struct PanelBodyHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        let next = nextValue()
-        if next > 0 {
-            value = next
-        }
+/// Body height per page. While pages cross-fade both report, so the height must say whose it is;
+/// otherwise the page on its way out can size the panel (issue #29).
+struct PanelBodyHeightKey: PreferenceKey {
+    static let defaultValue: [PopoverTab: CGFloat] = [:]
+    static func reduce(value: inout [PopoverTab: CGFloat], nextValue: () -> [PopoverTab: CGFloat]) {
+        value.merge(nextValue()) { max($0, $1) }
     }
 }
 
@@ -1011,7 +1014,6 @@ private struct PanelScrollVisibleHeightKey: PreferenceKey {
 
 private struct PageBodySlot<BodyContent: View>: View {
     let tab: PopoverTab
-    let activeTab: PopoverTab
     @ViewBuilder let bodyContent: () -> BodyContent
 
     var body: some View {
@@ -1021,7 +1023,7 @@ private struct PageBodySlot<BodyContent: View>: View {
                 GeometryReader { proxy in
                     Color.clear.preference(
                         key: PanelBodyHeightKey.self,
-                        value: tab == activeTab ? proxy.size.height : 0
+                        value: [tab: proxy.size.height]
                     )
                 }
             )
