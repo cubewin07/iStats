@@ -13,6 +13,7 @@ final class MenuBarControllerInteractionTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
         let prefs = PreferencesStore(userDefaults: defaults)
         let coord = MetricsCoordinator(preferencesStore: prefs)
+        prefs.menuBarIsQuiet = false
         let controller = MenuBarController(preferences: prefs, coordinator: coord)
         return (defaults, prefs, coord, controller, suiteName)
     }
@@ -445,6 +446,7 @@ final class MenuBarControllerInteractionTests: XCTestCase {
             preferencesStore: prefs,
             lowPowerModeProvider: { box.isLowPower }
         )
+        prefs.menuBarIsQuiet = false
         let controller = MenuBarController(preferences: prefs, coordinator: coord)
         defer {
             coord.stop()
@@ -523,6 +525,7 @@ final class MenuBarControllerInteractionTests: XCTestCase {
             preferencesStore: prefs,
             lowPowerModeProvider: { true }
         )
+        prefs.menuBarIsQuiet = false
         let controller = MenuBarController(preferences: prefs, coordinator: coord)
         defer {
             coord.stop()

@@ -58,6 +58,7 @@ public final class MenuBarController: NSObject {
 
     /// Count of times dirty-checking bypassed AppKit button modifications.
     private var combinedVisualKey: String?
+    private(set) var quietItem: QuietItem?
     public private(set) var dirtyCheckBypassCount: Int = 0
 
     /// Resets mutation/bypass telemetry counters (primarily for tests).
@@ -127,6 +128,12 @@ public final class MenuBarController: NSObject {
     /// Identifier for the fallback status item displayed when all menu items are disabled.
     public static let fallbackStatusItemId = "app.istats.fallback"
 
+    /// Identifier for the quiet item, shown instead of the widgets when `menuBarIsQuiet` is on.
+    public static let quietStatusItemId = "app.istats.quiet"
+
+    /// Items that belong to the app as a whole rather than to one widget.
+    private static let appItemIds: Set<String> = [fallbackStatusItemId, combinedStatusItemId, quietStatusItemId]
+
     /// Identifier for the single item that holds every widget when `menuBarCombined` is on.
     public static let combinedStatusItemId = "app.istats.combined"
 
@@ -137,16 +144,20 @@ public final class MenuBarController: NSObject {
         let activeConfigs = preferences.activeMenuBarItems
         let activeIds = Set(activeConfigs.map(\.id))
 
+        if preferences.menuBarIsQuiet && !preferences.isSamplingPaused {
+            keepOnlyStatusItem(Self.quietStatusItemId)
+            updateQuietItem()
+            return
+        }
+
         if activeConfigs.isEmpty {
             // If a panel was shown on a category item, close it cleanly first
             if let current = currentlyShownButton, current.identifier?.rawValue != Self.fallbackStatusItemId {
                 hidePanel()
             }
             // Remove any leftover category status items
-            for (id, item) in statusItems where id != Self.fallbackStatusItemId {
-                NSStatusBar.system.removeStatusItem(item)
-                statusItems.removeValue(forKey: id)
-                previousRenderStates.removeValue(forKey: id)
+            for id in statusItems.keys where id != Self.fallbackStatusItemId {
+                removeStatusItem(id)
             }
 
             // Install or keep fallback status item with iStats app icon so user is never orphaned
@@ -184,11 +195,8 @@ public final class MenuBarController: NSObject {
             syncCombinedStatusItem()
             return
         }
-        if let combined = statusItems.removeValue(forKey: Self.combinedStatusItemId) {
-            if currentlyShownButton?.identifier?.rawValue == Self.combinedStatusItemId {
-                hidePanel()
-            }
-            NSStatusBar.system.removeStatusItem(combined)
+        for id in [Self.combinedStatusItemId, Self.quietStatusItemId] {
+            removeStatusItem(id)
         }
 
         // Active items exist: clean up fallback item if present
@@ -235,28 +243,33 @@ public final class MenuBarController: NSObject {
         }
     }
 
+    private func removeStatusItem(_ id: String) {
+        guard let item = statusItems.removeValue(forKey: id) else { return }
+        if currentlyShownButton?.identifier?.rawValue == id { hidePanel() }
+        NSStatusBar.system.removeStatusItem(item)
+        previousRenderStates.removeValue(forKey: id)
+    }
+
+    /// Removes every other status item, and creates this one if it is missing.
+    private func keepOnlyStatusItem(_ id: String) {
+        for other in statusItems.keys where other != id { removeStatusItem(other) }
+        guard statusItems[id] == nil else { return }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.identifier = NSUserInterfaceItemIdentifier(id)
+        }
+        statusItems[id] = item
+        combinedVisualKey = nil
+        quietItem = nil
+    }
+
     // MARK: - Combined Item
 
     private func syncCombinedStatusItem() {
-        for (id, item) in statusItems where id != Self.combinedStatusItemId {
-            if currentlyShownButton?.identifier?.rawValue == id {
-                hidePanel()
-            }
-            NSStatusBar.system.removeStatusItem(item)
-            statusItems.removeValue(forKey: id)
-            previousRenderStates.removeValue(forKey: id)
-        }
-        if statusItems[Self.combinedStatusItemId] == nil {
-            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            if let button = item.button {
-                button.target = self
-                button.action = #selector(statusItemClicked(_:))
-                button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-                button.identifier = NSUserInterfaceItemIdentifier(Self.combinedStatusItemId)
-            }
-            statusItems[Self.combinedStatusItemId] = item
-            combinedVisualKey = nil
-        }
+        keepOnlyStatusItem(Self.combinedStatusItemId)
         updateCombinedItem()
     }
 
@@ -307,6 +320,20 @@ public final class MenuBarController: NSObject {
         return composed
     }
 
+    // MARK: - Quiet Item
+
+    private func updateQuietItem() {
+        guard let button = statusItems[Self.quietStatusItemId]?.button else { return }
+        let next = QuietItem.make(coordinator: coordinator, preferences: preferences)
+        guard next != quietItem else { return }
+        quietItem = next
+        button.image = next.image(appearance: preferences.menuBarAppearance)
+        button.title = next.title
+        button.imagePosition = next.title.isEmpty ? .imageOnly : .imageLeading
+        button.toolTip = next.toolTip
+        button.setAccessibilityLabel(next.title.isEmpty ? next.toolTip : "iStats: \(next.title)")
+    }
+
     // MARK: - Cmd-Drag Detection
 
     private static let orderCheckDelay: TimeInterval = 0.6
@@ -343,7 +370,7 @@ public final class MenuBarController: NSObject {
     }
 
     private func checkOnScreenOrder() {
-        guard !preferences.menuBarCombined else { return }
+        guard !preferences.menuBarCombined, !preferences.menuBarIsQuiet else { return }
         let frames: [(id: String, frame: CGRect)] = preferences.activeMenuBarItems.compactMap { config in
             guard let window = statusItems[config.id]?.button?.window else { return nil }
             return (id: config.id, frame: window.frame)
@@ -368,7 +395,7 @@ public final class MenuBarController: NSObject {
             preferences.$enabledCategories.map { _ in () }.eraseToAnyPublisher(),
             preferences.$isSamplingPaused.map { _ in () }.eraseToAnyPublisher()
         )
-        .merge(with: preferences.$menuBarCombined.map { _ in () })
+        .merge(with: preferences.$menuBarCombined.map { _ in () }, preferences.$menuBarIsQuiet.map { _ in () })
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in
             self?.syncStatusItems()
@@ -385,6 +412,7 @@ public final class MenuBarController: NSObject {
         .sink { [weak self] _ in
             self?.previousRenderStates.removeAll()
             self?.combinedVisualKey = nil
+            self?.quietItem = nil
             self?.updateAllStatusItems()
         }
         .store(in: &cancellables)
@@ -458,6 +486,7 @@ public final class MenuBarController: NSObject {
         guard !pendingCategories.isEmpty else { return }
         let categories = pendingCategories
         pendingCategories.removeAll()
+        if updateSingleItem() { return }
         for config in preferences.activeMenuBarItems where categories.contains(config.category) {
             updateStatusItem(config: config)
         }
@@ -465,12 +494,22 @@ public final class MenuBarController: NSObject {
 
     // MARK: - Rendering & Updates
 
-    /// Updates all active status item representations.
-    public func updateAllStatusItems() {
+    /// Refreshes the quiet or combined item. Returns false when the menu bar holds separate widgets.
+    private func updateSingleItem() -> Bool {
+        if statusItems[Self.quietStatusItemId] != nil {
+            updateQuietItem()
+            return true
+        }
         if statusItems[Self.combinedStatusItemId] != nil {
             updateCombinedItem()
-            return
+            return true
         }
+        return false
+    }
+
+    /// Updates all active status item representations.
+    public func updateAllStatusItems() {
+        if updateSingleItem() { return }
         pendingCategories.removeAll()
         for config in preferences.activeMenuBarItems {
             updateStatusItem(config: config)
@@ -479,10 +518,7 @@ public final class MenuBarController: NSObject {
 
     /// Updates all active status items belonging to a specific metric category.
     public func updateItems(for category: MetricCategory) {
-        if statusItems[Self.combinedStatusItemId] != nil {
-            updateCombinedItem()
-            return
-        }
+        if updateSingleItem() { return }
         pendingCategories.remove(category)
         let matching = preferences.activeMenuBarItems.filter { $0.category == category }
         for config in matching {
@@ -557,7 +593,7 @@ public final class MenuBarController: NSObject {
     // MARK: - Panel Actions & Category Routing (ADR 0009)
 
     public func categoryForConfigId(_ rawId: String) -> MetricCategory? {
-        if rawId == Self.fallbackStatusItemId || rawId == Self.combinedStatusItemId { return nil }
+        if Self.appItemIds.contains(rawId) { return nil }
         if let item = preferences.menuBarItems.first(where: { $0.id == rawId }) {
             return item.category
         }
@@ -566,17 +602,20 @@ public final class MenuBarController: NSObject {
     }
 
     public func destinationForConfigId(_ rawId: String) -> PanelDestination {
-        if rawId == Self.fallbackStatusItemId || rawId == Self.combinedStatusItemId {
+        if rawId == Self.quietStatusItemId, let problem = quietItem?.problem {
+            return .category(problem.page)
+        }
+        if Self.appItemIds.contains(rawId) {
             return .overview
         }
         return .category((categoryForConfigId(rawId) ?? .cpu).page)
     }
 
     public func makePanelContentView(forConfigId rawId: String) -> AnyView {
-        if rawId == Self.fallbackStatusItemId || rawId == Self.combinedStatusItemId {
+        if Self.appItemIds.contains(rawId) {
             return AnyView(
                 PanelFactory.makePanelView(
-                    destination: .overview,
+                    destination: destinationForConfigId(rawId),
                     coordinator: coordinator,
                     preferences: preferences
                 )
@@ -643,7 +682,7 @@ public final class MenuBarController: NSObject {
     public func makeContextMenu(for button: NSStatusBarButton) -> NSMenu {
         let menu = NSMenu()
         let rawId = button.identifier?.rawValue
-        let isFallback = (rawId == nil || rawId == Self.fallbackStatusItemId || rawId == Self.combinedStatusItemId)
+        let isFallback = rawId.map(Self.appItemIds.contains) ?? true
         let category = rawId.flatMap { categoryForConfigId($0) }
         let hasBattery = coordinator.latestPower?.value.hasBattery ?? true
 

@@ -17,8 +17,8 @@ extension MenuBarIconRenderer {
         prefixColor1: NSColor? = nil,
         prefixColor2: NSColor? = nil
     ) -> NSImage {
-        let pFont = NSFont.systemFont(ofSize: 9.0, weight: .bold)
-        let vFont = NSFont.monospacedDigitSystemFont(ofSize: 9.0, weight: .bold)
+        let pFont = WidgetFont.prefix
+        let vFont = WidgetFont.smallDigits
 
         let pAttrs1: [NSAttributedString.Key: Any] = [
             .font: pFont,
@@ -105,8 +105,8 @@ extension MenuBarIconRenderer {
             return cached
         }
 
-        let pFont = NSFont.systemFont(ofSize: 9.0, weight: .bold)
-        let vFont = NSFont.monospacedDigitSystemFont(ofSize: 9.0, weight: .bold)
+        let pFont = WidgetFont.prefix
+        let vFont = WidgetFont.smallDigits
 
         let pAttrs1: [NSAttributedString.Key: Any] = [
             .font: pFont,

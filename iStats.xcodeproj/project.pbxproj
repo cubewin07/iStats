@@ -118,6 +118,7 @@
 		ACF36BFF4F9F6D8DA6D3B834 /* RingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF36BFF4F9F6D8DA6D3B834 /* RingsView.swift */; };
 		AC8B1763B70B03D6931A61B5 /* TimelineModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB8B1763B70B03D6931A61B5 /* TimelineModel.swift */; };
 		ACBBE649F9500083F5751F0C /* Ring.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBBE649F9500083F5751F0C /* Ring.swift */; };
+		AC37A74245579988E40813BF /* QuietItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB37A74245579988E40813BF /* QuietItem.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -263,6 +264,7 @@
 		ABF36BFF4F9F6D8DA6D3B834 /* RingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timeline/RingsView.swift; sourceTree = "<group>"; };
 		AB8B1763B70B03D6931A61B5 /* TimelineModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timeline/TimelineModel.swift; sourceTree = "<group>"; };
 		ABBBE649F9500083F5751F0C /* Ring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timeline/Ring.swift; sourceTree = "<group>"; };
+		AB37A74245579988E40813BF /* QuietItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBar/QuietItem.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -388,6 +390,7 @@
 				ABF36BFF4F9F6D8DA6D3B834 /* RingsView.swift */,
 				AB8B1763B70B03D6931A61B5 /* TimelineModel.swift */,
 				ABBBE649F9500083F5751F0C /* Ring.swift */,
+				AB37A74245579988E40813BF /* QuietItem.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -679,6 +682,7 @@
 				ACF36BFF4F9F6D8DA6D3B834 /* RingsView.swift in Sources */,
 				AC8B1763B70B03D6931A61B5 /* TimelineModel.swift in Sources */,
 				ACBBE649F9500083F5751F0C /* Ring.swift in Sources */,
+				AC37A74245579988E40813BF /* QuietItem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

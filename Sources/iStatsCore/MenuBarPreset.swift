@@ -2,7 +2,7 @@ import Foundation
 
 /// Hardware-aware starter presets for the menu bar (Task 9.8, used by onboarding in 9.11).
 public enum MenuBarPreset: String, CaseIterable, Identifiable, Codable, Sendable {
-    case minimal
+    case quiet
     case balanced
     case everything
 
@@ -11,7 +11,7 @@ public enum MenuBarPreset: String, CaseIterable, Identifiable, Codable, Sendable
     /// User-facing preset name.
     public var title: String {
         switch self {
-        case .minimal: return "Minimal"
+        case .quiet: return "Quiet"
         case .balanced: return "Balanced"
         case .everything: return "Everything"
         }
@@ -20,9 +20,9 @@ public enum MenuBarPreset: String, CaseIterable, Identifiable, Codable, Sendable
     /// Short description of the preset's footprint.
     public var summary: String {
         switch self {
-        case .minimal: return "Single CPU value indicator."
-        case .balanced: return "CPU bar, Memory bar, and Network throughput."
-        case .everything: return "One compact widget for each available hardware sensor."
+        case .quiet: return "One small CPU graph. It names a problem when there is one."
+        case .balanced: return "CPU, memory and network at a glance."
+        case .everything: return "One widget for each part of your Mac."
         }
     }
 
@@ -31,12 +31,8 @@ public enum MenuBarPreset: String, CaseIterable, Identifiable, Codable, Sendable
     /// Omits Battery widgets when `hasBattery == false` and Fan widgets when `hasFans == false`.
     public func configs(hasBattery: Bool = true, hasFans: Bool = true) -> [MenuBarItemConfig] {
         switch self {
-        case .minimal:
-            return [
-                MenuBarItemConfig(category: .cpu, style: .text)
-            ]
-
-        case .balanced:
+        // Quiet keeps the balanced widgets ready for when it is turned off.
+        case .quiet, .balanced:
             return MenuBarItemConfig.defaultConfigs()
 
         case .everything:

@@ -14,11 +14,8 @@ final class MenuBarPresetTests: XCTestCase {
         }
     }
 
-    func testMinimalIsSingleCPUValue() {
-        let configs = MenuBarPreset.minimal.configs(hasBattery: true, hasFans: true)
-        XCTAssertEqual(configs.count, 1)
-        XCTAssertEqual(configs.first?.category, .cpu)
-        XCTAssertEqual(configs.first?.style, .text)
+    func testQuietKeepsTheBalancedWidgetsReady() {
+        XCTAssertEqual(MenuBarPreset.quiet.configs(), MenuBarPreset.balanced.configs())
     }
 
     func testEverythingIsHardwareAware() {

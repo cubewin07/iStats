@@ -108,7 +108,7 @@ extension MenuBarIconRenderer {
                 }
             }
 
-            let font = NSFont.monospacedDigitSystemFont(ofSize: 10.0, weight: .bold)
+            let font = WidgetFont.fanDigits
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: font,
                 .foregroundColor: valColor
@@ -428,7 +428,7 @@ extension MenuBarIconRenderer {
 
         let size = NSSize(width: 20, height: 18)
         let image = NSImage(size: size, flipped: false) { _ in
-            let font = NSFont.systemFont(ofSize: 9.5, weight: .black)
+            let font = WidgetFont.led
 
             let drawBadge: (NSRect, String, CGFloat, Bool, NSColor) -> Void = { rect, letter, textX, active, activeFill in
                 let badge = NSBezierPath(roundedRect: rect, xRadius: 2.0, yRadius: 2.0)

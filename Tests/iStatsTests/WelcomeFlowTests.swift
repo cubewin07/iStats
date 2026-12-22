@@ -55,13 +55,14 @@ final class WelcomeFlowTests: XCTestCase {
                 XCTAssertTrue(prefs.hasCompletedOnboarding)
                 XCTAssertEqual(prefs.menuBarAppearance, .categoryColor)
                 XCTAssertEqual(prefs.menuBarItems, preset.configs(hasBattery: hasBattery, hasFans: hasFans))
+                XCTAssertEqual(prefs.menuBarIsQuiet, preset == .quiet)
                 XCTAssertTrue(launchCalls.isEmpty, "Launch at login must never be enabled silently during preset apply")
                 XCTAssertFalse(prefs.launchAtLogin)
             }
         }
     }
 
-    func testSkipAppliesBalancedPresetAndMarksOnboardingComplete() {
+    func testSkipLeavesAQuietMenuBarAndMarksOnboardingComplete() {
         let (defaults, prefs, coord, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }
 
@@ -85,7 +86,8 @@ final class WelcomeFlowTests: XCTestCase {
 
         XCTAssertTrue(completed)
         XCTAssertTrue(prefs.hasCompletedOnboarding)
-        XCTAssertEqual(prefs.menuBarItems, MenuBarPreset.balanced.configs(hasBattery: false, hasFans: false))
+        XCTAssertEqual(prefs.menuBarItems, MenuBarPreset.quiet.configs(hasBattery: false, hasFans: false))
+        XCTAssertTrue(prefs.menuBarIsQuiet)
         XCTAssertTrue(launchCalls.isEmpty, "Skipping onboarding must never touch SMAppService")
         XCTAssertFalse(prefs.launchAtLogin)
     }

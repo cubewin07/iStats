@@ -279,6 +279,7 @@ final class PanelControllerLifecycleTests: XCTestCase {
         let memItem = MenuBarItemConfig(category: .memory, style: .bar)
         prefs.menuBarItems = [cpuItem, memItem]
 
+        prefs.menuBarIsQuiet = false
         let menuController = MenuBarController(preferences: prefs, coordinator: coord)
         menuController.syncStatusItems()
 
@@ -341,6 +342,7 @@ final class PanelControllerLifecycleTests: XCTestCase {
         // 1. Pinned CPU panel WITHOUT Memory status item: swapToCategory(.memory) must still open .memory
         let cpuOnly = MenuBarItemConfig(category: .cpu, style: .text)
         prefs.menuBarItems = [cpuOnly]
+        prefs.menuBarIsQuiet = false
         let menuController1 = MenuBarController(preferences: prefs, coordinator: coord)
         guard let cpuButton = menuController1.statusItems[cpuOnly.id]?.button else {
             XCTFail("Expected CPU status button")
@@ -361,6 +363,7 @@ final class PanelControllerLifecycleTests: XCTestCase {
         let cpuItem = MenuBarItemConfig(category: .cpu, style: .text)
         let memoryItem = MenuBarItemConfig(category: .memory, style: .text)
         prefs.menuBarItems = [cpuItem, memoryItem]
+        prefs.menuBarIsQuiet = false
         let menuController2 = MenuBarController(preferences: prefs, coordinator: coord)
         guard let fanBtn2 = menuController2.statusItems[cpuItem.id]?.button,
               let thermalBtn2 = menuController2.statusItems[memoryItem.id]?.button else {

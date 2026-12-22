@@ -87,6 +87,21 @@ enum LaneReadout {
         }
     }
 
+    /// The few words the quiet menu bar item shows for a problem, such as "Memory 92%".
+    static func problemText(for category: MetricCategory, coordinator: MetricsCoordinator, preferences: PreferencesStore) -> String {
+        let title = LaneModel.title(for: category, hasBattery: coordinator.latestPower?.value.hasBattery ?? true)
+        switch category {
+        case .network:
+            return "No network"
+        case .memory:
+            return [title, gauge(for: .memory, coordinator: coordinator).map { percent($0 * 100) }].compactMap { $0 }.joined(separator: " ")
+        case .disk:
+            return [title, rowText(for: .disk, coordinator: coordinator, preferences: preferences)].compactMap { $0 }.joined(separator: " ")
+        default:
+            return [title, value(for: category, coordinator: coordinator, preferences: preferences)].compactMap { $0 }.joined(separator: " ")
+        }
+    }
+
     /// How full the metric's ring is, 0 to 1. Network has no maximum and so no ring.
     static func gauge(for category: MetricCategory, coordinator: MetricsCoordinator) -> Double? {
         if case .unavailable = coordinator.categoryAvailability[category] { return nil }

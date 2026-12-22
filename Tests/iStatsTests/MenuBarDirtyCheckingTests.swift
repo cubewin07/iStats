@@ -13,6 +13,7 @@ final class MenuBarDirtyCheckingTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
         let prefs = PreferencesStore(userDefaults: defaults)
         let coord = MetricsCoordinator(preferencesStore: prefs)
+        prefs.menuBarIsQuiet = false
         let controller = MenuBarController(preferences: prefs, coordinator: coord)
         return (defaults, prefs, coord, controller, suiteName)
     }

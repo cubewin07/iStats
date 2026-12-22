@@ -87,6 +87,7 @@ final class MenuBarDisplayTests: XCTestCase {
         let item2 = MenuBarItemConfig(category: .memory, style: .bar)
         prefs.menuBarItems = [item1, item2]
 
+        prefs.menuBarIsQuiet = false
         let controller = MenuBarController(preferences: prefs, coordinator: coord)
 
         // Verify both items created
@@ -136,6 +137,7 @@ final class MenuBarDisplayTests: XCTestCase {
         // Clear all items
         prefs.menuBarItems = []
 
+        prefs.menuBarIsQuiet = false
         let controller = MenuBarController(preferences: prefs, coordinator: coord)
 
         // Fallback status item should be installed
@@ -170,6 +172,7 @@ final class MenuBarDisplayTests: XCTestCase {
             MenuBarItemConfig(category: .cpu, style: .text),
             MenuBarItemConfig(category: .memory, style: .text),
         ]
+        prefs.menuBarIsQuiet = false
         let controller = MenuBarController(preferences: prefs, coordinator: MetricsCoordinator(preferencesStore: prefs))
         defer {
             for (_, item) in controller.statusItems { NSStatusBar.system.removeStatusItem(item) }

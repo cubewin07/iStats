@@ -25,7 +25,7 @@ extension MenuBarIconRenderer {
         let tColor = titleColor ?? NSColor.labelColor.withAlphaComponent(0.90)
         let vColor = valueColor ?? NSColor.labelColor
 
-        let titleFont = NSFont.systemFont(ofSize: 9.0, weight: .medium)
+        let titleFont = WidgetFont.title
         let tAttrs: [NSAttributedString.Key: Any] = [
             .font: titleFont,
             .foregroundColor: tColor,

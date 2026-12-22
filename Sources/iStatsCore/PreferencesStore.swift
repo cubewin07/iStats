@@ -43,6 +43,7 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         public static let menuBarAppearance = "iStats.menuBarAppearance"
         public static let networkInterfaceSelection = "iStats.networkInterfaceSelection"
         public static let menuBarCombined = "iStats.menuBarCombined"
+        public static let menuBarIsQuiet = "iStats.menuBarIsQuiet"
         public static let recordsAppHistory = "iStats.recordsAppHistory"
         public static let timelineRange = "iStats.timelineRange"
 
@@ -287,6 +288,11 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         didSet { userDefaults.set(menuBarCombined, forKey: Keys.menuBarCombined) }
     }
 
+    /// Shows one quiet item instead of the widgets: a CPU trace that names a problem when there is one.
+    @Published public var menuBarIsQuiet: Bool {
+        didSet { userDefaults.set(menuBarIsQuiet, forKey: Keys.menuBarIsQuiet) }
+    }
+
     /// Network interface to chart (BSD name such as "en0"); nil means automatic.
     @Published public var networkInterfaceSelection: String? {
         didSet { Self.setOptionalString(networkInterfaceSelection, forKey: Keys.networkInterfaceSelection, in: userDefaults) }
@@ -447,6 +453,9 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         // Schema v2 settings
         self.hasCompletedOnboarding = userDefaults.bool(forKey: Keys.hasCompletedOnboarding)
         self.menuBarCombined = userDefaults.bool(forKey: Keys.menuBarCombined)
+        // Existing users keep the widgets they set up; new installs start quiet.
+        self.menuBarIsQuiet = userDefaults.object(forKey: Keys.menuBarIsQuiet) as? Bool
+            ?? !userDefaults.bool(forKey: Keys.hasCompletedOnboarding)
         self.recordsAppHistory = userDefaults.object(forKey: Keys.recordsAppHistory) as? Bool ?? true
         self.timelineRange = userDefaults.string(forKey: Keys.timelineRange).flatMap(TimelineRange.init(rawValue:)) ?? .hour
         self.lastPanelDestination = userDefaults.string(forKey: Keys.lastPanelDestination)
@@ -634,12 +643,14 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
     ) {
         self.menuBarItems = preset.configs(hasBattery: hasBattery, hasFans: hasFans)
         self.menuBarAppearance = appearance
+        self.menuBarIsQuiet = preset == .quiet
         self.hasCompletedOnboarding = true
     }
 
-    /// Skips onboarding, applying the `.balanced` preset and marking onboarding complete (Task 9.11).
+    /// Skips onboarding, applying the `.quiet` preset and marking onboarding complete (Task 9.11).
     public func skipOnboarding(hasBattery: Bool = true, hasFans: Bool = true) {
-        self.menuBarItems = MenuBarPreset.balanced.configs(hasBattery: hasBattery, hasFans: hasFans)
+        self.menuBarItems = MenuBarPreset.quiet.configs(hasBattery: hasBattery, hasFans: hasFans)
+        self.menuBarIsQuiet = true
         self.hasCompletedOnboarding = true
     }
 
@@ -668,6 +679,7 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.lastSettingsSection = nil
         self.menuBarAppearance = .statusTint
         self.menuBarCombined = false
+        self.menuBarIsQuiet = true
         self.recordsAppHistory = true
         self.timelineRange = .hour
         self.networkInterfaceSelection = nil
