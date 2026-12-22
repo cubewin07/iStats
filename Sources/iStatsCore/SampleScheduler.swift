@@ -566,7 +566,7 @@ public actor SampleScheduler {
     ) -> MetricReading {
         let category = sampler.category
         do {
-            let output = try sampler.sample()
+            let output = try autoreleasepool { try sampler.sample() }
             return MetricReading.wrap(category: category, value: output, timestamp: timestamp)
         } catch let error as SamplerError {
             return wrapError(error, category: category, timestamp: timestamp, timeout: timeout)
@@ -601,7 +601,7 @@ public actor SampleScheduler {
         do {
             let output = try await withThrowingTaskGroup(of: Sendable.self) { group in
                 group.addTask {
-                    try sampler.sample()
+                    try autoreleasepool { try sampler.sample() }
                 }
                 group.addTask {
                     try await Task.sleep(nanoseconds: budgetNanos)

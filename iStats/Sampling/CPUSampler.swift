@@ -45,7 +45,7 @@ public struct HostProcessorInfoProvider: CPUInfoProvider {
         var processorInfoCount: mach_msg_type_number_t = 0
 
         let result = host_processor_info(
-            mach_host_self(),
+            HostPort.shared,
             PROCESSOR_CPU_LOAD_INFO,
             &processorCount,
             &processorInfo,

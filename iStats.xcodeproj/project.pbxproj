@@ -76,6 +76,7 @@
 		11000000000000000000001F /* PreferencesWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11000000000000000000001E /* PreferencesWindowController.swift */; };
 		110000000000000000000031 /* CPUSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000030 /* CPUSampler.swift */; };
 		110000000000000000000033 /* MemorySampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000032 /* MemorySampler.swift */; };
+		73079BE8B5BCBA3CE3DFDF30 /* HostPort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E7A3D2ED3D05B41467FECC /* HostPort.swift */; };
 		110000000000000000000035 /* MemoryPressureMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000034 /* MemoryPressureMonitor.swift */; };
 		110000000000000000000044 /* CPUSamplerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000043 /* CPUSamplerTests.swift */; };
 		11000000000000000000004A /* MemorySamplerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000049 /* MemorySamplerTests.swift */; };
@@ -254,6 +255,7 @@
 		11000000000000000000001E /* PreferencesWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindowController.swift; sourceTree = "<group>"; };
 		110000000000000000000030 /* CPUSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUSampler.swift; sourceTree = "<group>"; };
 		110000000000000000000032 /* MemorySampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemorySampler.swift; sourceTree = "<group>"; };
+		19E7A3D2ED3D05B41467FECC /* HostPort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostPort.swift; sourceTree = "<group>"; };
 		110000000000000000000034 /* MemoryPressureMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryPressureMonitor.swift; sourceTree = "<group>"; };
 		110000000000000000000041 /* iStatsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iStatsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		110000000000000000000043 /* CPUSamplerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUSamplerTests.swift; sourceTree = "<group>"; };
@@ -404,6 +406,7 @@
 			children = (
 				110000000000000000000030 /* CPUSampler.swift */,
 				110000000000000000000032 /* MemorySampler.swift */,
+				19E7A3D2ED3D05B41467FECC /* HostPort.swift */,
 				110000000000000000000034 /* MemoryPressureMonitor.swift */,
 				110000000000000000000070 /* NetworkSampler.swift */,
 				110000000000000000000230 /* NetworkConnectivityMonitor.swift */,
@@ -773,6 +776,7 @@
 				11000000000000000000001F /* PreferencesWindowController.swift in Sources */,
 				110000000000000000000031 /* CPUSampler.swift in Sources */,
 				110000000000000000000033 /* MemorySampler.swift in Sources */,
+				73079BE8B5BCBA3CE3DFDF30 /* HostPort.swift in Sources */,
 				110000000000000000000035 /* MemoryPressureMonitor.swift in Sources */,
 				110000000000000000000061 /* MetricsCoordinator.swift in Sources */,
 				110000000000000000000071 /* NetworkSampler.swift in Sources */,

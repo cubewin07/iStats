@@ -274,4 +274,18 @@ final class DiskSamplerTests: XCTestCase {
         XCTAssertLessThanOrEqual(health.availableSparePercent, 100)
     }
 
+    func testVolumeNameIsLookedUpOnceAMinute() {
+        let cache = VolumeNameCache(lifetime: 60)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var lookUps = 0
+        func name(after seconds: TimeInterval) -> String {
+            cache.name(for: "/Volumes/Backup", now: start.addingTimeInterval(seconds)) {
+                lookUps += 1
+                return "Backup \(lookUps)"
+            }
+        }
+        XCTAssertEqual(name(after: 0), "Backup 1")
+        XCTAssertEqual(name(after: 59), "Backup 1")
+        XCTAssertEqual(name(after: 61), "Backup 2")
+    }
 }
