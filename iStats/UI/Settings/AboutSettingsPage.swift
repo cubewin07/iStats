@@ -58,7 +58,9 @@ struct AboutSettingsPage: View {
             }
 
             SwiftUI.Section {
-                Text("Metrics stay in memory while iStats runs. Nothing is written to disk or sent over the network. Only your settings are saved.")
+                Text("Readings stay in memory while iStats runs. They are never written to disk or sent anywhere. Only your settings are saved.")
+                Text("iStats goes online for two things: asking GitHub for updates, which you can turn off in General, and opening an empty connection to 1.1.1.1 or 8.8.8.8 to check that you are online and measure latency.")
+                    .foregroundStyle(.secondary)
             } header: {
                 Text("Privacy")
             }
@@ -145,8 +147,8 @@ struct AboutSettingsPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Version \(update.version.description) is available")
                             .fontWeight(.medium)
-                        if let publishedAt = update.publishedAt {
-                            Text("Released \(publishedAt)")
+                        if let date = update.publishedAt.flatMap({ try? Date($0, strategy: .iso8601) }) {
+                            Text("Released \(date.formatted(date: .abbreviated, time: .omitted))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -216,8 +218,8 @@ struct AboutSettingsPage: View {
                 .buttonStyle(.borderedProminent)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Manual installation required")
-                    Text("The current app folder requires administrator permission. Drag the updated app to Applications.")
+                    Text("Install this update by hand")
+                    Text("iStats cannot replace itself where it is now. Quit it, then drag the updated app to Applications.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

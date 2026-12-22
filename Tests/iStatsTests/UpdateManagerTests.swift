@@ -210,6 +210,51 @@ final class UpdateManagerTests: XCTestCase {
         XCTAssertTrue(fetcher.receivedETags.isEmpty, "Should not fetch when auto-check is disabled")
     }
 
+    private func makeManager(_ results: [FeedFetchResult], current: AppVersion = AppVersion(major: 0, minor: 1, patch: 0)) -> UpdateManager {
+        UpdateManager(
+            preferencesStore: preferencesStore,
+            currentVersionProvider: { current },
+            targetAppURLProvider: { self.tempRoot.appendingPathComponent("iStats.app") },
+            feedFetcher: MockFeedFetcher(results: results),
+            downloader: MockDownloader(),
+            verifier: MockVerifier(stagedURL: tempRoot.appendingPathComponent("Staged/iStats.app")),
+            installer: MockInstaller(writable: true),
+            nowProvider: { Date(timeIntervalSince1970: 1_700_000_000) },
+            stagingRoot: tempRoot
+        )
+    }
+
+    func testAutomaticCheckAnnouncesEachVersionOnce() async {
+        let manager = makeManager([
+            .updated(makeRelease(tag: "v0.2.0"), etag: "a"),
+            .updated(makeRelease(tag: "v0.2.0"), etag: "a"),
+            .updated(makeRelease(tag: "v0.3.0"), etag: "b")
+        ])
+        var announced: [String] = []
+        manager.onUpdateFound = { announced.append($0.tagName) }
+        for _ in 0..<3 { await manager.checkForUpdates(isAutomatic: true) }
+        XCTAssertEqual(announced, ["v0.2.0", "v0.3.0"])
+        XCTAssertEqual(manager.pendingUpdate?.tagName, "v0.3.0")
+    }
+
+    func testAutomaticCheckKeepsADownloadedUpdate() async {
+        let manager = makeManager([.updated(makeRelease(tag: "v0.3.0"), etag: "b")])
+        await manager.downloadAndStage(makeUpdate())
+        guard case .readyToInstall = manager.state else { return XCTFail("Expected .readyToInstall, got \(manager.state)") }
+        await manager.checkForUpdates(isAutomatic: true)
+        XCTAssertEqual(manager.pendingUpdate?.tagName, "v0.2.0", "The download must survive a background check")
+        guard case .readyToInstall = manager.state else { return XCTFail("Expected .readyToInstall, got \(manager.state)") }
+    }
+
+    func testFailedAutomaticCheckKeepsAKnownUpdate() async {
+        // An empty 304 with no cached release makes the check fail.
+        let manager = makeManager([.updated(makeRelease(tag: "v0.2.0"), etag: "a"), .notModified, .notModified])
+        await manager.checkForUpdates(isAutomatic: true)
+        preferencesStore.lastCachedReleaseData = nil
+        await manager.checkForUpdates(isAutomatic: true)
+        XCTAssertEqual(manager.pendingUpdate?.tagName, "v0.2.0")
+    }
+
     func testInstallTransitionsToNeedsManualInstallWhenNotWritable() async {
         let stagedApp = tempRoot.appendingPathComponent("Staged/iStats.app", isDirectory: true)
         let downloader = MockDownloader(artifacts: DownloadedUpdateArtifacts(

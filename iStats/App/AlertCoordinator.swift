@@ -136,6 +136,23 @@ public final class AlertCoordinator: ObservableObject {
         case thermalHigh = "thermalHigh"
         case diskLow = "diskLow"
 
+        public static let notificationPrefix = "iStats.alert."
+
+        public var notificationIdentifier: String { Self.notificationPrefix + rawValue }
+
+        /// The category whose panel explains the alert with this notification identifier.
+        public static func category(forNotification identifier: String) -> MetricCategory? {
+            guard identifier.hasPrefix(notificationPrefix),
+                  let type = AlertType(rawValue: String(identifier.dropFirst(notificationPrefix.count))) else { return nil }
+            switch type {
+            case .cpuHigh: return .cpu
+            case .memoryPressure: return .memory
+            case .batteryLow, .batteryFull: return .power
+            case .thermalHigh: return .thermal
+            case .diskLow: return .disk
+            }
+        }
+
         public var kind: AlertKind {
             switch self {
             case .cpuHigh: return .cpu
@@ -364,7 +381,7 @@ public final class AlertCoordinator: ObservableObject {
         Task {
             do {
                 try await notificationManager.postNotification(
-                    identifier: "iStats.alert.\(type.rawValue)",
+                    identifier: type.notificationIdentifier,
                     title: title,
                     subtitle: "iStats Alert",
                     body: body
