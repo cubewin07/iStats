@@ -321,10 +321,10 @@ final class MetricsStoreTests: XCTestCase {
         let totalPoints = 900 * seriesCount
         let rawDataBytes = totalPoints * pointStride
 
-        // 16 bytes per point * 900 * 12 series = 172,800 bytes (~169 KB)
-        XCTAssertEqual(seriesCount, 12, "Expected 12 scalar series including powerChargePercent")
+        // 16 bytes per point * 900 * 14 series = 201,600 bytes (~197 KB)
+        XCTAssertEqual(seriesCount, 14, "Expected 14 scalar series including cpuTotal and memoryPressureRank")
         XCTAssertEqual(pointStride, 16, "ScalarPoint (Date + Double) stride must be exactly 16 bytes")
-        XCTAssertLessThanOrEqual(rawDataBytes, 175_000, "12 series of 900 points must fit within 175 KB")
+        XCTAssertLessThanOrEqual(rawDataBytes, 205_000, "14 series of 900 points must fit within 205 KB")
     }
 
     // MARK: - Timestamped & Bucketed Series + B8/B9 Fixes (Task 8.5.2)

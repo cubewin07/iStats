@@ -906,6 +906,8 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
     public let energyWatts: Double
     /// Share of one second the GPU spent on this process, 0...100.
     public let gpuPercent: Double
+    /// Path of the app bundle this entry stands for, if it is an app.
+    public let appPath: String?
 
     public init(
         pid: Int32,
@@ -915,7 +917,8 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
         memoryBytes: UInt64 = 0,
         diskBytesPerSec: Double = 0.0,
         energyWatts: Double = 0.0,
-        gpuPercent: Double = 0.0
+        gpuPercent: Double = 0.0,
+        appPath: String? = nil
     ) {
         self.pid = pid
         self.name = name
@@ -925,6 +928,7 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
         self.diskBytesPerSec = diskBytesPerSec
         self.energyWatts = energyWatts
         self.gpuPercent = gpuPercent
+        self.appPath = appPath
     }
 }
 

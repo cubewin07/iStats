@@ -31,6 +31,8 @@ public struct RawProcessSnapshot: Sendable, Equatable {
     /// Cumulative GPU time in nanoseconds.
     public let gpuTimeNs: UInt64
     public let timestamp: Date
+    /// Path of the outermost app bundle that contains the executable.
+    public let appPath: String?
 
     public init(
         pid: Int32,
@@ -41,8 +43,10 @@ public struct RawProcessSnapshot: Sendable, Equatable {
         diskBytes: UInt64 = 0,
         energyNanojoules: UInt64 = 0,
         timestamp: Date = Date(),
-        gpuTimeNs: UInt64 = 0
+        gpuTimeNs: UInt64 = 0,
+        appPath: String? = nil
     ) {
+        self.appPath = appPath
         self.pid = pid
         self.name = name
         self.bundleID = bundleID
@@ -124,7 +128,8 @@ public enum ProcessRanking {
                     memoryBytes: snap.physicalFootprintBytes,
                     diskBytesPerSec: diskRate,
                     energyWatts: watts,
-                    gpuPercent: gpu
+                    gpuPercent: gpu,
+                    appPath: snap.appPath
                 )
             )
         }
@@ -145,31 +150,43 @@ public enum ProcessRanking {
         )
     }
 
-    /// Folds helpers and XPC children into their parent app when they share a bundle ID.
+    /// Folds helpers and XPC children into their parent app when they live inside the same app
+    /// bundle, or share a bundle ID when the path is unknown.
     private static func grouped(_ items: [ProcessInfoItem]) -> [ProcessInfoItem] {
         var apps: [String: ProcessInfoItem] = [:]
         var rest: [ProcessInfoItem] = []
         for item in items {
-            guard let bundle = item.bundleID, !bundle.isEmpty else {
+            guard let key = item.appPath ?? item.bundleID, !key.isEmpty else {
                 rest.append(item)
                 continue
             }
-            guard let existing = apps[bundle] else {
-                apps[bundle] = item
+            guard let existing = apps[key] else {
+                apps[key] = item
                 continue
             }
-            apps[bundle] = ProcessInfoItem(
+            apps[key] = ProcessInfoItem(
                 pid: min(existing.pid, item.pid),
                 name: existing.name,
-                bundleID: bundle,
+                bundleID: existing.bundleID ?? item.bundleID,
                 cpuPercent: existing.cpuPercent + item.cpuPercent,
                 memoryBytes: existing.memoryBytes + item.memoryBytes,
                 diskBytesPerSec: existing.diskBytesPerSec + item.diskBytesPerSec,
                 energyWatts: existing.energyWatts + item.energyWatts,
-                gpuPercent: min(100, existing.gpuPercent + item.gpuPercent)
+                gpuPercent: min(100, existing.gpuPercent + item.gpuPercent),
+                appPath: existing.appPath ?? item.appPath
             )
         }
         return Array(apps.values) + rest
+    }
+
+    /// The outermost `.app` bundle in an executable path: helpers nested in an app belong to that app.
+    public static func outermostApp(inPath path: String) -> String? {
+        var kept: [Substring] = []
+        for part in path.split(separator: "/", omittingEmptySubsequences: false) {
+            kept.append(part)
+            if part.count > 4, part.hasSuffix(".app") { return kept.joined(separator: "/") }
+        }
+        return nil
     }
 
     /// Sorts and takes the top N items by the specified criterion.

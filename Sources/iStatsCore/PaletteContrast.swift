@@ -149,6 +149,10 @@ public enum PaletteContrast {
             }
         }
 
+        /// Timeline bars (ADR 0014): graphite while fine, warm only where there was a problem.
+        public static let trace            = (light: "#65717A", dark: "#7E8A93")
+        public static let traceProblem     = (light: "#B9501F", dark: "#E0703A")
+        public static let traceCritical    = (light: "#C4292F", dark: "#E5484D")
         public static let cpuSystem        = (light: "#C23B1E", dark: "#FF7A59")
         public static let cpuEfficiency    = (light: "#09749B", dark: "#38BDF8")
         public static let networkUpload    = (light: "#6D28D9", dark: "#A78BFA")

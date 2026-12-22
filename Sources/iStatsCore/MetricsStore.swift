@@ -15,7 +15,10 @@ public struct ScalarPoint: Sendable, Equatable, Codable {
 public enum ScalarSeriesKey: String, CaseIterable, Identifiable, Sendable, Codable {
     case cpuUser
     case cpuSystem
+    case cpuTotal
     case memoryUsedPercent
+    /// `StatusLevel.severityRank` of the kernel memory pressure.
+    case memoryPressureRank
     case gpuUtilization
     case thermalPeakCelsius
     case fanMaxRPM
@@ -30,8 +33,8 @@ public enum ScalarSeriesKey: String, CaseIterable, Identifiable, Sendable, Codab
 
     public var category: MetricCategory {
         switch self {
-        case .cpuUser, .cpuSystem: return .cpu
-        case .memoryUsedPercent: return .memory
+        case .cpuUser, .cpuSystem, .cpuTotal: return .cpu
+        case .memoryUsedPercent, .memoryPressureRank: return .memory
         case .gpuUtilization: return .gpu
         case .thermalPeakCelsius: return .thermal
         case .fanMaxRPM: return .fan
@@ -121,10 +124,13 @@ public struct MetricsStore: Sendable, Equatable {
         case .cpu(let s):
             record(.cpuUser, at: s.timestamp, s.value.user)
             record(.cpuSystem, at: s.timestamp, s.value.system)
+            record(.cpuTotal, at: s.timestamp, s.value.totalUsage)
         case .memory(let s):
             if s.value.total > 0 {
                 let ratio = (Double(s.value.used) / Double(s.value.total)) * 100.0
                 record(.memoryUsedPercent, at: s.timestamp, ratio)
+                let rank = StatusThresholds.memory(pressure: s.value.pressure).severityRank
+                record(.memoryPressureRank, at: s.timestamp, Double(rank))
             }
         case .gpu(let s):
             if let u = s.value.utilization {

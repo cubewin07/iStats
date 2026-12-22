@@ -43,6 +43,8 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         public static let menuBarAppearance = "iStats.menuBarAppearance"
         public static let networkInterfaceSelection = "iStats.networkInterfaceSelection"
         public static let menuBarCombined = "iStats.menuBarCombined"
+        public static let recordsAppHistory = "iStats.recordsAppHistory"
+        public static let timelineRange = "iStats.timelineRange"
 
         // Notification keys that are not part of an `AlertRule`
         public static let notificationsEnabled = "iStats.notificationsEnabled"
@@ -270,12 +272,22 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         didSet { userDefaults.set(menuBarAppearance.rawValue, forKey: Keys.menuBarAppearance) }
     }
 
-    /// Network interface to chart (BSD name such as "en0"); nil means automatic.
+    /// Whether the busiest apps are recorded in the background (in memory only, ADR 0014).
+    @Published public var recordsAppHistory: Bool {
+        didSet { userDefaults.set(recordsAppHistory, forKey: Keys.recordsAppHistory) }
+    }
+
+    /// How far back the timeline reaches.
+    @Published public var timelineRange: TimelineRange {
+        didSet { userDefaults.set(timelineRange.rawValue, forKey: Keys.timelineRange) }
+    }
+
     /// Draws every menu bar widget into one status item (for notched or crowded menu bars).
     @Published public var menuBarCombined: Bool {
         didSet { userDefaults.set(menuBarCombined, forKey: Keys.menuBarCombined) }
     }
 
+    /// Network interface to chart (BSD name such as "en0"); nil means automatic.
     @Published public var networkInterfaceSelection: String? {
         didSet { Self.setOptionalString(networkInterfaceSelection, forKey: Keys.networkInterfaceSelection, in: userDefaults) }
     }
@@ -435,6 +447,8 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         // Schema v2 settings
         self.hasCompletedOnboarding = userDefaults.bool(forKey: Keys.hasCompletedOnboarding)
         self.menuBarCombined = userDefaults.bool(forKey: Keys.menuBarCombined)
+        self.recordsAppHistory = userDefaults.object(forKey: Keys.recordsAppHistory) as? Bool ?? true
+        self.timelineRange = userDefaults.string(forKey: Keys.timelineRange).flatMap(TimelineRange.init(rawValue:)) ?? .hour
         self.lastPanelDestination = userDefaults.string(forKey: Keys.lastPanelDestination)
             .flatMap(PanelDestination.init(storageKey:)) ?? .overview
         self.lastSettingsSection = userDefaults.string(forKey: Keys.lastSettingsSection)
@@ -654,6 +668,8 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.lastSettingsSection = nil
         self.menuBarAppearance = .statusTint
         self.menuBarCombined = false
+        self.recordsAppHistory = true
+        self.timelineRange = .hour
         self.networkInterfaceSelection = nil
 
         self.automaticallyChecksForUpdates = true
