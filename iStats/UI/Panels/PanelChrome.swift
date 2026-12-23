@@ -75,8 +75,11 @@ public struct PanelChrome {
     public var hasBattery: Bool
     public var refreshInterval: TimeInterval
     public var enabledCategories: Set<MetricCategory>
+    /// The user's alerts going on now, for any category.
+    public var alerts: [AlertRecord] = []
     public var onSelectDestination: ((PanelDestination) -> Void)?
     public var onTogglePause: (() -> Void)?
+    public var onDismissAlert: ((AlertKind) -> Void)?
     public var onPinToggle: (() -> Void)?
     public var onClosePinned: (() -> Void)?
     public var onOpenSettings: (() -> Void)?
@@ -97,8 +100,10 @@ public struct PanelChrome {
         hasBattery: Bool = true,
         refreshInterval: TimeInterval = 2.0,
         enabledCategories: Set<MetricCategory> = Set(MetricCategory.allCases),
+        alerts: [AlertRecord] = [],
         onSelectDestination: ((PanelDestination) -> Void)? = nil,
         onTogglePause: (() -> Void)? = nil,
+        onDismissAlert: ((AlertKind) -> Void)? = nil,
         onPinToggle: (() -> Void)? = nil,
         onClosePinned: (() -> Void)? = nil,
         onOpenSettings: (() -> Void)? = nil,
@@ -118,8 +123,10 @@ public struct PanelChrome {
         self.hasBattery = hasBattery
         self.refreshInterval = refreshInterval
         self.enabledCategories = enabledCategories
+        self.alerts = alerts
         self.onSelectDestination = onSelectDestination
         self.onTogglePause = onTogglePause
+        self.onDismissAlert = onDismissAlert
         self.onPinToggle = onPinToggle
         self.onClosePinned = onClosePinned
         self.onOpenSettings = onOpenSettings
@@ -141,8 +148,10 @@ public struct PanelChrome {
         hasBattery: Bool = true,
         refreshInterval: TimeInterval = 2.0,
         enabledCategories: Set<MetricCategory> = Set(MetricCategory.allCases),
+        alerts: [AlertRecord] = [],
         onSelectDestination: ((PanelDestination) -> Void)? = nil,
         onTogglePause: (() -> Void)? = nil,
+        onDismissAlert: ((AlertKind) -> Void)? = nil,
         onPinToggle: (() -> Void)? = nil,
         onClosePinned: (() -> Void)? = nil,
         onOpenSettings: (() -> Void)? = nil,
@@ -163,8 +172,10 @@ public struct PanelChrome {
             hasBattery: hasBattery,
             refreshInterval: refreshInterval,
             enabledCategories: enabledCategories,
+            alerts: alerts,
             onSelectDestination: onSelectDestination,
             onTogglePause: onTogglePause,
+            onDismissAlert: onDismissAlert,
             onPinToggle: onPinToggle,
             onClosePinned: onClosePinned,
             onOpenSettings: onOpenSettings,
@@ -206,6 +217,8 @@ public struct PanelHeaderStrip: View {
     public let hasBattery: Bool
     public let isPinned: Bool
     public let isPaused: Bool
+    /// Categories marked with a dot because one of the user's alerts is going on.
+    public let alertLevels: [MetricCategory: StatusLevel]
     public let onSelectDestination: (PanelDestination) -> Void
     public let onTogglePin: () -> Void
     public let onClose: () -> Void
@@ -229,6 +242,7 @@ public struct PanelHeaderStrip: View {
         hasBattery: Bool,
         isPinned: Bool,
         isPaused: Bool,
+        alerts: [AlertRecord] = [],
         onSelectDestination: @escaping (PanelDestination) -> Void,
         onTogglePin: @escaping () -> Void,
         onClose: @escaping () -> Void,
@@ -243,6 +257,7 @@ public struct PanelHeaderStrip: View {
         self.hasBattery = hasBattery
         self.isPinned = isPinned
         self.isPaused = isPaused
+        self.alertLevels = Dictionary(alerts.map { ($0.kind.category, $0.kind.severity) }, uniquingKeysWith: max)
         self.onSelectDestination = onSelectDestination
         self.onTogglePin = onTogglePin
         self.onClose = onClose
@@ -324,6 +339,8 @@ public struct PanelHeaderStrip: View {
         let itemTint = tint(for: item)
         let title = label(for: item)
         let highContrast = (colorSchemeContrast == .increased)
+        // Good news, such as a full battery, needs no dot.
+        let alertLevel = item.category.flatMap { alertLevels[$0] }.flatMap { $0.isQuiet ? nil : $0 }
 
         return Button {
             if !isActive {
@@ -348,6 +365,14 @@ public struct PanelHeaderStrip: View {
                             }
                         }
                 )
+                .overlay(alignment: .topTrailing) {
+                    if let alertLevel {
+                        Circle()
+                            .fill(CategoryPalette.statusColor(for: alertLevel))
+                            .frame(width: 6, height: 6)
+                            .offset(x: -3, y: 3)
+                    }
+                }
                 .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
@@ -358,6 +383,7 @@ public struct PanelHeaderStrip: View {
         }
         .help("\(title) (⌘\(shortcutIndex))")
         .accessibilityLabel(title)
+        .accessibilityValue(alertLevel == nil ? "" : "Alert")
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 

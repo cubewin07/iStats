@@ -219,6 +219,7 @@ public struct CategorySettingsView: View {
                     Spacer()
                     Button("Turn On") {
                         store.notificationsEnabled = true
+                        NotificationManager.shared.requestAuthorizationIfNeeded()
                     }
                     .controlSize(.small)
                 }

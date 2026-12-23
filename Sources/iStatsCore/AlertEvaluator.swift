@@ -10,12 +10,22 @@ public enum AlertDecision: Equatable, Sendable {
 /// Per-rule evaluation state tracked across samples.
 public struct AlertRuleState: Equatable, Sendable {
     public var pendingSince: Date?
+    /// When the condition began, while it is still going on. Unlike `lastFired`, this ignores the
+    /// cooldown, so the panel can show a problem whose banner is being held back.
+    public var activeSince: Date?
     public var lastFired: Date?
     public var armed: Bool
     public var lastEvaluated: Date?
 
-    public init(pendingSince: Date? = nil, lastFired: Date? = nil, armed: Bool = true, lastEvaluated: Date? = nil) {
+    public init(
+        pendingSince: Date? = nil,
+        activeSince: Date? = nil,
+        lastFired: Date? = nil,
+        armed: Bool = true,
+        lastEvaluated: Date? = nil
+    ) {
         self.pendingSince = pendingSince
+        self.activeSince = activeSince
         self.lastFired = lastFired
         self.armed = armed
         self.lastEvaluated = lastEvaluated
@@ -47,6 +57,13 @@ public struct AlertEvaluator: Equatable, Sendable {
         } else {
             states.removeAll()
         }
+    }
+
+    /// Forgets the running condition because nobody is measuring it, or its limit changed.
+    /// Arming and cooldown stay, so picking it up again cannot repeat the banner.
+    public mutating func suspend(kind: AlertKind) {
+        states[kind]?.pendingSince = nil
+        states[kind]?.activeSince = nil
     }
 
     /// Clears cooldown timestamps while keeping arm/pending state intact.
@@ -98,12 +115,14 @@ public struct AlertEvaluator: Equatable, Sendable {
 
         guard rule.enabled else {
             current.pendingSince = nil
+            current.activeSince = nil
             current.armed = true
             return .none
         }
 
         guard let value, value.isFinite else {
             current.pendingSince = nil
+            current.activeSince = nil
             return .none
         }
 
@@ -114,18 +133,32 @@ public struct AlertEvaluator: Equatable, Sendable {
         if let pendingSince = current.pendingSince, now < pendingSince {
             current.pendingSince = now
         }
+        if let activeSince = current.activeSince, now < activeSince {
+            current.activeSince = now
+        }
+
+        let triggered = rule.isTriggered(by: value)
 
         if !current.armed {
             current.pendingSince = nil
             if Self.isRearmed(rule: rule, value: value) {
                 current.armed = true
+                current.activeSince = nil
                 return .clear
+            }
+            // Measured again after `suspend` or an unavailable reading, and still past the limit.
+            if triggered && current.activeSince == nil {
+                current.activeSince = now
             }
             return .none
         }
 
-        guard rule.isTriggered(by: value) else {
+        guard triggered else {
             current.pendingSince = nil
+            if current.activeSince != nil && Self.isRearmed(rule: rule, value: value) {
+                current.activeSince = nil
+                return .clear
+            }
             return .none
         }
 
@@ -136,6 +169,7 @@ public struct AlertEvaluator: Equatable, Sendable {
         guard sustained >= max(0, rule.sustainSeconds) else {
             return .none
         }
+        current.activeSince = current.activeSince ?? pendingSince
 
         if let lastFired = current.lastFired,
            now.timeIntervalSince(lastFired) < max(0, rule.cooldownSeconds) {

@@ -173,6 +173,10 @@ public final class MetricsCoordinator: ObservableObject {
     /// Live availability status per metric category.
     @Published public private(set) var categoryAvailability: [MetricCategory: Availability] = [:]
 
+    /// Alerts going on now and recent ones, written by `AlertCoordinator`. It changes only when an alert
+    /// begins, ends or is hidden, not on every reading.
+    @Published public private(set) var alertLog = AlertLog()
+
     /// Whether the coordinator is actively sampling.
     @Published public private(set) var isRunning: Bool = false
 
@@ -466,6 +470,26 @@ public final class MetricsCoordinator: ObservableObject {
         case .gpu:
             self.latestGPU = store.latestGPU()
         }
+    }
+
+    // MARK: - Alerts
+
+    func activateAlert(_ kind: AlertKind, since: Date, isNewAlert: Bool, condition: String, detail: String) {
+        alertLog.activate(kind, since: since, isNewAlert: isNewAlert, condition: condition, detail: detail)
+    }
+
+    func endAlert(_ kind: AlertKind, at date: Date = Date()) {
+        guard alertLog.isActive(kind) else { return }
+        alertLog.end(kind, at: date)
+    }
+
+    /// Hides an alert from the panel until it is raised again.
+    public func dismissAlert(_ kind: AlertKind) {
+        alertLog.dismiss(kind)
+    }
+
+    public func clearEndedAlerts() {
+        alertLog.removeEnded()
     }
 
     // MARK: - Preferences Synchronization
