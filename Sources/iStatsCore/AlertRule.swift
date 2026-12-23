@@ -11,6 +11,41 @@ public enum AlertKind: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// The category whose readings raise this alert and whose panel explains it.
+    public var category: MetricCategory {
+        switch self {
+        case .cpu: return .cpu
+        case .memory: return .memory
+        case .batteryLow, .batteryFull: return .power
+        case .temperature: return .thermal
+        case .disk: return .disk
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .cpu: return "High CPU Usage"
+        case .memory: return "Memory Pressure"
+        case .batteryLow: return "Low Battery"
+        case .batteryFull: return "Battery Fully Charged"
+        case .temperature: return "High Temperature"
+        case .disk: return "Low Disk Space"
+        }
+    }
+
+    /// A full battery is good news, not a problem.
+    public var severity: StatusLevel {
+        self == .batteryFull ? .fine : .warning
+    }
+
+    /// Whether the time since it began says anything useful. A disk stays full for weeks.
+    var showsDuration: Bool {
+        switch self {
+        case .cpu, .memory, .temperature: return true
+        case .batteryLow, .batteryFull, .disk: return false
+        }
+    }
+
     /// Allowed threshold range for this kind (the legacy slider bounds).
     public var thresholdRange: ClosedRange<Double> {
         switch self {
@@ -93,6 +128,28 @@ public struct AlertRule: Codable, Hashable, Sendable, Identifiable {
         copy.sustainSeconds = max(sustainSeconds, 0)
         copy.cooldownSeconds = max(cooldownSeconds, Self.minCooldownSeconds)
         return copy
+    }
+
+    /// Whether both rules watch for the same condition. Sustain and cooldown only affect timing.
+    public func hasSameCondition(as other: AlertRule) -> Bool {
+        kind == other.kind && threshold == other.threshold && comparison == other.comparison && target == other.target
+    }
+
+    /// The condition in a few words, such as "CPU above 90%".
+    public func conditionText(
+        temperatureUnit: Units.TemperatureUnit = .celsius,
+        criticalMemoryOnly: Bool = false
+    ) -> String {
+        let percent = "\(Int(threshold.rounded()))%"
+        switch kind {
+        case .cpu: return "CPU above \(percent)"
+        case .memory: return criticalMemoryOnly ? "Memory pressure critical" : "Memory running low"
+        case .batteryLow: return "Battery at \(percent) or less"
+        case .batteryFull: return "Battery full, ready to unplug"
+        case .temperature:
+            return "Above \(Units.formatTemperature(threshold, unit: temperatureUnit, fractionDigits: 0))"
+        case .disk: return "Disk more than \(percent) full"
+        }
     }
 
     /// Whether `value` satisfies this rule's comparison against its threshold.

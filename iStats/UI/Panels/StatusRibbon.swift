@@ -67,26 +67,31 @@ public struct InlineStatusChip: View {
     }
 }
 
-/// Severity-tinted actionable alert strip reserved for actionable states such as paused sampling or explicit action buttons (Task 8.5.6b / ADR 0010).
+/// Severity-tinted strip for states that need attention: paused sampling, warnings and the user's own alerts (Task 8.5.6b / ADR 0010).
 public struct StatusRibbon: View {
     public let status: StatusLevel
     public let message: String
     public var actionTitle: String?
     public var action: (() -> Void)?
+    /// Shows a small close button when set.
+    public var onDismiss: (() -> Void)?
 
     @State private var isActionHovered: Bool = false
+    @State private var isDismissHovered: Bool = false
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     public init(
         status: StatusLevel,
         message: String,
         actionTitle: String? = nil,
-        action: (() -> Void)? = nil
+        action: (() -> Void)? = nil,
+        onDismiss: (() -> Void)? = nil
     ) {
         self.status = status
         self.message = message
         self.actionTitle = actionTitle
         self.action = action
+        self.onDismiss = onDismiss
     }
 
     public var body: some View {
@@ -110,6 +115,7 @@ public struct StatusRibbon: View {
                 Button(action: action) {
                     Text(title)
                         .font(Instrument.Typography.eyebrow)
+                        .fixedSize()
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2.5)
                         .background(
@@ -124,6 +130,20 @@ public struct StatusRibbon: View {
                         isActionHovered = hovering
                     }
                 }
+            }
+
+            if let onDismiss {
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(Instrument.Typography.icon(Instrument.Icon.small, weight: .semibold))
+                        .foregroundStyle(isDismissHovered ? .primary : .secondary)
+                        .frame(width: 18, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { isDismissHovered = $0 }
+                .help("Hide until the next alert")
+                .accessibilityLabel("Hide alert")
             }
         }
         .padding(.horizontal, 10)

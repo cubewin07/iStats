@@ -168,4 +168,51 @@ final class AlertEvaluatorTests: XCTestCase {
         XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0), .none)
         XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0.addingTimeInterval(69)), .fire)
     }
+
+    // MARK: - Conditions Going On
+
+    func testActiveSinceSpansTheSustainWindowUntilRecovery() {
+        var evaluator = AlertEvaluator()
+        let rule = AlertRule(kind: .cpu, enabled: true, threshold: 90, sustainSeconds: 10, cooldownSeconds: 300)
+        _ = evaluator.evaluate(rule: rule, value: 95, now: t0)
+        XCTAssertNil(evaluator.state(for: .cpu).activeSince)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0.addingTimeInterval(10)), .fire)
+        XCTAssertEqual(evaluator.state(for: .cpu).activeSince, t0)
+        // Inside the hysteresis band it is still going on.
+        _ = evaluator.evaluate(rule: rule, value: 88, now: t0.addingTimeInterval(20))
+        XCTAssertEqual(evaluator.state(for: .cpu).activeSince, t0)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 80, now: t0.addingTimeInterval(30)), .clear)
+        XCTAssertNil(evaluator.state(for: .cpu).activeSince)
+    }
+
+    func testConditionIsActiveWhileCooldownHoldsItsBannerBack() {
+        var evaluator = AlertEvaluator()
+        let rule = AlertRule(kind: .cpu, enabled: true, threshold: 90, sustainSeconds: 0, cooldownSeconds: 300)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0), .fire)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 50, now: t0.addingTimeInterval(10)), .clear)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0.addingTimeInterval(20)), .none)
+        XCTAssertEqual(evaluator.state(for: .cpu).activeSince, t0.addingTimeInterval(20))
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 50, now: t0.addingTimeInterval(30)), .clear)
+        XCTAssertNil(evaluator.state(for: .cpu).activeSince)
+    }
+
+    func testSuspendForgetsTheConditionButNotTheBanner() {
+        var evaluator = AlertEvaluator()
+        let rule = AlertRule(kind: .disk, enabled: true, threshold: 90, sustainSeconds: 0, cooldownSeconds: 30)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0), .fire)
+        evaluator.suspend(kind: .disk)
+        XCTAssertNil(evaluator.state(for: .disk).activeSince)
+        // Far past the cooldown: the same full disk is active again without a second banner.
+        let later = t0.addingTimeInterval(3_600)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: later), .none)
+        XCTAssertEqual(evaluator.state(for: .disk).activeSince, later)
+    }
+
+    func testUnavailableReadingEndsTheCondition() {
+        var evaluator = AlertEvaluator()
+        let rule = AlertRule(kind: .disk, enabled: true, threshold: 90, sustainSeconds: 0, cooldownSeconds: 30)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: 95, now: t0), .fire)
+        XCTAssertEqual(evaluator.evaluate(rule: rule, value: nil, now: t0.addingTimeInterval(5)), .none)
+        XCTAssertNil(evaluator.state(for: .disk).activeSince)
+    }
 }

@@ -23,6 +23,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
 
     @Published public private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
     @Published public private(set) var isAuthorized: Bool = false
+    private var activationObserver: AnyCancellable?
 
     /// Determines whether the process is executing inside a bundled macOS application (.app).
     public static var isRunningInRealAppBundle: Bool {
@@ -54,9 +55,21 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
             return
         }
         center.delegate = self
+        // The user may come back from allowing or blocking iStats in System Settings.
+        activationObserver = NotificationCenter.default
+            .publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                Task { @MainActor in await self?.refreshAuthorizationStatus() }
+            }
         Task {
             await refreshAuthorizationStatus()
         }
+    }
+
+    /// Asks for permission the first time an alert is turned on. macOS shows its question only once.
+    public func requestAuthorizationIfNeeded() {
+        guard authorizationStatus == .notDetermined else { return }
+        Task { await requestAuthorization() }
     }
 
     /// Queries the current authorization status from `UNUserNotificationCenter`.
@@ -64,15 +77,20 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
     public func refreshAuthorizationStatus() async -> UNAuthorizationStatus {
         guard let center = self.center else {
             // In unbundled mode, permissions are handled by system scripting/terminal
-            self.authorizationStatus = .authorized
-            self.isAuthorized = true
+            setStatus(.authorized)
             return .authorized
         }
         let settings = await center.notificationSettings()
         let status = settings.authorizationStatus
-        self.authorizationStatus = status
-        self.isAuthorized = (status == .authorized || status == .provisional)
+        setStatus(status)
         return status
+    }
+
+    /// Publishes only real changes, so checking often does not redraw Settings.
+    private func setStatus(_ status: UNAuthorizationStatus) {
+        let allowed = status == .authorized || status == .provisional
+        if authorizationStatus != status { authorizationStatus = status }
+        if isAuthorized != allowed { isAuthorized = allowed }
     }
 
     /// Requests user authorization to display alert banners, play sounds, and badge the app.
@@ -82,8 +100,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
     public func requestAuthorization(options: UNAuthorizationOptions = [.alert, .sound, .badge]) async -> Bool {
         guard let center = self.center else {
             logger.info("Running in unbundled environment: notifications will post via system banner fallback.")
-            self.authorizationStatus = .authorized
-            self.isAuthorized = true
+            setStatus(.authorized)
             return true
         }
         do {
@@ -109,6 +126,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
     ///   - subtitle: Optional subtitle for additional context.
     ///   - body: Informational body text.
     ///   - sound: The sound to play when delivering the notification (default: `.default`).
+    ///   - threadIdentifier: Notifications that share one are grouped in Notification Center.
     ///   - userInfo: Optional custom dictionary payload.
     public func postNotification(
         identifier: String = UUID().uuidString,
@@ -116,6 +134,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
         subtitle: String? = nil,
         body: String,
         sound: UNNotificationSound? = .default,
+        threadIdentifier: String = "",
         userInfo: [AnyHashable: Any] = [:]
     ) async throws {
         if let center = self.center {
@@ -128,6 +147,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
             if let sound = sound {
                 content.sound = sound
             }
+            content.threadIdentifier = threadIdentifier
             content.userInfo = userInfo
 
             let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)

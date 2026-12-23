@@ -70,9 +70,11 @@ public struct PowerPanel: View {
                 hasBattery: hasBattery,
                 refreshInterval: preferences.refreshInterval,
                 enabledCategories: preferences.enabledCategories,
+                alerts: coordinator.alertLog.visible,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
                 },
+                onDismissAlert: { coordinator.dismissAlert($0) },
                 onPinToggle: {
                     PanelController.shared.togglePin(for: .power)
                 }
