@@ -29,6 +29,17 @@ final class ThermalSamplerTests: XCTestCase {
 
     // MARK: - Unit Tests
 
+    func testChipHotSpotKeysAreNotLabelledAsMemory() {
+        let hotSpots = HostThermalInfoProvider.candidateSensors
+            .filter { ["TCMb", "TCMz"].contains($0.key) }
+            .map { SensorReading(name: $0.label, celsius: 100) }
+        XCTAssertEqual(hotSpots.count, 2)
+        for sensor in hotSpots {
+            XCTAssertNil(ThermalSensorClassifier.classify(sensor), sensor.name)
+            XCTAssertTrue(ThermalSensorClassifier.isHotSpot(sensor), sensor.name)
+        }
+    }
+
     func testThermalSamplerCategory() {
         let sampler = ThermalSampler(provider: MockThermalInfoProvider())
         XCTAssertEqual(sampler.category, .thermal)

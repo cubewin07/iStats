@@ -282,14 +282,18 @@ public enum StatusThresholds {
     }
 
     /// Temperature panel status: the worse of macOS's thermal pressure and the worst single part.
+    /// Chip hot spots are left to macOS's thermal pressure.
     public static func temperaturePanel(sample: ThermalSample, hasBattery: Bool = true) -> ThermalAssessment {
-        let pressureLevel = sample.pressure.map(thermalPressure) ?? .fine
-        var level = pressureLevel
+        let judged = ThermalSample(
+            sensors: sample.sensors.filter { !ThermalSensorClassifier.isHotSpot($0) },
+            pressure: sample.pressure
+        )
+        var level = sample.pressure.map(thermalPressure) ?? .fine
         var hotPart: ThermalAssessment.Part?
         // `.peak` covers unnamed sensors. It goes last, so a named part wins a tie.
         let sources = MetricSource.allCases.filter { $0 != .peak && ($0 != .battery || hasBattery) } + [.peak]
         for source in sources {
-            guard let celsius = ThermalSensorClassifier.peakCelsius(in: sample, for: source) else { continue }
+            guard let celsius = ThermalSensorClassifier.peakCelsius(in: judged, for: source) else { continue }
             let partLevel = temperaturePanelPart(celsius: celsius, source: source)
             if partLevel > level {
                 level = partLevel

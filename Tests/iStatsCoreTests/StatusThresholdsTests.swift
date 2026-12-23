@@ -172,6 +172,15 @@ final class StatusThresholdsTests: XCTestCase {
         XCTAssertEqual(StatusThresholds.temperaturePanel(sample: thermal([], nil)).level, .fine)
     }
 
+    func testChipHotSpotsAreLeftToThermalPressure() {
+        let sensors: [(String, Double)] = [("CPU", 71), ("SoC Hot Spot B", 108.8)]
+        XCTAssertEqual(StatusThresholds.temperaturePanel(sample: thermal(sensors, .nominal)), ThermalAssessment(level: .fine, hotPart: nil))
+        XCTAssertEqual(StatusThresholds.temperaturePanel(sample: thermal(sensors, .serious)), ThermalAssessment(level: .warning, hotPart: nil))
+        // A hot spot does not hide a part that really is too hot.
+        let hotCPU = StatusThresholds.temperaturePanel(sample: thermal([("CPU", 99), ("SoC Hot Spot B", 108.8)], .nominal))
+        XCTAssertEqual(hotCPU.hotPart, ThermalAssessment.Part(source: .cpu, celsius: 99))
+    }
+
     func testUnnamedHotSensorIsStillReported() {
         let result = StatusThresholds.temperaturePanel(sample: thermal([("CPU", 60), ("Airflow Left", 88)]))
         XCTAssertEqual(result.hotPart, ThermalAssessment.Part(source: .peak, celsius: 88))
