@@ -197,6 +197,13 @@ public final class PanelController: NSObject, ObservableObject {
         installDismissalMonitorsIfNeeded()
     }
 
+    /// Ties the open panel to another status item without moving it. Resuming replaces the items.
+    func reanchor(to button: NSStatusBarButton, itemID: String) {
+        guard currentDestination != nil else { return }
+        currentButton = button
+        currentItemID = itemID
+    }
+
     public func close(immediately: Bool = false) {
         guard let panel = transientPanel else { return }
 
