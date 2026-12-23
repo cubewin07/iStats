@@ -345,7 +345,7 @@ public struct PanelScaffold<Content: View>: View {
                 hasBattery: chrome.hasBattery,
                 isPaused: chrome.isPaused,
                 isPinned: effectiveIsPinned,
-                refreshInterval: chrome.refreshInterval,
+                footerFact: chrome.footerFact,
                 onTogglePause: chrome.onTogglePause,
                 onOpenSettings: {
                     openSettings()
@@ -362,7 +362,7 @@ public struct PanelScaffold<Content: View>: View {
                                     footerFrame: proxy.frame(in: .named("PanelScaffoldProbe")),
                                     footerStatusText: PanelFooterCaption.text(
                                         isPaused: chrome.isPaused,
-                                        refreshInterval: chrome.refreshInterval
+                                        fact: chrome.footerFact
                                     )
                                 )
                             )

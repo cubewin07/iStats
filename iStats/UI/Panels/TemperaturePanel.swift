@@ -106,7 +106,7 @@ public struct TemperaturePanel: View {
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .thermal),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: coordinator.footerFact(for: .thermal, on: selectedTab, preferences: preferences),
                 enabledCategories: preferences.enabledCategories,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()

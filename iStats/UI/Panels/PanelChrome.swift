@@ -74,7 +74,8 @@ public struct PanelChrome {
     public var isLowPowerModeActive: Bool
     public var isPinned: Bool
     public var hasBattery: Bool
-    public var refreshInterval: TimeInterval
+    /// Shown in the middle of the footer.
+    public var footerFact: String?
     public var enabledCategories: Set<MetricCategory>
     public var onSelectDestination: ((PanelDestination) -> Void)?
     public var onTogglePause: (() -> Void)?
@@ -97,7 +98,7 @@ public struct PanelChrome {
         isLowPowerModeActive: Bool = false,
         isPinned: Bool = false,
         hasBattery: Bool = true,
-        refreshInterval: TimeInterval = 2.0,
+        footerFact: String? = nil,
         enabledCategories: Set<MetricCategory> = Set(MetricCategory.allCases),
         onSelectDestination: ((PanelDestination) -> Void)? = nil,
         onTogglePause: (() -> Void)? = nil,
@@ -119,7 +120,7 @@ public struct PanelChrome {
         self.isLowPowerModeActive = isLowPowerModeActive
         self.isPinned = isPinned
         self.hasBattery = hasBattery
-        self.refreshInterval = refreshInterval
+        self.footerFact = footerFact
         self.enabledCategories = enabledCategories
         self.onSelectDestination = onSelectDestination
         self.onTogglePause = onTogglePause
@@ -143,7 +144,7 @@ public struct PanelChrome {
         isLowPowerModeActive: Bool = false,
         isPinned: Bool = false,
         hasBattery: Bool = true,
-        refreshInterval: TimeInterval = 2.0,
+        footerFact: String? = nil,
         enabledCategories: Set<MetricCategory> = Set(MetricCategory.allCases),
         onSelectDestination: ((PanelDestination) -> Void)? = nil,
         onTogglePause: (() -> Void)? = nil,
@@ -166,7 +167,7 @@ public struct PanelChrome {
             isLowPowerModeActive: isLowPowerModeActive,
             isPinned: isPinned,
             hasBattery: hasBattery,
-            refreshInterval: refreshInterval,
+            footerFact: footerFact,
             enabledCategories: enabledCategories,
             onSelectDestination: onSelectDestination,
             onTogglePause: onTogglePause,
@@ -583,13 +584,42 @@ public struct PanelTitleRow: View {
 
 // MARK: - 24 pt Slim Footer
 
-/// 24 pt footer: contextual quick action leading, update cadence or Paused center, pause & Settings trailing.
+extension MetricsCoordinator {
+    /// The footer fact for a category page, or nil when that page already shows the value.
+    func footerFact(for category: MetricCategory, on page: PopoverTab, preferences: PreferencesStore) -> String? {
+        guard PanelFooterFact.isShown(for: category, on: page) else { return nil }
+        switch category {
+        case .cpu:
+            return PanelFooterFact.cpu(latestCPU?.value)
+        case .memory:
+            return PanelFooterFact.memory(latestMemory?.value, standard: preferences.byteUnitStandard)
+        case .gpu:
+            return PanelFooterFact.gpu(latestGPU?.value, standard: preferences.byteUnitStandard)
+        case .thermal:
+            return PanelFooterFact.thermal(hourPeakCelsius: hourPeak(of: .thermalPeakCelsius), unit: preferences.temperatureUnit)
+        case .fan:
+            return PanelFooterFact.fan(hourPeakRPM: hourPeak(of: .fanMaxRPM))
+        case .network:
+            return PanelFooterFact.network(latestNetwork?.value)
+        case .disk:
+            return PanelFooterFact.disk(latestDisk?.value)
+        case .power:
+            return PanelFooterFact.power(latestPower?.value)
+        }
+    }
+
+    private func hourPeak(of key: ScalarSeriesKey) -> Double? {
+        bucketedScalarHistory(for: key, duration: 3_600, bucketWidth: 60).map(\.max).max()
+    }
+}
+
+/// 24 pt footer: contextual quick action leading, one category fact or Paused center, pause & Settings trailing.
 public struct PanelFooterBar: View {
     public let destination: PanelDestination
     public let hasBattery: Bool
     public let isPaused: Bool
     public let isPinned: Bool
-    public let refreshInterval: TimeInterval
+    public let footerFact: String?
     public let onTogglePause: (() -> Void)?
     public let onOpenSettings: () -> Void
 
@@ -602,7 +632,7 @@ public struct PanelFooterBar: View {
         hasBattery: Bool,
         isPaused: Bool,
         isPinned: Bool,
-        refreshInterval: TimeInterval,
+        footerFact: String?,
         onTogglePause: (() -> Void)?,
         onOpenSettings: @escaping () -> Void
     ) {
@@ -610,13 +640,13 @@ public struct PanelFooterBar: View {
         self.hasBattery = hasBattery
         self.isPaused = isPaused
         self.isPinned = isPinned
-        self.refreshInterval = refreshInterval
+        self.footerFact = footerFact
         self.onTogglePause = onTogglePause
         self.onOpenSettings = onOpenSettings
     }
 
-    public var statusCaption: String {
-        PanelFooterCaption.text(isPaused: isPaused, refreshInterval: refreshInterval)
+    public var statusCaption: String? {
+        PanelFooterCaption.text(isPaused: isPaused, fact: footerFact)
     }
 
     public var body: some View {
@@ -652,13 +682,15 @@ public struct PanelFooterBar: View {
 
                 Spacer(minLength: 4)
 
-                Text(statusCaption)
-                    .font(Instrument.Typography.caption.monospacedDigit())
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                if let statusCaption {
+                    Text(statusCaption)
+                        .font(Instrument.Typography.caption.monospacedDigit())
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
 
-                Spacer(minLength: 4)
+                    Spacer(minLength: 4)
+                }
 
                 HStack(spacing: Instrument.Space.xxs) {
                     if let pauseAction = onTogglePause {

@@ -214,17 +214,86 @@ public struct PanelEmptyState: Sendable, Equatable {
     }
 }
 
-/// Footer centre caption.
+/// Footer centre caption: "Paused", or one fact about the category that the page does not already show.
 public enum PanelFooterCaption {
-    public static func text(isPaused: Bool, refreshInterval: TimeInterval) -> String {
-        if isPaused { return "Paused" }
-        let seconds: String
-        if refreshInterval.rounded() == refreshInterval {
-            seconds = String(Int(refreshInterval))
-        } else {
-            seconds = String(format: "%.1f", refreshInterval)
+    public static func text(isPaused: Bool, fact: String?) -> String? {
+        isPaused ? "Paused" : fact
+    }
+}
+
+/// The footer fact of each popover. Every function returns nil when the reading is missing.
+public enum PanelFooterFact {
+    /// Whether `category` may show its fact on `page` without repeating a value from that page.
+    public static func isShown(for category: MetricCategory, on page: PopoverTab) -> Bool {
+        switch category {
+        case .memory:
+            return true
+        case .thermal, .fan:
+            // History has its own maximum.
+            return page != .history
+        case .cpu, .gpu, .network, .disk, .power:
+            // Details lists the same reading.
+            return page != .detail
         }
-        return "Updated · every \(seconds) s"
+    }
+
+    public static func overview(network: NetworkSample?) -> String? {
+        guard let health = network?.connectionHealth, !health.isProbing else { return nil }
+        switch health.status {
+        case .connected:
+            guard let latency = health.latencyMs, latency.isFinite else { return "Online" }
+            return String(format: "Online · %.0f ms", latency)
+        case .degraded:
+            return "Bad connection"
+        case .disconnected:
+            return "Offline"
+        }
+    }
+
+    public static func cpu(_ sample: CPUSample?) -> String? {
+        sample?.loadAverage.map { String(format: "Load %.2f", $0.oneMinute) }
+    }
+
+    public static func memory(_ sample: MemorySample?, standard: Units.ByteUnitStandard) -> String? {
+        guard let sample, sample.total > sample.used else { return nil }
+        return "\(Units.formatBytes(sample.total - sample.used, standard: standard, fractionDigits: 1)) available"
+    }
+
+    public static func gpu(_ sample: GPUSample?, standard: Units.ByteUnitStandard) -> String? {
+        guard let bytes = sample?.allocatedMemory ?? sample?.memoryUsed, bytes > 0 else { return nil }
+        return "Memory \(Units.formatBytes(bytes, standard: standard, fractionDigits: 1))"
+    }
+
+    public static func thermal(hourPeakCelsius: Double?, unit: Units.TemperatureUnit) -> String? {
+        guard let peak = hourPeakCelsius, peak.isFinite, peak > 0 else { return nil }
+        return "1h peak \(Units.formatTemperature(peak, unit: unit, fractionDigits: 0))"
+    }
+
+    public static func fan(hourPeakRPM: Double?) -> String? {
+        guard let peak = hourPeakRPM, peak.isFinite, peak >= 1 else { return nil }
+        return "1h peak \(Units.groupedCount(Int(peak.rounded()))) RPM"
+    }
+
+    /// Wi-Fi signal, or the router address on a wired link.
+    public static func network(_ sample: NetworkSample?) -> String? {
+        guard let sample, sample.connectionHealth?.status != .disconnected else { return nil }
+        if sample.primaryType == .wifi, let rating = sample.wifiDetails?.qualityRating {
+            return "\(rating) signal"
+        }
+        return sample.gatewayIPv4.map { "Router \($0)" }
+    }
+
+    public static func disk(_ sample: DiskSample?) -> String? {
+        sample?.health.map { "SSD \($0.percentageUsed)% worn" }
+    }
+
+    /// Battery health, or the accessory with the lowest charge on a Mac without a battery.
+    public static func power(_ sample: PowerSample?) -> String? {
+        guard let sample else { return nil }
+        if sample.hasBattery {
+            return sample.healthPercentage.map { String(format: "Health %.0f%%", min(100, $0)) }
+        }
+        return sample.accessories.min { $0.percent < $1.percent }.map { "\($0.name) \($0.percent)%" }
     }
 }
 

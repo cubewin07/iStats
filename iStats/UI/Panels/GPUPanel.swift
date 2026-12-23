@@ -75,7 +75,7 @@ public struct GPUPanel: View {
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .gpu),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: coordinator.footerFact(for: .gpu, on: selectedTab, preferences: preferences),
                 enabledCategories: preferences.enabledCategories,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()

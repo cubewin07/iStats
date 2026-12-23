@@ -23,6 +23,7 @@ Two full redesigns (branch `feature/quiet-redesign`, ADRs 0013 to 0015) were rej
 10. Status items are named after their widget. Unnamed items made macOS restore positions by creation number, so the widgets changed places at every launch. A new order from Settings recreates the items under new names; Cmd-drag still works as before.
 11. A value appears once per page. The thermal spectrum, the fan sliders, the GPU engine bars and the storage legend repeated numbers already on screen, so they are gone.
 12. Overview names the busiest apps, and Temperature and Fans list them as the likely cause. The process sampler therefore also runs while one of those three is open.
+13. The footer no longer says "Updated · every 2 s" (ADR 0011). It shows one fact per popover: connection and latency, load, available memory, GPU memory, the hour's peak temperature or fan speed, Wi-Fi signal, SSD wear, battery health. It is blank on a page that already lists that value, and still says "Paused" when paused.
 
 ## Consequences
 

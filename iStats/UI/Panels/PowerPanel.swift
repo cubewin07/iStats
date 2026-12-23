@@ -69,7 +69,7 @@ public struct PowerPanel: View {
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .power),
                 hasBattery: hasBattery,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: coordinator.footerFact(for: .power, on: selectedTab, preferences: preferences),
                 enabledCategories: preferences.enabledCategories,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()

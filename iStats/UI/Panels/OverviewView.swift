@@ -146,7 +146,7 @@ public struct OverviewView: View {
                 hasBattery: hasBattery,
                 isPaused: coordinator.isSamplingPaused,
                 isPinned: isPinned,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: PanelFooterFact.overview(network: coordinator.latestNetwork?.value),
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
                 },

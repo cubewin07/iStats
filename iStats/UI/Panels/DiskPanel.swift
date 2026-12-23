@@ -65,7 +65,7 @@ public struct DiskPanel: View {
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .disk),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: coordinator.footerFact(for: .disk, on: selectedTab, preferences: preferences),
                 enabledCategories: preferences.enabledCategories,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
