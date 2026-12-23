@@ -124,3 +124,16 @@ Following code inspection of the shipped Phase 8 popover path (`docs/handoffs/08
    - **`8.5.6a` (Shell Lifecycle & Sizing):** Fixes `B1–B6`, `A10`, and `A11` (`MetricPanel` persistent hosting view with `sizingOptions = []` and `EmptyView()` close teardown, single `PanelContentHeightKey` preference height channel, `NSHostingController.sizeThatFits(in:)` pre-open sizing, single `ScrollView` across all tabs, close/show transition generation guard + status-item hit-test exclusion, visible pinned-panel guard, removal of cross-view `matchedGeometryEffect`, animated pin/unpin). **Lands first before `8.5.1–8.5.5`.**
    - **`8.5.6b` (Header v2, Text `PageSwitcher` & Inline Status Chip):** Retains its dependency on `8.5.4`, `8.5.5`, and `8.5.6a`, landing in Stage 3 alongside `8.5.7` Kit v2.
 
+---
+
+## Amendment (2026-12-24): Motion Without Redrawing the Panel (issue #27)
+
+An open panel used 25 to 32% of a core while its readings changed. The chart maths was a small part of that. SwiftUI updates the whole panel for every frame of any animation inside it, and both `TimelineView(.animation)` and `withAnimation` do so at the display's full rate.
+
+1. **Endless motion runs in Core Animation** (`Kit/LayerMotion.swift`): the turbine and the dashes of the power flow. The window server moves the layers, and the app does nothing per frame.
+2. **Bars and rings glide in Core Animation too** (`GlidingBar`, `GlidingRing`), with the durations of `MotionMath.valueDuration`.
+3. **Numbers change at once.** Rolling digits alone took about 10% of a core on the CPU panel and 29% on a History page. This replaces the rolling numerals of ADR 0009.
+4. **The chart draws from a timer** (`FrameTicker`): 15 times a second, 10 when pinned and not in use, 5 for ranges over 90 seconds. It stops while the display sleeps.
+5. **The dark-mode glow is three wider, fainter strokes** instead of a blurred layer.
+
+New motion inside a panel should use a layer, or be short and caused by the user. `PanelRenderTests.testOpenPanelCost` measures it.

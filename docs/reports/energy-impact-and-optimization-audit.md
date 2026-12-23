@@ -289,3 +289,31 @@ $ xcodebuild -project iStats.xcodeproj -scheme iStatsApp -configuration Debug bu
 
 **Total Active Test Suite:** **435 passed tests**, **0 failures**.
 
+---
+
+## 8. Open Panels (issue #27, 2026-12-24)
+
+App CPU with a panel open, in percent of one core. Release build, 4 seconds per panel, readings that change every second, motion policy `full`, made-up data. Both versions ran one after the other on the same Mac.
+
+| Panel | Before | After |
+| :--- | ---: | ---: |
+| CPU | 31.2 | 3.3 |
+| Network | 30.8 | 3.1 |
+| Network, History page | 32.4 | 3.7 |
+| Fans | 24.9 | 1.4 |
+| Battery, charging | 29.6 | 1.0 |
+
+The other panels were measured only after the change: Overview 1.6, Memory 1.0, GPU 1.2, Disk 1.2, Temperature 1.5.
+
+What this does not cover:
+
+- **Sampling.** The benchmark feeds readings straight to the panel, so the cost of reading the sensors is not included.
+- **The glass background.** An open glass panel costs about 23 points of WindowServer GPU time even when it is empty and nothing behind it moves, against under 1 for `NSVisualEffectView`. Using glass is a design decision (ADR 0009) and was left alone.
+- **Battery drain.** It was not measured.
+
+Measure again with a release build:
+
+```
+swift build --build-tests -c release -Xswiftc -enable-testing --scratch-path /tmp/istats-bench
+ISTATS_PANEL_BENCH=4 xcrun xctest -XCTest iStatsTests.PanelRenderTests/testOpenPanelCost /tmp/istats-bench/release/iStatsTests.xctest
+```

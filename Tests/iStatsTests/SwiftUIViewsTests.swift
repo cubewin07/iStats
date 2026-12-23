@@ -529,8 +529,10 @@ final class SwiftUIViewsTests: XCTestCase {
         )
         XCTAssertNil(flatPath)
 
-        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false), 1.0 / 60.0, accuracy: 1e-9)
-        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: true), 1.0 / 30.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false), 1.0 / 15.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: true), 1.0 / 10.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false, windowDuration: 60), 1.0 / 15.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false, windowDuration: 300), 1.0 / 5.0, accuracy: 1e-9)
     }
 
     func testLiveChartVerticalInsetPreventsHeadBeadClipping() {

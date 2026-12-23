@@ -118,7 +118,6 @@ public struct TopConsumersModule: View {
     /// The panel showing the list, when it is not the CPU panel.
     public let tintCategory: MetricCategory?
 
-    @Environment(\.motionPolicy) private var motionPolicy
 
     public init(
         criterion: ProcessSortCriterion,
@@ -164,7 +163,6 @@ public struct TopConsumersModule: View {
             }
             // The list keeps its height, so the panel does not jump as apps come and go.
             .frame(height: Self.listHeight(rows: rowCount), alignment: .top)
-            .animation(motionPolicy == .frozen ? nil : Motion.smooth, value: rows.map(\.pid))
         }
     }
 
@@ -194,12 +192,7 @@ public struct TopConsumersModule: View {
         .frame(height: 20)
         // Bar as long as the app's share of the busiest one, so the list also reads as a chart.
         .background(alignment: .leading) {
-            GeometryReader { proxy in
-                RoundedRectangle(cornerRadius: Instrument.Radius.chip, style: .continuous)
-                    .fill(tint.opacity(0.14))
-                    .frame(width: max(24, proxy.size.width * CGFloat(min(1, max(0, share)))))
-                    .animation(motionPolicy == .frozen ? nil : Motion.smooth, value: share)
-            }
+            GlidingBar(progress: max(0.006, min(1, share)), minimumLength: 24, colors: [tint.opacity(0.14)], cornerRadius: Instrument.Radius.chip)
             .padding(.horizontal, -Instrument.Space.xs)
             .padding(.vertical, -Instrument.Space.xxs)
         }
@@ -217,7 +210,6 @@ public struct TopConsumersModule: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .transition(.opacity)
     }
 
     private var tint: Color {

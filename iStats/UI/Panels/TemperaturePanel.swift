@@ -304,8 +304,7 @@ public struct TemperaturePanel: View {
                     } else {
                         ThermalSourceRows(
                             sources: derived.rankedSources,
-                            unit: preferences.temperatureUnit,
-                            interval: preferences.refreshInterval
+                            unit: preferences.temperatureUnit
                         )
                     }
                 }
@@ -507,7 +506,6 @@ struct SubsystemPeak: Identifiable {
 /// The whole 30 to 110 °C scale in faint color, lit up to the current temperature.
 private struct HeatScaleBar: View {
     let progress: Double
-    let interval: TimeInterval
 
     var body: some View {
         GeometryReader { proxy in
@@ -517,7 +515,6 @@ private struct HeatScaleBar: View {
                     .mask(alignment: .leading) {
                         Capsule()
                             .frame(width: max(6, proxy.size.width * CGFloat(progress)))
-                            .easedProgress(progress, interval: interval)
                     }
             }
         }
@@ -529,7 +526,6 @@ private struct HeatScaleBar: View {
 struct ThermalSourceRows: View {
     let sources: [SubsystemPeak]
     let unit: Units.TemperatureUnit
-    let interval: TimeInterval
 
     var body: some View {
         let hasHotPart = sources.contains { !$0.level.isQuiet }
@@ -541,7 +537,7 @@ struct ThermalSourceRows: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 68, alignment: .leading)
                         .lineLimit(1)
-                    HeatScaleBar(progress: max(0.02, min(1, (item.peak - 30) / 80)), interval: interval)
+                    HeatScaleBar(progress: max(0.02, min(1, (item.peak - 30) / 80)))
                     if hasHotPart {
                         // Every row keeps the slot, so the bars stay the same length.
                         Image(systemName: item.level.symbolNameFilled)

@@ -56,6 +56,7 @@
 		1100000000000000000001C3 /* GPUPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C2 /* GPUPanel.swift */; };
 		1100000000000000000001C5 /* TemperaturePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C4 /* TemperaturePanel.swift */; };
 		1100000000000000000001C7 /* TurbineShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C6 /* TurbineShape.swift */; };
+		2B0E59478B009DD86B1FD8B6 /* LayerMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEC82DA554B6943A82FEB466 /* LayerMotion.swift */; };
 		1100000000000000000001C9 /* FanPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001C8 /* FanPanel.swift */; };
 		1100000000000000000001CB /* SignalBarsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001CA /* SignalBarsView.swift */; };
 		1100000000000000000001CD /* NetworkPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001CC /* NetworkPanel.swift */; };
@@ -124,6 +125,7 @@
 		110000000000000000000127 /* MenuBarGeometryInvarianceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000126 /* MenuBarGeometryInvarianceTests.swift */; };
 		110000000000000000000129 /* MenuBarControllerInteractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000128 /* MenuBarControllerInteractionTests.swift */; };
 		11000000000000000000012B /* SwiftUIViewsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11000000000000000000012A /* SwiftUIViewsTests.swift */; };
+		644AF659A113947C9CBECBAB /* LayerMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30AEC3C375BA5355CC4F1516 /* LayerMotionTests.swift */; };
 		990000000000000000000010 /* SettingsWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99000000000000000000000F /* SettingsWindowTests.swift */; };
 		110000000000000000000131 /* AppleSMCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000130 /* AppleSMCClient.swift */; };
 		110000000000000000000133 /* PersistentSMCAndHardwareCachingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000132 /* PersistentSMCAndHardwareCachingTests.swift */; };
@@ -235,6 +237,7 @@
 		1100000000000000000001C2 /* GPUPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/GPUPanel.swift; sourceTree = "<group>"; };
 		1100000000000000000001C4 /* TemperaturePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/TemperaturePanel.swift; sourceTree = "<group>"; };
 		1100000000000000000001C6 /* TurbineShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/TurbineShape.swift; sourceTree = "<group>"; };
+		BEC82DA554B6943A82FEB466 /* LayerMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/LayerMotion.swift; sourceTree = "<group>"; };
 		1100000000000000000001C8 /* FanPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/FanPanel.swift; sourceTree = "<group>"; };
 		1100000000000000000001CA /* SignalBarsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Kit/SignalBarsView.swift; sourceTree = "<group>"; };
 		1100000000000000000001CC /* NetworkPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/NetworkPanel.swift; sourceTree = "<group>"; };
@@ -303,6 +306,7 @@
 		110000000000000000000126 /* MenuBarGeometryInvarianceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarGeometryInvarianceTests.swift; sourceTree = "<group>"; };
 		110000000000000000000128 /* MenuBarControllerInteractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarControllerInteractionTests.swift; sourceTree = "<group>"; };
 		11000000000000000000012A /* SwiftUIViewsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIViewsTests.swift; sourceTree = "<group>"; };
+		30AEC3C375BA5355CC4F1516 /* LayerMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayerMotionTests.swift; sourceTree = "<group>"; };
 		99000000000000000000000F /* SettingsWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowTests.swift; sourceTree = "<group>"; };
 		110000000000000000000130 /* AppleSMCClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSMCClient.swift; sourceTree = "<group>"; };
 		110000000000000000000132 /* PersistentSMCAndHardwareCachingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentSMCAndHardwareCachingTests.swift; sourceTree = "<group>"; };
@@ -465,6 +469,7 @@
 				1100000000000000000001C2 /* GPUPanel.swift */,
 				1100000000000000000001C4 /* TemperaturePanel.swift */,
 				1100000000000000000001C6 /* TurbineShape.swift */,
+				BEC82DA554B6943A82FEB466 /* LayerMotion.swift */,
 				1100000000000000000001C8 /* FanPanel.swift */,
 				1100000000000000000001CA /* SignalBarsView.swift */,
 				110000000000000000000232 /* ConnectionStatusGridView.swift */,
@@ -543,6 +548,7 @@
 				110000000000000000000126 /* MenuBarGeometryInvarianceTests.swift */,
 				110000000000000000000128 /* MenuBarControllerInteractionTests.swift */,
 				11000000000000000000012A /* SwiftUIViewsTests.swift */,
+				30AEC3C375BA5355CC4F1516 /* LayerMotionTests.swift */,
 				99000000000000000000000F /* SettingsWindowTests.swift */,
 				110000000000000000000132 /* PersistentSMCAndHardwareCachingTests.swift */,
 				110000000000000000000134 /* MenuBarDirtyCheckingTests.swift */,
@@ -760,6 +766,7 @@
 				1100000000000000000001C3 /* GPUPanel.swift in Sources */,
 				1100000000000000000001C5 /* TemperaturePanel.swift in Sources */,
 				1100000000000000000001C7 /* TurbineShape.swift in Sources */,
+				2B0E59478B009DD86B1FD8B6 /* LayerMotion.swift in Sources */,
 				1100000000000000000001C9 /* FanPanel.swift in Sources */,
 				1100000000000000000001CB /* SignalBarsView.swift in Sources */,
 				110000000000000000000233 /* ConnectionStatusGridView.swift in Sources */,
@@ -843,6 +850,7 @@
 				110000000000000000000127 /* MenuBarGeometryInvarianceTests.swift in Sources */,
 				110000000000000000000129 /* MenuBarControllerInteractionTests.swift in Sources */,
 				11000000000000000000012B /* SwiftUIViewsTests.swift in Sources */,
+				644AF659A113947C9CBECBAB /* LayerMotionTests.swift in Sources */,
 				990000000000000000000010 /* SettingsWindowTests.swift in Sources */,
 				110000000000000000000133 /* PersistentSMCAndHardwareCachingTests.swift in Sources */,
 				110000000000000000000135 /* MenuBarDirtyCheckingTests.swift in Sources */,

@@ -17,7 +17,6 @@ public struct RingData: Identifiable, Sendable {
 
 /// 1–3 concentric rings with round caps and inset tracks (ADR 0009 / Task 8.5).
 public struct RingStack: View {
-    @Environment(\.motionPolicy) private var motionPolicy
 
     public let rings: [RingData]
     public var size: CGFloat
@@ -50,15 +49,8 @@ public struct RingStack: View {
                         .frame(width: radius * 2.0, height: radius * 2.0)
 
                     // Value Arc
-                    Circle()
-                        .trim(from: 0.0, to: CGFloat(ring.fraction))
-                        .stroke(
-                            ring.color,
-                            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
+                    GlidingRing(fraction: ring.fraction, color: ring.color, lineWidth: ringWidth)
                         .frame(width: radius * 2.0, height: radius * 2.0)
-                        .animation(motionPolicy == .full ? Motion.smooth : nil, value: ring.fraction)
                 }
             }
         }
