@@ -225,6 +225,7 @@ public struct OverviewTileModel: Identifiable, Equatable, Sendable {
                 symbolName: symbolName,
                 spark: history,
                 availability: effectiveAvailability,
+                hasBattery: hasBattery,
                 units: units
             )
 
@@ -374,6 +375,7 @@ public struct OverviewTileModel: Identifiable, Equatable, Sendable {
         symbolName: String,
         spark: [Double],
         availability: Availability?,
+        hasBattery: Bool,
         units: OverviewUnitPreferences
     ) -> OverviewTileModel {
         guard let peakC = sample.peakTemperatureCelsius, peakC.isFinite else {
@@ -393,10 +395,10 @@ public struct OverviewTileModel: Identifiable, Equatable, Sendable {
         }
 
         let displayed = units.temperatureUnit == .fahrenheit ? Units.celsiusToFahrenheit(peakC) : peakC
-        let status = StatusThresholds.temperature(
-            celsius: peakC,
-            source: .peak,
-            pressure: sample.pressure
+        // The battery or storage can be too hot while the peak is still ordinary, and the panel then warns.
+        let status = max(
+            StatusThresholds.temperature(celsius: peakC, source: .peak, pressure: sample.pressure),
+            StatusThresholds.temperaturePanel(sample: sample, hasBattery: hasBattery).level
         )
         return OverviewTileModel(
             category: .thermal,
@@ -435,10 +437,7 @@ public struct OverviewTileModel: Identifiable, Equatable, Sendable {
         }
 
         let maxRPM = max(0, sample.fans.map(\.rpm).max() ?? 0)
-        let status = sample.fans.reduce(StatusLevel.fine) { current, fan in
-            guard let minRPM = fan.minRPM, let fanMaxRPM = fan.maxRPM else { return current }
-            return max(current, StatusThresholds.fan(rpm: Double(fan.rpm), minRPM: Double(minRPM), maxRPM: Double(fanMaxRPM)))
-        }
+        let status = StatusThresholds.fan(sample: sample)
         return OverviewTileModel(
             category: .fan,
             displayName: displayName,

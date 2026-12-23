@@ -103,7 +103,11 @@ final class PanelControllerLifecycleTests: XCTestCase {
         XCTAssertEqual(disappearCount, 1, "Closing panel must swap rootView to EmptyView so onDisappear fires")
     }
 
-    func testShowDuringFadeOutKeepsPanelVisibleAndCancelsStaleCloseTeardown() {
+    func testShowDuringFadeOutKeepsPanelVisibleAndCancelsStaleCloseTeardown() throws {
+        // Without animation close() finishes at once, so there is no fade-out to interrupt.
+        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on.")
+        try XCTSkipIf(NSAnimationContext.current.duration == 0, "Animations are off in this session.")
+
         let (defaults, prefs, _, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }
 

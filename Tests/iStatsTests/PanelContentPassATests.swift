@@ -117,4 +117,70 @@ final class PanelContentPassATests: XCTestCase {
         XCTAssertEqual(TemperaturePageContent.groupSummary(sensorCount: 6), "6 sensors")
         XCTAssertFalse(TemperaturePageContent.groupSummary(sensorCount: 6).contains("°"))
     }
+
+    // MARK: Missing readings and hot parts
+
+    @MainActor
+    private func withPanelContext(_ body: (PreferencesStore, MetricsCoordinator) -> Void) {
+        let suite = "test.istats.panel.gaps.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = PreferencesStore(userDefaults: defaults)
+        body(prefs, MetricsCoordinator(preferencesStore: prefs))
+    }
+
+    @MainActor
+    func testGPUWithoutUsageShowsADashInsteadOfZero() {
+        withPanelContext { prefs, coord in
+            let panel = GPUPanel(coordinator: coord, preferences: prefs)
+            let missing = panel.deriveGlance(sample: GPUSample(utilization: nil, powerWatts: 3), referenceDate: Date())
+            XCTAssertEqual(missing.formattedValue, "—")
+            XCTAssertEqual(missing.unit, "")
+            XCTAssertEqual(missing.headline, "Usage not reported · 3.0 W")
+            let idle = panel.deriveGlance(sample: GPUSample(utilization: 0), referenceDate: Date())
+            XCTAssertNil(idle.formattedValue)
+            XCTAssertEqual(idle.value, 0)
+        }
+    }
+
+    @MainActor
+    func testTemperatureWithoutSensorsShowsADashInsteadOfZero() {
+        withPanelContext { prefs, coord in
+            let panel = TemperaturePanel(coordinator: coord, preferences: prefs)
+            let glance = panel.deriveGlance(
+                sample: ThermalSample(sensors: [], pressure: .nominal), status: .fine, unit: .fahrenheit, referenceDate: Date()
+            )
+            XCTAssertEqual(glance.formattedValue, "—")
+            XCTAssertEqual(glance.unit, "")
+        }
+    }
+
+    @MainActor
+    func testDiskWithoutAVolumeShowsADashInsteadOfZero() {
+        withPanelContext { prefs, coord in
+            let glance = DiskPanel(coordinator: coord, preferences: prefs).computeDerivedState(sampleWrapper: nil).glance
+            XCTAssertEqual(glance.formattedValue, "—")
+            XCTAssertEqual(glance.unit, "")
+        }
+    }
+
+    func testHotPartIsNamedInWords() {
+        let battery = ThermalAssessment.Part(source: .battery, celsius: 41)
+        let temperature = Units.formatTemperature(41, unit: .celsius, fractionDigits: 0)
+        XCTAssertEqual(
+            TemperaturePageContent.hotPartMessage(battery, level: .warning, unit: .celsius), "Battery is hot: \(temperature)"
+        )
+        XCTAssertTrue(TemperaturePageContent.hotPartMessage(battery, level: .critical, unit: .celsius).contains("very hot"))
+        XCTAssertEqual(
+            TemperaturePageContent.rowValue(SubsystemPeak(source: .battery, peak: 41), unit: .celsius), "\(temperature), hot"
+        )
+        XCTAssertEqual(TemperaturePageContent.rowValue(SubsystemPeak(source: .cpu, peak: 41), unit: .celsius), temperature)
+    }
+
+    func testFanRibbonSpeaksOnlyNearTheLimit() {
+        XCTAssertNil(FanPanelCopy.ribbon(for: .fine))
+        XCTAssertNil(FanPanelCopy.ribbon(for: .elevated))
+        XCTAssertNotNil(FanPanelCopy.ribbon(for: .warning))
+        XCTAssertNotNil(FanPanelCopy.ribbon(for: .critical))
+    }
 }

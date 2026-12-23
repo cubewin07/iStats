@@ -133,11 +133,20 @@ struct GeneralSettingsPage: View {
     }
 
     private var samplingFooter: String {
-        if store.isSamplingPaused {
+        Self.samplingFooter(
+            isPaused: store.isSamplingPaused,
+            isLowPowerModeActive: coordinator.isLowPowerModeActive,
+            pausesInLowPowerMode: store.autoPauseOnLowPowerMode
+        )
+    }
+
+    static func samplingFooter(isPaused: Bool, isLowPowerModeActive: Bool, pausesInLowPowerMode: Bool) -> String {
+        if isPaused {
             return "Monitoring is paused. The menu bar shows one small icon until you resume."
         }
-        if coordinator.isLowPowerModeActive && store.autoPauseOnLowPowerMode {
-            return "Low Power Mode is on, so monitoring is paused until it turns off."
+        // Low Power Mode paused monitoring when it turned on, so running now means the user resumed it.
+        if isLowPowerModeActive && pausesInLowPowerMode {
+            return "You resumed monitoring in Low Power Mode. It pauses again the next time Low Power Mode turns on."
         }
         return "A shorter interval shows changes sooner and uses more energy. While every panel is closed, temperature, fans and battery refresh every 6 seconds or slower. While the display is asleep, everything refreshes every 30 seconds or slower."
     }

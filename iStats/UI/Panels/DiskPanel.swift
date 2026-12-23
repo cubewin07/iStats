@@ -61,10 +61,11 @@ public struct DiskPanel: View {
                 availability: availability,
                 isLoading: isLoading,
                 isPaused: coordinator.isSamplingPaused,
+                isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode,
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .disk),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: coordinator.footerFact(for: .disk, on: selectedTab, preferences: preferences),
                 enabledCategories: preferences.enabledCategories,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
@@ -108,7 +109,7 @@ public struct DiskPanel: View {
         let refreshInterval: TimeInterval
     }
 
-    private struct DerivedState {
+    internal struct DerivedState {
         let glance: PanelGlance
         let status: StatusLevel
         let ribbon: String?
@@ -136,12 +137,13 @@ public struct DiskPanel: View {
         return computed
     }
 
-    private func computeDerivedState(sampleWrapper: Sample<DiskSample>?) -> DerivedState {
+    internal func computeDerivedState(sampleWrapper: Sample<DiskSample>?) -> DerivedState {
         let currentSample = sampleWrapper?.value
         let std = preferences.byteUnitStandard
         let boot = Self.resolveBootVolume(in: currentSample)
 
-        let freeParts = Units.byteComponents(boot?.free ?? 0, standard: std)
+        // No volume means unknown space, which must not read as a full disk.
+        let freeParts = boot.map { Units.byteComponents($0.free, standard: std) }
         let headline = deriveHeadline(boot: boot, std: std)
 
         // B8: Read exclusively from timestamped scalar buffers (never mix diskHistory).
@@ -169,9 +171,10 @@ public struct DiskPanel: View {
         )
 
         let glance = PanelGlance(
-            value: freeParts.value,
-            format: freeParts.format,
-            unit: "\(freeParts.unit) free",
+            value: freeParts?.value,
+            formattedValue: freeParts == nil ? "—" : nil,
+            format: freeParts?.format ?? "%.0f",
+            unit: freeParts.map { "\($0.unit) free" } ?? "",
             headline: headline,
             insight: insight,
             chartMode: chartMode,

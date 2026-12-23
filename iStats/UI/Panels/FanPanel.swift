@@ -60,21 +60,23 @@ public struct FanPanel: View {
 
     public var body: some View {
         let glance = memoizedGlance(for: latestSample)
+        let status = sample.map(StatusThresholds.fan(sample:)) ?? .fine
         let availability = coordinator.categoryAvailability[.fan]
         let isLoading = (availability == nil && !coordinator.isSamplingPaused)
 
         PanelScaffold(
             chrome: PanelChrome(
                 category: .fan,
-                status: .fine,
-                ribbon: nil,
+                status: status,
+                ribbon: FanPanelCopy.ribbon(for: status),
                 availability: availability,
                 isLoading: isLoading,
                 isPaused: coordinator.isSamplingPaused,
+                isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode,
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .fan),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: coordinator.footerFact(for: .fan, on: selectedTab, preferences: preferences),
                 enabledCategories: preferences.enabledCategories,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
@@ -125,7 +127,7 @@ public struct FanPanel: View {
 
     internal func deriveGlance(latest: Sample<FanSample>?) -> PanelGlance {
         let currentSample = latest?.value
-        let maxRPM = currentSample?.fans.map(\.rpm).max() ?? 0
+        let maxRPM = currentSample?.fans.map(\.rpm).max()
         let headline = PanelHeadline.fan(sample: currentSample)
 
         let refDate = latest?.timestamp ?? Date()
@@ -156,10 +158,10 @@ public struct FanPanel: View {
         )
 
         return PanelGlance(
-            value: isFanless ? nil : Double(maxRPM),
-            formattedValue: isFanless ? "Passive" : nil,
+            value: isFanless ? nil : maxRPM.map(Double.init),
+            formattedValue: isFanless ? "Passive" : (maxRPM == nil ? "—" : nil),
             format: "%.0f",
-            unit: isFanless ? "" : "RPM",
+            unit: isFanless || maxRPM == nil ? "" : "RPM",
             headline: headline,
             insight: insight,
             chartMode: chartMode,
@@ -306,6 +308,14 @@ enum FanPanelCopy {
     static let fanlessTitle = "Fanless by design"
     static let fanlessReason = "This Mac cools passively. See Temperature for heat."
     static let footnote = "macOS manages fan speed automatically."
+
+    static func ribbon(for status: StatusLevel) -> String? {
+        switch status {
+        case .critical: return "Fan speed is at its limit"
+        case .warning: return "Fan speed is near its limit"
+        case .elevated, .fine: return nil
+        }
+    }
 }
 
 #if DEBUG

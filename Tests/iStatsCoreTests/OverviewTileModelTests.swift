@@ -384,4 +384,17 @@ final class OverviewTileModelTests: XCTestCase {
         XCTAssertEqual(OverviewTileModel.formattedUptime(5 * 3600 + 12 * 60), "5h 12m")
         XCTAssertEqual(OverviewTileModel.formattedUptime(3 * 86400 + 14 * 3600 + 22 * 60), "3d 14h 22m")
     }
+
+    func testThermalTileWarnsWheneverThePanelDoes() {
+        let sample = ThermalSample(
+            sensors: [SensorReading(name: "CPU", celsius: 50), SensorReading(name: "Battery", celsius: 41)], pressure: .nominal
+        )
+        func status(hasBattery: Bool) -> StatusLevel {
+            OverviewTileModel.make(
+                category: .thermal, snapshot: .thermal(Sample(value: sample)), history: [], hasBattery: hasBattery
+            ).status
+        }
+        XCTAssertEqual(status(hasBattery: true), .warning)
+        XCTAssertEqual(status(hasBattery: false), .fine)
+    }
 }

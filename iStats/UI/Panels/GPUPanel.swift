@@ -71,10 +71,11 @@ public struct GPUPanel: View {
                 availability: availability,
                 isLoading: isLoading,
                 isPaused: coordinator.isSamplingPaused,
+                isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode,
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .gpu),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: coordinator.footerFact(for: .gpu, on: selectedTab, preferences: preferences),
                 enabledCategories: preferences.enabledCategories,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
@@ -139,8 +140,9 @@ public struct GPUPanel: View {
         return state
     }
 
-    private func deriveGlance(sample: GPUSample?, referenceDate: Date) -> PanelGlance {
-        let util = sample?.utilization ?? 0.0
+    internal func deriveGlance(sample: GPUSample?, referenceDate: Date) -> PanelGlance {
+        // Some GPUs report memory or power but no usage. That is a dash, not an idle GPU.
+        let util = sample?.utilization
         let headline = GPUPageContent.headline(sample: sample)
         let utilPoints = coordinator.timedScalarHistory(
             for: .gpuUtilization,
@@ -160,8 +162,9 @@ public struct GPUPanel: View {
         )
         return PanelGlance(
             value: util,
+            formattedValue: util == nil ? "—" : nil,
             format: "%.0f",
-            unit: "%",
+            unit: util == nil ? "" : "%",
             headline: headline,
             insight: insight,
             chartMode: chartMode,
@@ -202,9 +205,7 @@ public struct GPUPanel: View {
     }
 
     private func engineActivitySection(sample: GPUSample, rings: [RingData]) -> some View {
-        let util = sample.utilization ?? 0.0
-
-        return Section(
+        Section(
             "Engine Activity",
             glossaryKey: .gpuEngines,
             trailing: {
@@ -217,19 +218,23 @@ public struct GPUPanel: View {
             }
         ) {
             HStack(alignment: .center, spacing: Instrument.Space.xxl) {
-                RingStack(
-                    rings: rings,
-                    size: 92,
-                    ringWidth: 7,
-                    ringGap: 4
-                )
+                if !rings.isEmpty {
+                    RingStack(
+                        rings: rings,
+                        size: 92,
+                        ringWidth: 7,
+                        ringGap: 4
+                    )
+                }
 
                 VStack(alignment: .leading, spacing: Instrument.Space.m) {
-                    engineLegendRow(
-                        label: "Device",
-                        value: util,
-                        color: CategoryPalette.tint(for: .gpu)
-                    )
+                    if let util = sample.utilization {
+                        engineLegendRow(
+                            label: "Device",
+                            value: util,
+                            color: CategoryPalette.tint(for: .gpu)
+                        )
+                    }
 
                     if let renderer = sample.rendererUtilization {
                         engineLegendRow(
@@ -354,15 +359,18 @@ public struct GPUPanel: View {
     }
 
     private func buildRings(sample: GPUSample) -> [RingData] {
-        let utilFraction = (sample.utilization ?? 0.0) / 100.0
-        var rings: [RingData] = [
-            RingData(
-                id: "gpu.device",
-                fraction: utilFraction,
-                color: CategoryPalette.tint(for: .gpu),
-                label: "Device"
+        var rings: [RingData] = []
+
+        if let util = sample.utilization {
+            rings.append(
+                RingData(
+                    id: "gpu.device",
+                    fraction: util / 100.0,
+                    color: CategoryPalette.tint(for: .gpu),
+                    label: "Device"
+                )
             )
-        ]
+        }
 
         if let renderer = sample.rendererUtilization {
             rings.append(
@@ -491,8 +499,8 @@ enum GPUPageContent {
     /// State word and power: utilization is the hero and the temperature sits on Details.
     static func headline(sample: GPUSample?) -> String {
         guard let sample else { return "GPU telemetry unavailable" }
-        let util = sample.utilization ?? 0.0
-        let state = util >= 80.0 ? "Heavy GPU load" : (util >= 25.0 ? "Active" : "Idle")
+        let state = sample.utilization.map { $0 >= 80.0 ? "Heavy GPU load" : ($0 >= 25.0 ? "Active" : "Idle") }
+            ?? "Usage not reported"
         guard let watts = sample.powerWatts, watts > 0 else { return state }
         return state + String(format: " · %.1f W", watts)
     }

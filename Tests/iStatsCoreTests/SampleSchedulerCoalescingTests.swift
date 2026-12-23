@@ -214,8 +214,12 @@ final class SampleSchedulerCoalescingTests: XCTestCase {
     // MARK: - 4. Mixed Interval Cadence Groups
 
     func testMixedIntervalCadenceGroups() async {
-        // Fast category: 0.04s, Slower category: 0.12s (3x ratio)
-        let scheduler = SampleScheduler(defaultInterval: 0.12)
+        // Counts ticks instead of timing them, because a busy machine delays both cadences.
+        // The slow one is long enough to stay behind even when every fast tick is late.
+        let scheduler = SampleScheduler(defaultInterval: 2.0)
+        let fastTicked = expectation(description: "Fast category ticked 6 times")
+        fastTicked.expectedFulfillmentCount = 6
+        fastTicked.assertForOverFulfill = false
 
         let fastTicks = LockIsolated<Int>(0)
         let slowTicks = LockIsolated<Int>(0)
@@ -225,6 +229,7 @@ final class SampleSchedulerCoalescingTests: XCTestCase {
             output: CPUSample(totalUsage: 0, perCore: [], user: 0, system: 0, idle: 100),
             onSampleCalled: {
                 fastTicks.withValue { $0 += 1 }
+                fastTicked.fulfill()
             }
         )
 
@@ -241,17 +246,17 @@ final class SampleSchedulerCoalescingTests: XCTestCase {
         await scheduler.setInterval(category: .cpu, interval: 0.04)
 
         await scheduler.start()
-        // Wait 0.25s
-        try? await Task.sleep(nanoseconds: 250_000_000)
+        // Six ticks on the slow cadence would take 10s.
+        await fulfillment(of: [fastTicked], timeout: 5.0)
         await scheduler.stop()
 
         let fastCount = fastTicks.withValue { $0 }
         let slowCount = slowTicks.withValue { $0 }
 
-        // Fast sampler should have run significantly more times than the slower sampler
-        XCTAssertGreaterThan(fastCount, slowCount)
-        XCTAssertGreaterThanOrEqual(fastCount, 3)
+        // Fast sampler should have run at least twice as often as the slower sampler
+        XCTAssertGreaterThanOrEqual(fastCount, 6)
         XCTAssertGreaterThanOrEqual(slowCount, 1)
+        XCTAssertGreaterThanOrEqual(fastCount, slowCount * 2)
     }
 
     func testEnablingCategoryOnExistingCadenceTriggersImmediateSample() async {

@@ -127,7 +127,7 @@ public struct OverviewView: View {
                 if coordinator.isSamplingPaused {
                     StatusRibbon(
                         status: .elevated,
-                        message: "Sampling paused",
+                        message: PanelPauseCopy.message(isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode),
                         actionTitle: "Resume",
                         action: {
                             coordinator.toggleSamplingPaused()
@@ -146,7 +146,7 @@ public struct OverviewView: View {
                 hasBattery: hasBattery,
                 isPaused: coordinator.isSamplingPaused,
                 isPinned: isPinned,
-                refreshInterval: preferences.refreshInterval,
+                footerFact: PanelFooterFact.overview(network: coordinator.latestNetwork?.value),
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
                 },

@@ -23,7 +23,7 @@ Temperature, fan speed, and GPU utilization metrics have historically come from 
    - **Spike Findings:**
      - Fully accessible without root privileges on both Intel and Apple Silicon (tested on Apple M4 Pro / macOS 27).
      - **Fans:** Reliably exposes `FNum` (fan count), `F0Ac`/`F1Ac` (current RPM as `flt`), `F0Mn`/`F1Mn` (minimum RPM), `F0Mx`/`F1Mx` (maximum RPM), `F0Md`/`F1Md` (mode), and `F0Tg`/`F1Tg` (target RPM).
-     - **Thermals:** Exposes battery thermals (`TB0T`, `TB1T`, `TB2T`), SoC package (`Tp0T`, `Tp01`, `Tp05`, `Tp09`, `Tp0k`), die sensors (`TD00`..`TD24`), memory/chipset (`TCHP`, `TCMb`, `TCMz`), E-cores (`Te05`, `Te0S`), and GPU clusters (`Tg05`, `Tg0S`).
+     - **Thermals:** Exposes battery thermals (`TB0T`, `TB1T`, `TB2T`), SoC package (`Tp0T`, `Tp01`, `Tp05`, `Tp09`, `Tp0k`), die sensors (`TD00`..`TD24`), chipset (`TCHP`), chip hot spots (`TCMb`, `TCMz`; see the correction below), E-cores (`Te05`, `Te0S`), and GPU clusters (`Tg05`, `Tg0S`).
    - **Verdict:** **Primary source for Fan telemetry**; secondary fallback source for Thermal metrics.
 
 2. **IOHIDEventSystemClient (`IOKit.framework`)**:
@@ -112,3 +112,9 @@ public struct SMCParamStruct {
 2. **Zero Privileges Required:** No root escalation or helper daemon is needed to read temperatures, fan speeds, or GPU stats in normal operation.
 3. **Resilience & Degraded Operation:** If a machine has zero fans (e.g. MacBook Air), `fanCount == 0` is reported cleanly without error. Missing temperature sensors or GPU performance keys return `nil` or `.unavailable` without crashing the application or impeding other samplers (CPU, Memory, Network, Disk, Battery).
 4. **Fan Control Policy:** Fans remain strictly **read-only** under this ADR. Any future fan speed mutation must strictly satisfy ADR 0004.
+
+## Correction (2026-12-23): `TCMb` and `TCMz` are not memory
+
+Phase 5 labelled these keys "Memory Module A/B". On an M4 Pro, four busy threads with almost no memory traffic took `TCMz` from 75 to 98 °C in about a second and up to 109 °C. Once the load ended it fell from 103 to 74 °C between two readings a second apart. macOS reported nominal pressure throughout. Memory does not heat that fast, so the keys are now labelled "SoC Hot Spot A/B".
+
+They still count toward the peak temperature. The Temperature panel does not warn about them, because they pass 100 °C under ordinary load; macOS's thermal pressure decides instead. Apple does not document these keys, and other chips have not been measured. Apple Silicon Macs without another memory sensor no longer show a Memory temperature.
