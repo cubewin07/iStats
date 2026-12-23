@@ -70,6 +70,7 @@ public struct PanelChrome {
     public var availability: Availability?
     public var isLoading: Bool
     public var isPaused: Bool
+    public var isAutoPausedByLowPowerMode: Bool
     public var isLowPowerModeActive: Bool
     public var isPinned: Bool
     public var hasBattery: Bool
@@ -92,6 +93,7 @@ public struct PanelChrome {
         availability: Availability? = nil,
         isLoading: Bool = false,
         isPaused: Bool = false,
+        isAutoPausedByLowPowerMode: Bool = false,
         isLowPowerModeActive: Bool = false,
         isPinned: Bool = false,
         hasBattery: Bool = true,
@@ -113,6 +115,7 @@ public struct PanelChrome {
         self.availability = availability
         self.isLoading = isLoading
         self.isPaused = isPaused
+        self.isAutoPausedByLowPowerMode = isAutoPausedByLowPowerMode
         self.isLowPowerModeActive = isLowPowerModeActive
         self.isPinned = isPinned
         self.hasBattery = hasBattery
@@ -136,6 +139,7 @@ public struct PanelChrome {
         availability: Availability? = nil,
         isLoading: Bool = false,
         isPaused: Bool = false,
+        isAutoPausedByLowPowerMode: Bool = false,
         isLowPowerModeActive: Bool = false,
         isPinned: Bool = false,
         hasBattery: Bool = true,
@@ -158,6 +162,7 @@ public struct PanelChrome {
             availability: availability,
             isLoading: isLoading,
             isPaused: isPaused,
+            isAutoPausedByLowPowerMode: isAutoPausedByLowPowerMode,
             isLowPowerModeActive: isLowPowerModeActive,
             isPinned: isPinned,
             hasBattery: hasBattery,
@@ -180,6 +185,16 @@ public struct PanelChrome {
         case .category(let category):
             return category.identity.displayName(hasBattery: hasBattery)
         }
+    }
+
+    /// Set when the panel has no readings to show: turned off, unavailable, or paused before the first one.
+    public var emptyState: PanelEmptyState? {
+        PanelEmptyState.resolve(
+            displayName: displayTitle,
+            isCategoryEnabled: destination.category.map(enabledCategories.contains) ?? true,
+            availability: availability,
+            isPaused: isPaused
+        )
     }
 
     public var identitySymbol: String {

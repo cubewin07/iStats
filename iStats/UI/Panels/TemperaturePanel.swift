@@ -102,6 +102,7 @@ public struct TemperaturePanel: View {
                 availability: availability,
                 isLoading: isLoading,
                 isPaused: coordinator.isSamplingPaused,
+                isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode,
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .thermal),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
@@ -161,9 +162,11 @@ public struct TemperaturePanel: View {
 
         let sample = sampleWrapper?.value
         let referenceDate = sampleWrapper?.timestamp ?? Date()
-        let glance = deriveGlance(sample: sample, unit: unit, referenceDate: referenceDate)
-        let status = deriveStatus(sample: sample)
-        let ribbon = deriveRibbon(sample: sample)
+        let assessment = sample.map { StatusThresholds.temperaturePanel(sample: $0, hasBattery: currentHasBattery) }
+        let status = assessment?.level ?? .fine
+        let glance = deriveGlance(sample: sample, status: status, unit: unit, referenceDate: referenceDate)
+        let ribbon = assessment?.hotPart.map { TemperaturePageContent.hotPartMessage($0, level: status, unit: unit) }
+            ?? deriveRibbon(sample: sample)
 
         let rankedSources: [SubsystemPeak]
         let groupedSensors: [SensorGroup]
@@ -188,17 +191,18 @@ public struct TemperaturePanel: View {
         return state
     }
 
-    private func deriveGlance(
+    internal func deriveGlance(
         sample: ThermalSample?,
+        status: StatusLevel,
         unit: Units.TemperatureUnit,
         referenceDate: Date
     ) -> PanelGlance {
-        let peakC = sample?.peakTemperatureCelsius ?? 0.0
-        let peakValue = unit == .fahrenheit ? Units.celsiusToFahrenheit(peakC) : peakC
+        // Pressure can be known while no sensor is readable. That is a dash, not zero degrees.
+        let peakValue = sample?.peakTemperatureCelsius.map { unit == .fahrenheit ? Units.celsiusToFahrenheit($0) : $0 }
 
         let cpuPeak = sample.flatMap { ThermalSensorClassifier.peakCelsius(in: $0, for: .cpu) }
         let gpuPeak = sample.flatMap { ThermalSensorClassifier.peakCelsius(in: $0, for: .gpu) }
-        let headline = PanelHeadline.thermal(sample: sample, cpuTemp: cpuPeak, gpuTemp: gpuPeak, unit: unit)
+        let headline = PanelHeadline.thermal(sample: sample, cpuTemp: cpuPeak, gpuTemp: gpuPeak, unit: unit, status: status)
 
         let peakPointsC = coordinator.timedScalarHistory(
             for: .thermalPeakCelsius,
@@ -219,8 +223,8 @@ public struct TemperaturePanel: View {
             thresholds: .thermal(unit: unit)
         ).first?.text
 
-        let visibleMin = peakValues.min() ?? peakValue
-        let visibleMax = peakValues.max() ?? peakValue
+        let visibleMin = peakValues.min() ?? peakValue ?? 0
+        let visibleMax = peakValues.max() ?? peakValue ?? 0
         let dynamicFloor = ChartScale.domainFloor(for: .thermal, visibleMin: visibleMin)
         let projectedCeiling = ChartScale.niceCeiling(
             for: visibleMax,
@@ -257,8 +261,9 @@ public struct TemperaturePanel: View {
 
         return PanelGlance(
             value: peakValue,
+            formattedValue: peakValue == nil ? "—" : nil,
             format: "%.0f",
-            unit: unit.symbol,
+            unit: peakValue == nil ? "" : unit.symbol,
             headline: headline,
             insight: insight,
             chartMode: chartMode,
@@ -268,16 +273,6 @@ public struct TemperaturePanel: View {
             ),
             scrubFormat: { Units.formatTemperature($0, unit: unit, fractionDigits: 1) }
         )
-    }
-
-    private func deriveStatus(sample: ThermalSample?) -> StatusLevel {
-        guard let pressure = sample?.pressure else { return .fine }
-        switch pressure {
-        case .critical: return .critical
-        case .serious: return .warning
-        case .fair: return .elevated
-        case .nominal: return .fine
-        }
     }
 
     private func deriveRibbon(sample: ThermalSample?) -> String? {
@@ -304,7 +299,7 @@ public struct TemperaturePanel: View {
                     if derived.rankedSources.isEmpty {
                         MetricRow(
                             label: "Thermal Pressure",
-                            valueText: sample.pressure?.displayName ?? "Nominal"
+                            valueText: sample.pressure?.displayName ?? "Not reported"
                         )
                     } else {
                         ThermalSourceRows(
@@ -465,6 +460,27 @@ enum TemperaturePageContent {
         sensorCount == 1 ? "1 sensor" : "\(sensorCount) sensors"
     }
 
+    /// Names the part that is too hot, because the limits differ: 41° is fine for a CPU and not for a battery.
+    static func hotPartMessage(_ part: ThermalAssessment.Part, level: StatusLevel, unit: Units.TemperatureUnit) -> String {
+        let name = part.source == .peak ? "A sensor" : part.source.displayName
+        let word = heatWord(level) ?? "warm"
+        return "\(name) is \(word): \(Units.formatTemperature(part.celsius, unit: unit, fractionDigits: 0))"
+    }
+
+    static func heatWord(_ level: StatusLevel) -> String? {
+        switch level {
+        case .critical: return "very hot"
+        case .warning: return "hot"
+        case .elevated, .fine: return nil
+        }
+    }
+
+    /// What VoiceOver reads for a part's row, with the state its icon shows.
+    static func rowValue(_ item: SubsystemPeak, unit: Units.TemperatureUnit) -> String {
+        let temperature = Units.formatTemperature(item.peak, unit: unit, fractionDigits: 0)
+        return heatWord(item.level).map { "\(temperature), \($0)" } ?? temperature
+    }
+
     /// The hottest reading of each part of the Mac, hottest first.
     static func rankedSources(sample: ThermalSample, hasBattery: Bool) -> [SubsystemPeak] {
         let parts = MetricSource.allCases
@@ -483,6 +499,8 @@ struct SubsystemPeak: Identifiable {
     let peak: Double
 
     var id: String { source.id }
+
+    var level: StatusLevel { StatusThresholds.temperaturePanelPart(celsius: peak, source: source) }
 }
 
 /// One row per part of the Mac: name, a bar from 30 to 110 °C, and the temperature.
@@ -514,6 +532,7 @@ struct ThermalSourceRows: View {
     let interval: TimeInterval
 
     var body: some View {
+        let hasHotPart = sources.contains { !$0.level.isQuiet }
         VStack(spacing: 0) {
             ForEach(Array(sources.enumerated()), id: \.element.id) { index, item in
                 HStack(spacing: Instrument.Space.s) {
@@ -523,6 +542,16 @@ struct ThermalSourceRows: View {
                         .frame(width: 68, alignment: .leading)
                         .lineLimit(1)
                     HeatScaleBar(progress: max(0.02, min(1, (item.peak - 30) / 80)), interval: interval)
+                    if hasHotPart {
+                        // Every row keeps the slot, so the bars stay the same length.
+                        Image(systemName: item.level.symbolNameFilled)
+                            .font(Instrument.Typography.icon(Instrument.Icon.small, weight: .semibold))
+                            .foregroundColor(CategoryPalette.statusColor(for: item.level))
+                            .frame(width: 14)
+                            .opacity(item.level.isQuiet ? 0 : 1)
+                            .help(TemperaturePageContent.heatWord(item.level) ?? "")
+                            .accessibilityHidden(true)
+                    }
                     Text(Units.formatTemperature(item.peak, unit: unit, fractionDigits: 0))
                         .font(Instrument.Typography.value)
                         .foregroundStyle(.primary)
@@ -534,7 +563,9 @@ struct ThermalSourceRows: View {
                         Rectangle().fill(Instrument.Surface.hairline).frame(height: 0.5)
                     }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.source.displayName)
+                .accessibilityValue(TemperaturePageContent.rowValue(item, unit: unit))
             }
         }
     }

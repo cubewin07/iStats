@@ -90,18 +90,17 @@ public struct PanelScaffold<Content: View>: View {
     }
 
     private var activeScrubState: ChartScrubState? {
-        guard !chrome.isLoading, (chrome.availability?.isAvailable ?? true) else { return nil }
+        guard !chrome.isLoading, chrome.emptyState == nil else { return nil }
         return externalScrubState?.wrappedValue ?? scrubState
     }
 
     private var shouldShowInsightRow: Bool {
-        guard !chrome.isLoading else { return false }
-        if let avail = chrome.availability, !avail.isAvailable { return false }
+        guard !chrome.isLoading, chrome.emptyState == nil else { return false }
         return selection != .history
     }
 
     internal var shouldShowInlineStatusChip: Bool {
-        !chrome.isLoading && (chrome.availability?.isAvailable ?? true) && chrome.status >= .elevated
+        !chrome.isLoading && chrome.emptyState == nil && chrome.status >= .elevated
     }
 
     internal struct ResolvedRibbon {
@@ -119,7 +118,7 @@ public struct PanelScaffold<Content: View>: View {
         if chrome.isPaused {
             return ResolvedRibbon(
                 status: .elevated,
-                message: "Sampling paused",
+                message: PanelPauseCopy.message(isAutoPausedByLowPowerMode: chrome.isAutoPausedByLowPowerMode),
                 actionTitle: "Resume",
                 action: chrome.onTogglePause
             )
@@ -135,7 +134,7 @@ public struct PanelScaffold<Content: View>: View {
             )
         }
 
-        guard !chrome.isLoading, (chrome.availability?.isAvailable ?? true), chrome.status >= .warning else {
+        guard !chrome.isLoading, chrome.emptyState == nil, chrome.status >= .warning else {
             return nil
         }
 
@@ -425,14 +424,14 @@ public struct PanelScaffold<Content: View>: View {
         VStack(alignment: .leading, spacing: Instrument.Space.xxs) {
             HStack(alignment: .firstTextBaseline) {
                 // Value Display
-                if chrome.isLoading {
-                    Text("--")
-                        .font(Instrument.Typography.display)
-                        .foregroundColor(.secondary.opacity(0.3))
-                } else if let avail = chrome.availability, case .unavailable = avail {
+                if chrome.emptyState != nil {
                     Text("—")
                         .font(Instrument.Typography.display)
                         .foregroundColor(.secondary)
+                } else if chrome.isLoading {
+                    Text("--")
+                        .font(Instrument.Typography.display)
+                        .foregroundColor(.secondary.opacity(0.3))
                 } else if let scrub = activeScrubState {
                     scrubValueDisplay(scrub)
                 } else if let sec = glance.secondaryGlance {
@@ -507,7 +506,7 @@ public struct PanelScaffold<Content: View>: View {
                         )
                 }
 
-                if !chrome.isLoading, chrome.availability?.isAvailable ?? true,
+                if !chrome.isLoading, chrome.emptyState == nil,
                    let visual = glance.visual, let size = visual.sizeBesideValue {
                     CategoryVisualView(visual: visual, isPaused: chrome.isPaused)
                         .frame(width: size.width, height: size.height)
@@ -519,13 +518,13 @@ public struct PanelScaffold<Content: View>: View {
             }
 
             // Headline
-            if chrome.isLoading {
-                Text("Taking the first reading…")
+            if let empty = chrome.emptyState {
+                Text(empty.headline)
                     .font(Instrument.Typography.headline)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
-            } else if let avail = chrome.availability, case .unavailable(let reason) = avail {
-                Text(reason)
+            } else if chrome.isLoading {
+                Text("Taking the first reading…")
                     .font(Instrument.Typography.headline)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
@@ -637,11 +636,11 @@ public struct PanelScaffold<Content: View>: View {
     }
 
     private var glanceAccessibilitySummary: String {
+        if let empty = chrome.emptyState {
+            return empty.headline
+        }
         if chrome.isLoading {
             return "Loading"
-        }
-        if let avail = chrome.availability, case .unavailable(let reason) = avail {
-            return reason
         }
         let statusSuffix = chrome.status >= .elevated ? ", \(InlineStatusChip.title(for: chrome.status))" : ""
         if let scrub = activeScrubState {
@@ -717,7 +716,7 @@ public struct PanelScaffold<Content: View>: View {
     }
 
     private var targetChartHeight: CGFloat {
-        if let avail = chrome.availability, !avail.isAvailable {
+        if chrome.emptyState != nil {
             return 12
         } else if selection == .history {
             return 0
@@ -734,7 +733,7 @@ public struct PanelScaffold<Content: View>: View {
 
     private var chartZone: some View {
         Group {
-            if let avail = chrome.availability, !avail.isAvailable {
+            if chrome.emptyState != nil {
                 Color.clear
                     .frame(height: 12)
             } else if selection == .history {
@@ -773,12 +772,16 @@ public struct PanelScaffold<Content: View>: View {
 
     @ViewBuilder
     private func pageContent(policy: MotionPolicy) -> some View {
-        if let avail = chrome.availability, case .unavailable(let reason) = avail {
-            InsetEmptyState(
-                systemImage: chrome.identitySymbol,
-                title: "\(chrome.displayTitle) Unavailable",
-                reason: reason
-            )
+        if let empty = chrome.emptyState {
+            InsetEmptyState(systemImage: chrome.identitySymbol, title: empty.title, reason: empty.reason) {
+                if empty.offersSettings {
+                    Button("Open Settings…") {
+                        openSettings()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+            }
             .padding(.top, 14)
         } else if chrome.isLoading {
             ProgressView()

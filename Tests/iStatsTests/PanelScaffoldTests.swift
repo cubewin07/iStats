@@ -1309,7 +1309,8 @@ final class PanelScaffoldTests: XCTestCase {
             ribbonAction: (() -> Void)? = nil,
             isPaused: Bool = false,
             isLoading: Bool = false,
-            availability: Availability? = nil
+            availability: Availability? = nil,
+            enabledCategories: Set<MetricCategory> = Set(MetricCategory.allCases)
         ) -> (shouldShowChip: Bool, shouldShowRibbon: Bool, probe: PanelScaffoldProbeSnapshot) {
             var latestProbe = PanelScaffoldProbeSnapshot()
             let scaffold = PanelScaffold(
@@ -1321,7 +1322,8 @@ final class PanelScaffoldTests: XCTestCase {
                     ribbonAction: ribbonAction,
                     availability: availability,
                     isLoading: isLoading,
-                    isPaused: isPaused
+                    isPaused: isPaused,
+                    enabledCategories: enabledCategories
                 ),
                 glance: PanelGlance(value: 84, unit: "°C", headline: "Hot"),
                 pages: [.overview, .detail, .history],
@@ -1393,6 +1395,17 @@ final class PanelScaffoldTests: XCTestCase {
         XCTAssertTrue(pausedResult.shouldShowRibbon)
         XCTAssertEqual(pausedResult.probe.hasActionRibbon, true)
         XCTAssertEqual(pausedResult.probe.ribbonActionTitle, "Resume")
+
+        // 4b. Paused before any reading: a dash and a reason, never the zeros of an empty sample
+        XCTAssertEqual(pausedResult.probe.glanceSummary, "No reading yet")
+        let pausedWithData = probeScaffold(status: .fine, isPaused: true, availability: .available)
+        XCTAssertEqual(pausedWithData.probe.glanceSummary?.contains("Hot"), true)
+
+        // 4c. A category that is off says so, even while its first reading would be pending
+        let offResult = probeScaffold(status: .critical, ribbon: "Hot", isLoading: true, enabledCategories: [.memory])
+        XCTAssertEqual(offResult.probe.glanceSummary, "Turned off")
+        XCTAssertFalse(offResult.shouldShowChip)
+        XCTAssertFalse(offResult.shouldShowRibbon)
 
         // 5. Explicit action button on ribbon: full-width StatusRibbon IS shown
         let actionResult = probeScaffold(

@@ -167,6 +167,53 @@ public struct PanelQuickAction: Sendable, Equatable {
     }
 }
 
+/// Wording for paused sampling. macOS may have been the one to pause it.
+public enum PanelPauseCopy {
+    public static func message(isAutoPausedByLowPowerMode: Bool) -> String {
+        isAutoPausedByLowPowerMode ? "Paused by Low Power Mode" : "Sampling paused"
+    }
+}
+
+/// What a category panel shows in place of readings when there are none to show.
+public struct PanelEmptyState: Sendable, Equatable {
+    /// One line under the dash that stands in for the number.
+    public let headline: String
+    public let title: String
+    public let reason: String
+    public let offersSettings: Bool
+
+    /// Nil when the panel has readings, or is about to get its first one.
+    public static func resolve(
+        displayName: String,
+        isCategoryEnabled: Bool,
+        availability: Availability?,
+        isPaused: Bool
+    ) -> PanelEmptyState? {
+        if !isCategoryEnabled {
+            return PanelEmptyState(
+                headline: "Turned off",
+                title: "\(displayName) Is Turned Off",
+                reason: "Turn it on in Settings to see its readings.",
+                offersSettings: true
+            )
+        }
+        if case .unavailable(let reason) = availability {
+            return PanelEmptyState(
+                headline: reason, title: "\(displayName) Unavailable", reason: reason, offersSettings: false
+            )
+        }
+        if isPaused, availability == nil {
+            return PanelEmptyState(
+                headline: "No reading yet",
+                title: "No Reading Yet",
+                reason: "Sampling was paused before the first reading. Resume to start.",
+                offersSettings: false
+            )
+        }
+        return nil
+    }
+}
+
 /// Footer centre caption.
 public enum PanelFooterCaption {
     public static func text(isPaused: Bool, refreshInterval: TimeInterval) -> String {

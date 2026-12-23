@@ -129,4 +129,60 @@ final class StatusThresholdsTests: XCTestCase {
         XCTAssertEqual(StatusThresholds.gpuMemory(allocatedRatio: 0.76), .elevated)
         XCTAssertEqual(StatusThresholds.gpuMemory(allocatedRatio: 0.91), .critical)
     }
+
+    // MARK: - Temperature and fan panels
+
+    private func thermal(_ sensors: [(String, Double)], _ pressure: ThermalPressure? = .nominal) -> ThermalSample {
+        ThermalSample(sensors: sensors.map { SensorReading(name: $0.0, celsius: $0.1) }, pressure: pressure)
+    }
+
+    func testTemperaturePanelNamesTheHotPartEvenWhenItIsNotTheHottest() {
+        let result = StatusThresholds.temperaturePanel(sample: thermal([("CPU", 55), ("Battery", 41)]))
+        XCTAssertEqual(result.level, .warning)
+        XCTAssertEqual(result.hotPart, ThermalAssessment.Part(source: .battery, celsius: 41))
+    }
+
+    func testTemperaturePanelIgnoresTheBatteryOfAMacWithoutOne() {
+        let result = StatusThresholds.temperaturePanel(sample: thermal([("CPU", 55), ("Battery", 41)]), hasBattery: false)
+        XCTAssertEqual(result, ThermalAssessment(level: .fine, hotPart: nil))
+    }
+
+    func testTemperaturePanelStaysQuietForWarmParts() {
+        let sample = thermal([("CPU", 84.9), ("Memory", 59.9), ("SSD", 54.9), ("Battery", 37.9)])
+        XCTAssertEqual(StatusThresholds.temperaturePanel(sample: sample).level, .fine)
+    }
+
+    func testTemperaturePanelMatchesTheLinesOnItsChart() {
+        let warning = StatusThresholds.temperatureChartWarningCelsius
+        let critical = StatusThresholds.temperatureChartCriticalCelsius
+        for source in [MetricSource.cpu, .gpu, .peak] {
+            XCTAssertEqual(StatusThresholds.temperaturePanelPart(celsius: warning - 0.1, source: source), .fine)
+            XCTAssertEqual(StatusThresholds.temperaturePanelPart(celsius: warning, source: source), .warning)
+            XCTAssertEqual(StatusThresholds.temperaturePanelPart(celsius: critical, source: source), .critical)
+        }
+    }
+
+    func testThermalPressureWinsUnlessAPartIsWorse() {
+        let serious = StatusThresholds.temperaturePanel(sample: thermal([("Battery", 41)], .serious))
+        XCTAssertEqual(serious, ThermalAssessment(level: .warning, hotPart: nil))
+        let worse = StatusThresholds.temperaturePanel(sample: thermal([("Battery", 46)], .serious))
+        XCTAssertEqual(worse.level, .critical)
+        XCTAssertEqual(worse.hotPart?.source, .battery)
+        XCTAssertEqual(StatusThresholds.temperaturePanel(sample: thermal([], .fair)).level, .elevated)
+        XCTAssertEqual(StatusThresholds.temperaturePanel(sample: thermal([], nil)).level, .fine)
+    }
+
+    func testUnnamedHotSensorIsStillReported() {
+        let result = StatusThresholds.temperaturePanel(sample: thermal([("CPU", 60), ("Airflow Left", 88)]))
+        XCTAssertEqual(result.hotPart, ThermalAssessment.Part(source: .peak, celsius: 88))
+    }
+
+    func testFanSampleUsesTheBusiestFanWithKnownLimits() {
+        let slow = FanReading(name: "Left", rpm: 1300, minRPM: 1200, maxRPM: 6000)
+        let fast = FanReading(name: "Right", rpm: 5100, minRPM: 1200, maxRPM: 6000)
+        let unknown = FanReading(name: "Other", rpm: 9000)
+        XCTAssertEqual(StatusThresholds.fan(sample: FanSample(fans: [slow, fast])), .warning)
+        XCTAssertEqual(StatusThresholds.fan(sample: FanSample(fans: [slow, unknown])), .fine)
+        XCTAssertEqual(StatusThresholds.fan(sample: FanSample(fans: [])), .fine)
+    }
 }

@@ -118,4 +118,30 @@ final class PanelShellLogicTests: XCTestCase {
             XCTAssertEqual(PanelSettingsLink.section(for: .category(category)), category.rawValue)
         }
     }
+
+    // MARK: - Paused and empty states
+
+    func testPauseMessageSaysWhenLowPowerModeDidIt() {
+        XCTAssertEqual(PanelPauseCopy.message(isAutoPausedByLowPowerMode: false), "Sampling paused")
+        XCTAssertEqual(PanelPauseCopy.message(isAutoPausedByLowPowerMode: true), "Paused by Low Power Mode")
+    }
+
+    func testEmptyStateResolution() {
+        func resolve(enabled: Bool = true, _ availability: Availability?, paused: Bool = false) -> PanelEmptyState? {
+            PanelEmptyState.resolve(displayName: "GPU", isCategoryEnabled: enabled, availability: availability, isPaused: paused)
+        }
+        XCTAssertNil(resolve(.available))
+        XCTAssertNil(resolve(.available, paused: true), "Paused panels keep their last readings")
+        XCTAssertNil(resolve(nil), "The first reading is on its way")
+        XCTAssertEqual(resolve(nil, paused: true)?.title, "No Reading Yet")
+
+        let unavailable = resolve(.unavailable(reason: "No GPU found"), paused: true)
+        XCTAssertEqual(unavailable?.title, "GPU Unavailable")
+        XCTAssertEqual(unavailable?.headline, "No GPU found")
+
+        let off = resolve(enabled: false, .unavailable(reason: "No GPU found"), paused: true)
+        XCTAssertEqual(off?.title, "GPU Is Turned Off")
+        XCTAssertEqual(off?.offersSettings, true)
+        XCTAssertNotNil(resolve(enabled: false, nil), "A category that is off never gets a first reading")
+    }
 }

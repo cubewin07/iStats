@@ -34,6 +34,28 @@ public enum StatusLevel: String, Codable, CaseIterable, Sendable, Comparable {
     }
 }
 
+/// How hot the Mac is, and which part is to blame.
+public struct ThermalAssessment: Sendable, Equatable {
+    public struct Part: Sendable, Equatable {
+        public let source: MetricSource
+        public let celsius: Double
+
+        public init(source: MetricSource, celsius: Double) {
+            self.source = source
+            self.celsius = celsius
+        }
+    }
+
+    public let level: StatusLevel
+    /// Set only when one part is in a worse state than macOS's own thermal pressure.
+    public let hotPart: Part?
+
+    public init(level: StatusLevel, hotPart: Part?) {
+        self.level = level
+        self.hotPart = hotPart
+    }
+}
+
 /// Canonical, pure severity evaluation tables for all metric categories.
 public enum StatusThresholds {
     /// Evaluates total CPU usage percentage.
@@ -243,5 +265,46 @@ public enum StatusThresholds {
     /// Chart reference lines for the Temperature panel (Celsius).
     public static let temperatureChartWarningCelsius: Double = 85.0
     public static let temperatureChartCriticalCelsius: Double = 98.0
+
+    /// One part's row on the Temperature panel. Chips use the chart's own lines, so the panel never warns
+    /// below the line it draws. Memory, storage and the battery suffer at far lower temperatures, so they
+    /// keep their own limits. Merely warm parts stay quiet.
+    public static func temperaturePanelPart(celsius: Double, source: MetricSource) -> StatusLevel {
+        switch source {
+        case .cpu, .gpu, .peak:
+            if celsius >= temperatureChartCriticalCelsius { return .critical }
+            if celsius >= temperatureChartWarningCelsius { return .warning }
+            return .fine
+        case .memory, .ssd, .battery:
+            let level = temperature(celsius: celsius, source: source)
+            return level >= .warning ? level : .fine
+        }
+    }
+
+    /// Temperature panel status: the worse of macOS's thermal pressure and the worst single part.
+    public static func temperaturePanel(sample: ThermalSample, hasBattery: Bool = true) -> ThermalAssessment {
+        let pressureLevel = sample.pressure.map(thermalPressure) ?? .fine
+        var level = pressureLevel
+        var hotPart: ThermalAssessment.Part?
+        // `.peak` covers unnamed sensors. It goes last, so a named part wins a tie.
+        let sources = MetricSource.allCases.filter { $0 != .peak && ($0 != .battery || hasBattery) } + [.peak]
+        for source in sources {
+            guard let celsius = ThermalSensorClassifier.peakCelsius(in: sample, for: source) else { continue }
+            let partLevel = temperaturePanelPart(celsius: celsius, source: source)
+            if partLevel > level {
+                level = partLevel
+                hotPart = ThermalAssessment.Part(source: source, celsius: celsius)
+            }
+        }
+        return ThermalAssessment(level: level, hotPart: hotPart)
+    }
+
+    /// The busiest fan's status. Fans that do not report their limits cannot be judged and stay quiet.
+    public static func fan(sample: FanSample) -> StatusLevel {
+        sample.fans.reduce(.fine) { current, reading in
+            guard let minRPM = reading.minRPM, let maxRPM = reading.maxRPM else { return current }
+            return max(current, fan(rpm: Double(reading.rpm), minRPM: Double(minRPM), maxRPM: Double(maxRPM)))
+        }
+    }
 
 }

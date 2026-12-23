@@ -127,4 +127,24 @@ final class PanelHeadlineTests: XCTestCase {
         XCTAssertTrue(headline.contains("/s"))
         XCTAssertTrue(headline.contains("free"))
     }
+
+    func testFanWordsFollowTheFansOwnRange() {
+        func headline(_ rpm: Int, _ low: Int?, _ high: Int?) -> String {
+            PanelHeadline.fan(sample: FanSample(fans: [FanReading(name: "Fan", rpm: rpm, minRPM: low, maxRPM: high)]))
+        }
+        XCTAssertEqual(headline(4200, 1200, 7200), "Spinning · 1 fan")
+        XCTAssertEqual(headline(4200, 1200, 4500), "High speed · 1 fan")
+        XCTAssertEqual(headline(2300, 2000, 7000), "Quiet · 1 fan")
+        XCTAssertEqual(headline(0, 1200, 6000), "Stopped · 1 fan")
+        // Without limits, fixed speeds still decide.
+        XCTAssertEqual(headline(4200, nil, nil), "High speed · 1 fan")
+        XCTAssertEqual(headline(2300, nil, nil), "Spinning · 1 fan")
+    }
+
+    func testThermalHeadlineNeverSaysNominalBesideAWarning() {
+        let sample = ThermalSample(sensors: [SensorReading(name: "Battery", celsius: 41)], pressure: .nominal)
+        XCTAssertEqual(PanelHeadline.thermal(sample: sample), "Nominal temperature")
+        XCTAssertEqual(PanelHeadline.thermal(sample: sample, status: .warning), "High heat")
+        XCTAssertEqual(PanelHeadline.thermal(sample: ThermalSample(sensors: [], pressure: nil)), "No temperature readings")
+    }
 }

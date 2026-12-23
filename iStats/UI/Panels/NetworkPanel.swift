@@ -122,6 +122,7 @@ public struct NetworkPanel: View {
                 availability: availability,
                 isLoading: isLoading,
                 isPaused: coordinator.isSamplingPaused,
+                isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode,
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .network),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,

@@ -127,7 +127,7 @@ public struct OverviewView: View {
                 if coordinator.isSamplingPaused {
                     StatusRibbon(
                         status: .elevated,
-                        message: "Sampling paused",
+                        message: PanelPauseCopy.message(isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode),
                         actionTitle: "Resume",
                         action: {
                             coordinator.toggleSamplingPaused()

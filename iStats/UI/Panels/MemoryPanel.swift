@@ -127,6 +127,7 @@ public struct MemoryPanel: View {
                 availability: availability,
                 isLoading: isLoading,
                 isPaused: coordinator.isSamplingPaused,
+                isAutoPausedByLowPowerMode: coordinator.isAutoPausedByLowPowerMode,
                 isLowPowerModeActive: coordinator.isLowPowerModeActive,
                 isPinned: PanelController.shared.isPinned(for: .memory),
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
