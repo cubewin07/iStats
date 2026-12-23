@@ -63,12 +63,12 @@ public struct DiskStorageTankIllustrationView: View {
                     .padding(2)
 
                 // Measurement tick lines on side
-                VStack {
+                VStack(spacing: 0) {
                     ForEach(0..<4, id: \.self) { _ in
                         Rectangle()
                             .fill(Color.primary.opacity(0.15))
                             .frame(width: 4, height: 1)
-                        Spacer()
+                        Spacer(minLength: 0)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)

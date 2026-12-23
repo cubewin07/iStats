@@ -78,13 +78,12 @@ public struct GPUDieIllustrationView: View {
                 VStack(spacing: 2) {
                     Image(systemName: "display")
                         .font(.system(size: size * 0.32, weight: .bold))
-                        .foregroundColor(sample?.utilization != nil ? .white : .purple.opacity(0.6))
-                        .shadow(color: .black.opacity(0.4), radius: 1, x: 0, y: 1)
+                        .foregroundColor(iconColor)
 
                     if let util = sample?.utilization, size >= 50 {
                         Text(String(format: "%.0f%%", util))
                             .font(.system(size: size * 0.15, weight: .bold, design: .rounded))
-                            .foregroundColor(.white)
+                            .foregroundColor(util >= 30 ? .white : .primary)
                     }
                 }
                 .padding(.bottom, size * 0.15)
@@ -106,6 +105,12 @@ public struct GPUDieIllustrationView: View {
                 }
             }
         }
+    }
+
+    /// White only where the purple fill is behind the icon; otherwise it vanishes on a light die.
+    private var iconColor: Color {
+        guard let util = sample?.utilization else { return .purple.opacity(0.6) }
+        return util >= 65 ? .white : .purple
     }
 
     private var glowOpacity: Double {

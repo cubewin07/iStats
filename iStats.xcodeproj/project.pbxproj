@@ -61,6 +61,17 @@
 		1100000000000000000000F3 /* CategoryDetailPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000000F2 /* CategoryDetailPopoverView.swift */; };
 		110000000000000000000045 /* iStatsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 110000000000000000000005 /* iStatsCore */; };
 		110000000000000000000101 /* MetricVerdict.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000100 /* MetricVerdict.swift */; };
+		110000000000000000000221 /* CPUPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000220 /* CPUPopovers.swift */; };
+		110000000000000000000219 /* DiskPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000218 /* DiskPopovers.swift */; };
+		110000000000000000000217 /* FanPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000216 /* FanPopovers.swift */; };
+		110000000000000000000215 /* GPUPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000214 /* GPUPopovers.swift */; };
+		110000000000000000000213 /* MemoryPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000212 /* MemoryPopovers.swift */; };
+		110000000000000000000211 /* NetworkPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000210 /* NetworkPopovers.swift */; };
+		110000000000000000000209 /* PopoverDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000208 /* PopoverDesign.swift */; };
+		110000000000000000000207 /* PopoverScaffold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000206 /* PopoverScaffold.swift */; };
+		110000000000000000000205 /* PowerPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000204 /* PowerPopovers.swift */; };
+		110000000000000000000203 /* ThermalPopovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000202 /* ThermalPopovers.swift */; };
+		110000000000000000000201 /* TrendCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000200 /* TrendCard.swift */; };
 		110000000000000000000103 /* PopoverCommonComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000102 /* PopoverCommonComponents.swift */; };
 		110000000000000000000105 /* CPUDieIllustrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000104 /* CPUDieIllustrationView.swift */; };
 		110000000000000000000107 /* MemoryStickIllustrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000106 /* MemoryStickIllustrationView.swift */; };
@@ -71,6 +82,7 @@
 		110000000000000000000111 /* DiskStorageTankIllustrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000110 /* DiskStorageTankIllustrationView.swift */; };
 		110000000000000000000113 /* PowerBudgetIllustrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000112 /* PowerBudgetIllustrationView.swift */; };
 		110000000000000000000115 /* PopoverVerdictTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000114 /* PopoverVerdictTests.swift */; };
+		110000000000000000000223 /* PopoverDesignTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000222 /* PopoverDesignTests.swift */; };
 		110000000000000000000117 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000116 /* NotificationManager.swift */; };
 		110000000000000000000119 /* NotificationManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000118 /* NotificationManagerTests.swift */; };
 		110000000000000000000121 /* AlertCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000120 /* AlertCoordinator.swift */; };
@@ -151,6 +163,17 @@
 		1100000000000000000000F0 /* MenuBarIconRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIconRenderer.swift; sourceTree = "<group>"; };
 		1100000000000000000000F2 /* CategoryDetailPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryDetailPopoverView.swift; sourceTree = "<group>"; };
 		110000000000000000000100 /* MetricVerdict.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricVerdict.swift; sourceTree = "<group>"; };
+		110000000000000000000220 /* CPUPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000218 /* DiskPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000216 /* FanPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000214 /* GPUPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000212 /* MemoryPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000210 /* NetworkPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000208 /* PopoverDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverDesign.swift; sourceTree = "<group>"; };
+		110000000000000000000206 /* PopoverScaffold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverScaffold.swift; sourceTree = "<group>"; };
+		110000000000000000000204 /* PowerPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000202 /* ThermalPopovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalPopovers.swift; sourceTree = "<group>"; };
+		110000000000000000000200 /* TrendCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendCard.swift; sourceTree = "<group>"; };
 		110000000000000000000102 /* PopoverCommonComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverCommonComponents.swift; sourceTree = "<group>"; };
 		110000000000000000000104 /* CPUDieIllustrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CPUDieIllustrationView.swift; sourceTree = "<group>"; };
 		110000000000000000000106 /* MemoryStickIllustrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryStickIllustrationView.swift; sourceTree = "<group>"; };
@@ -161,6 +184,7 @@
 		110000000000000000000110 /* DiskStorageTankIllustrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskStorageTankIllustrationView.swift; sourceTree = "<group>"; };
 		110000000000000000000112 /* PowerBudgetIllustrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerBudgetIllustrationView.swift; sourceTree = "<group>"; };
 		110000000000000000000114 /* PopoverVerdictTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverVerdictTests.swift; sourceTree = "<group>"; };
+		110000000000000000000222 /* PopoverDesignTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverDesignTests.swift; sourceTree = "<group>"; };
 		110000000000000000000116 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		110000000000000000000118 /* NotificationManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManagerTests.swift; sourceTree = "<group>"; };
 		110000000000000000000120 /* AlertCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertCoordinator.swift; sourceTree = "<group>"; };
@@ -270,6 +294,17 @@
 				1100000000000000000000F0 /* MenuBarIconRenderer.swift */,
 				1100000000000000000000F2 /* CategoryDetailPopoverView.swift */,
 				110000000000000000000100 /* MetricVerdict.swift */,
+				110000000000000000000220 /* CPUPopovers.swift */,
+				110000000000000000000218 /* DiskPopovers.swift */,
+				110000000000000000000216 /* FanPopovers.swift */,
+				110000000000000000000214 /* GPUPopovers.swift */,
+				110000000000000000000212 /* MemoryPopovers.swift */,
+				110000000000000000000210 /* NetworkPopovers.swift */,
+				110000000000000000000208 /* PopoverDesign.swift */,
+				110000000000000000000206 /* PopoverScaffold.swift */,
+				110000000000000000000204 /* PowerPopovers.swift */,
+				110000000000000000000202 /* ThermalPopovers.swift */,
+				110000000000000000000200 /* TrendCard.swift */,
 				110000000000000000000102 /* PopoverCommonComponents.swift */,
 				110000000000000000000104 /* CPUDieIllustrationView.swift */,
 				110000000000000000000106 /* MemoryStickIllustrationView.swift */,
@@ -320,6 +355,7 @@
 				1100000000000000000000E4 /* SystemIntegrationTests.swift */,
 				1100000000000000000000E6 /* PerformancePassTests.swift */,
 				110000000000000000000114 /* PopoverVerdictTests.swift */,
+				110000000000000000000222 /* PopoverDesignTests.swift */,
 				110000000000000000000118 /* NotificationManagerTests.swift */,
 				110000000000000000000122 /* AlertCoordinatorTests.swift */,
 				110000000000000000000124 /* MenuBarItemMatrixTests.swift */,
@@ -479,6 +515,17 @@
 				1100000000000000000000F1 /* MenuBarIconRenderer.swift in Sources */,
 				1100000000000000000000F3 /* CategoryDetailPopoverView.swift in Sources */,
 				110000000000000000000101 /* MetricVerdict.swift in Sources */,
+				110000000000000000000221 /* CPUPopovers.swift in Sources */,
+				110000000000000000000219 /* DiskPopovers.swift in Sources */,
+				110000000000000000000217 /* FanPopovers.swift in Sources */,
+				110000000000000000000215 /* GPUPopovers.swift in Sources */,
+				110000000000000000000213 /* MemoryPopovers.swift in Sources */,
+				110000000000000000000211 /* NetworkPopovers.swift in Sources */,
+				110000000000000000000209 /* PopoverDesign.swift in Sources */,
+				110000000000000000000207 /* PopoverScaffold.swift in Sources */,
+				110000000000000000000205 /* PowerPopovers.swift in Sources */,
+				110000000000000000000203 /* ThermalPopovers.swift in Sources */,
+				110000000000000000000201 /* TrendCard.swift in Sources */,
 				110000000000000000000103 /* PopoverCommonComponents.swift in Sources */,
 				110000000000000000000105 /* CPUDieIllustrationView.swift in Sources */,
 				110000000000000000000107 /* MemoryStickIllustrationView.swift in Sources */,
@@ -516,6 +563,7 @@
 				1100000000000000000000E5 /* SystemIntegrationTests.swift in Sources */,
 				1100000000000000000000E7 /* PerformancePassTests.swift in Sources */,
 				110000000000000000000115 /* PopoverVerdictTests.swift in Sources */,
+				110000000000000000000223 /* PopoverDesignTests.swift in Sources */,
 				110000000000000000000119 /* NotificationManagerTests.swift in Sources */,
 				110000000000000000000123 /* AlertCoordinatorTests.swift in Sources */,
 				110000000000000000000125 /* MenuBarItemMatrixTests.swift in Sources */,

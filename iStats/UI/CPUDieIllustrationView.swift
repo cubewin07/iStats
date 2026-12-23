@@ -94,13 +94,9 @@ public struct CPUDieIllustrationView: View {
                         .foregroundColor(.blue.opacity(0.9))
                 }
 
-                let pGridColumns = min(pCount, 8)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: size * 0.03), count: pGridColumns), spacing: size * 0.03) {
-                    ForEach(0..<pCount, id: \.self) { i in
-                        let coreIdx = eCount + i
-                        let load = coreIdx < sample.perCore.count ? sample.perCore[coreIdx] : 0.0
-                        coreCell(load: load, isP: true)
-                    }
+                coreRows(count: pCount, columns: min(pCount, pCount > 6 ? (pCount + 1) / 2 : pCount)) { i in
+                    let coreIdx = eCount + i
+                    return coreIdx < sample.perCore.count ? sample.perCore[coreIdx] : 0.0
                 }
             }
             .frame(maxHeight: .infinity)
@@ -113,10 +109,19 @@ public struct CPUDieIllustrationView: View {
         let total = min(sample.perCore.count, 24)
         let cols = total <= 4 ? 2 : (total <= 8 ? 4 : (total <= 16 ? 4 : 6))
 
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: size * 0.04), count: cols), spacing: size * 0.04) {
-            ForEach(0..<total, id: \.self) { i in
-                let load = sample.perCore[i]
-                coreCell(load: load, isP: true)
+        return coreRows(count: total, columns: cols) { sample.perCore[$0] }
+    }
+
+    /// Rows of equal cells that fill the available height.
+    private func coreRows(count: Int, columns: Int, load: @escaping (Int) -> Double) -> some View {
+        let columns = max(columns, 1)
+        return VStack(spacing: size * 0.03) {
+            ForEach(Array(stride(from: 0, to: count, by: columns)), id: \.self) { start in
+                HStack(spacing: size * 0.03) {
+                    ForEach(start..<min(start + columns, count), id: \.self) { index in
+                        coreCell(load: load(index), isP: true)
+                    }
+                }
             }
         }
     }

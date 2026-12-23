@@ -1,347 +1,207 @@
 import SwiftUI
 import iStatsCore
 
-/// Authentic iStat Menus style CPU view featuring:
-/// 1. Stacked vertical bar history chart (User in Blue + System in Magenta/Pink)
-/// 2. Per-core circular ring gauge cluster (E-cores in Pink, P-cores in Blue) with cluster averages
-/// 3. Collapsible high-readability diagnostics (Enhanced Load Average and System Uptime cards).
+/// CPU overview: total load, how it splits, recent trend and every core.
 public struct CPUSummaryView: View {
     public let sample: CPUSample?
     public let history: [Sample<CPUSample>]
-    @State private var isDetailsExpanded: Bool = false
+    public let refreshInterval: TimeInterval
 
-    public init(sample: CPUSample? = nil, history: [Sample<CPUSample>] = []) {
+    public init(
+        sample: CPUSample? = nil,
+        history: [Sample<CPUSample>] = [],
+        refreshInterval: TimeInterval = 2.0
+    ) {
         self.sample = sample
         self.history = history
+        self.refreshInterval = refreshInterval
     }
-
-    private var verdict: MetricVerdict {
-        VerdictEvaluator.evaluateCPU(sample)
-    }
-
-    private var uptimeString: String {
-        Units.formatUptime(ProcessInfo.processInfo.systemUptime)
-    }
-
-    // Colors matching authentic iStat Menus
-    private let userColor = Color(red: 0.05, green: 0.55, blue: 1.0)       // Vivid Blue
-    private let systemColor = Color(red: 0.96, green: 0.28, blue: 0.58)    // Vivid Magenta / Pink
 
     public var body: some View {
-        VStack(spacing: 8) {
-            // MARK: - Top Card: Stacked History Graph & User/System Legend
-            VStack(alignment: .leading, spacing: 8) {
-                // Header inside the card: Activity Title and Clock / Load
-                HStack(alignment: .firstTextBaseline) {
-                    Text("ACTIVITY & LOAD")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(.secondary)
-
-                    Spacer()
-
-                    if let sample = sample {
-                        HStack(spacing: 4) {
-                            if let freq = sample.frequencyHz, freq > 0 {
-                                Text(Units.formatFrequencyHz(freq, fractionDigits: 2))
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(.secondary)
-                            } else if let load = sample.loadAverage {
-                                Text(String(format: "Load: %.2f", load.oneMinute))
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                    }
-                }
-
-                // Authentic iStat Menus Stacked History Bar Graph
-                stackedHistoryGraph
-                    .frame(height: 58)
-
-                // User / System Breakdown Legend Row
-                if let sample = sample {
-                    HStack {
-                        // User %
-                        HStack(spacing: 4) {
-                            Circle().fill(userColor).frame(width: 6, height: 6)
-                            Text("User")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.secondary)
-                            Text(String(format: "%.0f%%", sample.user))
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundColor(.primary)
-                        }
-
-                        Spacer()
-
-                        // System %
-                        HStack(spacing: 4) {
-                            Circle().fill(systemColor).frame(width: 6, height: 6)
-                            Text("System")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.secondary)
-                            Text(String(format: "%.0f%%", sample.system))
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundColor(.primary)
-                        }
-
-                        Spacer()
-
-                        // Total Usage
-                        HStack(spacing: 2) {
-                            Text(String(format: "%.0f%%", sample.totalUsage))
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundColor(.primary)
-                            Text("Total")
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-            }
-            .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-            )
-
-            // MARK: - Middle Card: Per-Core Circular Rings Cluster
-            if let sample = sample, !sample.perCore.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    // Row of circular donut rings
-                    coreRingsCluster(sample: sample)
-
-                    // Cluster Averages Legend (E-cores vs P-cores)
-                    if let eAvg = sample.efficiencyUsage, let pAvg = sample.performanceUsage {
-                        VStack(spacing: 4) {
-                            HStack {
-                                HStack(spacing: 4) {
-                                    Circle().fill(Color.teal).frame(width: 6, height: 6)
-                                    Text("Efficiency Cores")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(.secondary)
-                                }
-                                Spacer()
-                                Text(String(format: "%.0f%%", eAvg))
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.primary)
-                            }
-
-                            HStack {
-                                HStack(spacing: 4) {
-                                    Circle().fill(Color.blue).frame(width: 6, height: 6)
-                                    Text("Performance Cores")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(.secondary)
-                                }
-                                Spacer()
-                                Text(String(format: "%.0f%%", pAvg))
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.primary)
-                            }
-                        }
-                    }
-                }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-                )
-            }
-
-            // MARK: - Collapsible Diagnostics (Enhanced Readability Cards)
+        VStack(alignment: .leading, spacing: PopoverMetrics.sectionSpacing) {
             if let sample = sample {
-                CollapsibleSection(
-                    title: "More details",
-                    count: nil,
-                    isExpanded: $isDetailsExpanded
-                ) {
-                    diagnosticsContent(sample: sample)
+                VStack(alignment: .leading, spacing: 10) {
+                    HeroReadout(
+                        label: "Total load",
+                        value: String(format: "%.1f%%", sample.totalUsage),
+                        detail: sample.frequencyHz.flatMap { $0 > 0 ? "Running at \(Units.formatFrequencyHz($0))" : nil }
+                    ) {
+                        CPUDieIllustrationView(sample: sample, size: 58, showLabels: false)
+                    }
+                    CPUSplitView(sample: sample)
                 }
-                .padding(.horizontal, 4)
+                .popoverCard()
+
+                CPUTrendCard(history: history, interval: refreshInterval)
+
+                if !sample.perCore.isEmpty {
+                    CPUCoresCard(sample: sample)
+                }
+
+                CollapsibleSection(title: "Load & uptime") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        CPULoadTiles(sample: sample)
+                        KeyValueRow("Mac has been running", value: Units.formatUptime(ProcessInfo.processInfo.systemUptime))
+                            .popoverCard(padding: 8, radius: PopoverMetrics.tileRadius)
+                    }
+                }
+            } else {
+                PopoverEmptyState(systemName: MetricCategory.cpu.popoverIconName, title: "Waiting for the first CPU reading")
             }
         }
     }
+}
 
-    // MARK: - Stacked Vertical Bar History Graph
+// MARK: - Shared CPU Pieces
 
-    private var stackedHistoryGraph: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            let height = geo.size.height
-            let capacity = 60
-            let barWidth = max(2.0, (width - CGFloat(capacity - 1) * 1.5) / CGFloat(capacity))
-            let samples = history.suffix(capacity)
+/// User, system and idle time as one bar with a labelled legend.
+struct CPUSplitView: View {
+    let sample: CPUSample
 
-            ZStack(alignment: .bottomLeading) {
-                // Background well
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color.primary.opacity(0.03))
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SegmentedBar(segments: [
+                BarSegment(label: "Apps", value: sample.user, text: PopoverFormat.percent(sample.user), color: PopoverPalette.series1),
+                BarSegment(label: "System", value: sample.system, text: PopoverFormat.percent(sample.system), color: PopoverPalette.series2),
+                BarSegment(label: "Idle", value: sample.idle, text: PopoverFormat.percent(sample.idle), color: PopoverPalette.track)
+            ])
+            KeyValueRow("Apps (user)", value: PopoverFormat.percent(sample.user), swatch: PopoverPalette.series1)
+            KeyValueRow("macOS (system)", value: PopoverFormat.percent(sample.system), swatch: PopoverPalette.series2)
+        }
+    }
+}
 
-                // Render vertical bars
-                HStack(alignment: .bottom, spacing: 1.5) {
-                    // Prepend empty space if history not filled yet
-                    if samples.count < capacity {
-                        Spacer(minLength: 0)
-                    }
+struct CPUTrendCard: View {
+    let history: [Sample<CPUSample>]
+    let interval: TimeInterval
+    var height: CGFloat = 56
 
-                    ForEach(Array(samples.enumerated()), id: \.offset) { _, sampleItem in
-                        let s = sampleItem.value
-                        let userHeight = height * CGFloat(min(max(s.user / 100.0, 0.0), 1.0))
-                        let sysHeight = height * CGFloat(min(max(s.system / 100.0, 0.0), 1.0))
+    var body: some View {
+        TrendCard(
+            "Total load",
+            series: [TrendSeries("Total", points: history.trend { $0.totalUsage }, color: PopoverPalette.series1)],
+            range: 0...100,
+            interval: interval,
+            height: height,
+            format: PopoverFormat.percent
+        )
+    }
+}
 
-                        VStack(spacing: 0) {
-                            // System (Pink/Magenta) top segment
-                            Rectangle()
-                                .fill(systemColor)
-                                .frame(height: sysHeight)
+/// One bar per core, grouped by core type. Hover a bar for its exact load.
+struct CPUCoresCard: View {
+    let sample: CPUSample
 
-                            // User (Blue) bottom segment
-                            Rectangle()
-                                .fill(userColor)
-                                .frame(height: userHeight)
+    private struct CoreGroup: Identifiable {
+        let id: Int
+        let name: String
+        let shortName: String
+        let color: Color
+        let average: Double
+        let cores: [(index: Int, load: Double)]
+    }
+
+    private var groups: [CoreGroup] {
+        let kinds: [(CPUCoreType, String, String, Color)] = [
+            (.efficiency, "Efficiency", "E", PopoverPalette.series3),
+            (.performance, "Performance", "P", PopoverPalette.series1),
+            (.standard, "Cores", "Core", PopoverPalette.series1)
+        ]
+        return kinds.enumerated().compactMap { offset, kind in
+            let cores = sample.perCore.enumerated()
+                .filter { sample.coreType(at: $0.offset) == kind.0 }
+                .map { (index: $0.offset, load: $0.element) }
+            guard !cores.isEmpty else { return nil }
+            let average = cores.reduce(0.0) { $0 + $1.load } / Double(cores.count)
+            return CoreGroup(id: offset, name: kind.1, shortName: kind.2, color: kind.3, average: average, cores: cores)
+        }
+    }
+
+    private var busiest: (index: Int, load: Double)? {
+        sample.perCore.enumerated().max { $0.element < $1.element }.map { (index: $0.offset, load: $0.element) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PopoverSectionHeader(
+                "Cores",
+                trailing: busiest.map { "Busiest: core \($0.index + 1) at \(PopoverFormat.percent($0.load))" }
+            )
+
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(groups) { group in
+                    HStack(alignment: .bottom, spacing: 3) {
+                        ForEach(group.cores, id: \.index) { core in
+                            coreBar(core, in: group)
                         }
-                        .frame(width: barWidth)
-                        .clipShape(RoundedRectangle(cornerRadius: 1))
                     }
                 }
             }
-        }
-    }
+            .frame(height: 36)
+            .accessibilityHidden(true)
 
-    // MARK: - Per-Core Donut Rings Cluster
-
-    private func coreRingsCluster(sample: CPUSample) -> some View {
-        let eCount = sample.efficiencyCoreCount ?? 0
-        let count = sample.perCore.count
-        let columnsCount = count > 16 ? 8 : (count > 10 ? 6 : count)
-        let ringSize: CGFloat = count > 16 ? 18 : (count > 10 ? 20 : 22)
-
-        return VStack(spacing: 4) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: min(count, max(1, columnsCount))), spacing: 4) {
-                ForEach(0..<count, id: \.self) { index in
-                    let usage = sample.perCore[index]
-                    let isE = index < eCount
-                    let ringColor = isE ? Color.teal : Color.blue
-
-                    ZStack {
-                        // Background ring track
-                        Circle()
-                            .stroke(Color.secondary.opacity(0.2), lineWidth: ringSize * 0.18)
-
-                        // Active load arc
-                        Circle()
-                            .trim(from: 0.0, to: CGFloat(min(max(usage / 100.0, 0.0), 1.0)))
-                            .stroke(
-                                ringColor,
-                                style: StrokeStyle(lineWidth: ringSize * 0.18, lineCap: .round)
-                            )
-                            .rotationEffect(.degrees(-90))
+            HStack(spacing: 14) {
+                ForEach(groups) { group in
+                    HStack(spacing: 5) {
+                        RoundedRectangle(cornerRadius: 2).fill(group.color).frame(width: 8, height: 8)
+                        Text("\(group.cores.count) \(group.name)")
+                            .font(PopoverFont.caption)
+                            .foregroundColor(.secondary)
+                        Text(PopoverFormat.percent(group.average))
+                            .font(PopoverFont.rowValue)
+                            .foregroundColor(.primary)
                     }
-                    .frame(width: ringSize, height: ringSize)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.vertical, 2)
-    }
-
-    // MARK: - Enhanced Diagnostics Cards
-
-    @ViewBuilder
-    private func diagnosticsContent(sample: CPUSample) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-            // Enhanced Load Average Card
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
-                    Image(systemName: "gauge.medium")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundColor(userColor)
-                    Text("Load Average")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundColor(.primary)
-                }
-
-                if let load = sample.loadAverage {
-                    HStack(spacing: 8) {
-                        loadColumn(label: "1m", value: String(format: "%.2f", load.oneMinute))
-                        loadColumn(label: "5m", value: String(format: "%.2f", load.fiveMinute))
-                        loadColumn(label: "15m", value: String(format: "%.2f", load.fifteenMinute))
-                    }
-                    .padding(.top, 1)
-                } else {
-                    Text("N/A")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundColor(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.secondary.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
-
-            // Enhanced System Uptime Card
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundColor(.green)
-                    Text("System Uptime")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundColor(.primary)
-                }
-
-                Text(uptimeString)
-                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                    .foregroundColor(.primary)
-                    .padding(.top, 1)
                     .lineLimit(1)
-
-                HStack(spacing: 3) {
-                    Circle()
-                        .fill(Color.green)
-                        .frame(width: 4, height: 4)
-                    Text("Running")
-                        .font(.system(size: 8.5, weight: .medium))
-                        .foregroundColor(.secondary)
+                    .accessibilityElement(children: .combine)
                 }
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.secondary.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
         }
-        .padding(.top, 2)
+        .popoverCard()
     }
 
-    private func loadColumn(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label)
-                .font(.system(size: 8, weight: .medium))
-                .foregroundColor(.secondary)
-            Text(value)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundColor(.primary)
+    private func coreBar(_ core: (index: Int, load: Double), in group: CoreGroup) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 2).fill(PopoverPalette.track)
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(group.color)
+                    .frame(height: max(2, geo.size.height * CGFloat(min(max(core.load / 100.0, 0.0), 1.0))))
+            }
         }
+        .frame(maxWidth: 22)
+        .help("\(group.shortName)-core \(core.index + 1): \(PopoverFormat.percent(core.load))")
+    }
+}
+
+/// Load averages against the number of cores, which is what makes them meaningful.
+struct CPULoadTiles: View {
+    let sample: CPUSample
+
+    var body: some View {
+        if let load = sample.loadAverage {
+            VStack(alignment: .leading, spacing: 6) {
+                PopoverSectionHeader("Load average")
+                StatTileRow {
+                    StatTile("1 min", value: String(format: "%.2f", load.oneMinute))
+                    StatTile("5 min", value: String(format: "%.2f", load.fiveMinute))
+                    StatTile("15 min", value: String(format: "%.2f", load.fifteenMinute))
+                }
+                if !sample.perCore.isEmpty {
+                    Text(explanation(load.oneMinute, cores: sample.perCore.count))
+                        .font(PopoverFont.caption)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            KeyValueRow("Load average", value: nil)
+        }
+    }
+
+    private func explanation(_ load: Double, cores: Int) -> String {
+        load > Double(cores)
+            ? "Load is above \(cores), the number of cores, so some work is waiting."
+            : "Below \(cores), the number of cores, so there is room for more work."
     }
 }
