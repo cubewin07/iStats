@@ -72,7 +72,9 @@ class MotionLayerView: NSView {
 
     override func layout() {
         super.layout()
-        shapeLayer.frame = bounds
+        // Not `frame`: on a turned layer Core Animation works the bounds out from the turned box and distorts the shape.
+        shapeLayer.bounds = CGRect(origin: .zero, size: bounds.size)
+        shapeLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
     }
 
     func applyColor() {

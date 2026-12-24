@@ -88,4 +88,13 @@ final class LayerMotionTests: XCTestCase {
         view.velocity = 0
         XCTAssertNil(view.shapeLayer.animation(forKey: "lineDashPhase"))
     }
+
+    func testLayoutKeepsATurnedLayersShape() {
+        let view = SpinningLayerView()
+        view.frame = CGRect(x: 0, y: 0, width: 40, height: 40)
+        view.shapeLayer.setValue(Double.pi / 4, forKeyPath: "transform.rotation.z")
+        view.layout()
+        XCTAssertEqual(view.shapeLayer.bounds, CGRect(x: 0, y: 0, width: 40, height: 40))
+        XCTAssertEqual(view.shapeLayer.position, CGPoint(x: 20, y: 20))
+    }
 }
