@@ -234,7 +234,10 @@ public struct TemperaturePanel: View {
             series: peakValues,
             interval: preferences.refreshInterval,
             unit: insightUnit,
-            thresholds: .thermal(unit: unit)
+            thresholds: .thermal(unit: unit),
+            history: coordinator.timedScalarHistory(for: .thermalPeakCelsius, duration: InsightEngine.historyDuration, referenceDate: referenceDate).map {
+                ChartPoint(timestamp: $0.timestamp, value: unit == .fahrenheit ? Units.celsiusToFahrenheit($0.value) : $0.value)
+            }
         ).first?.text
 
         let visibleMin = peakValues.min() ?? peakValue

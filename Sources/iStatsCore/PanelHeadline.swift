@@ -149,12 +149,13 @@ public enum PanelHeadline {
     }
 
     // MARK: - Network
-    public static func network(sample: NetworkSample?, standard: Units.ByteUnitStandard = .si) -> String {
+    /// `interface` limits the text to one interface; without it, all of them count.
+    public static func network(sample: NetworkSample?, interface: InterfaceThroughput? = nil, standard: Units.ByteUnitStandard = .si) -> String {
         guard let s = sample else { return "Network telemetry unavailable" }
         var parts: [String] = []
 
-        let down = s.totalBytesInPerSec
-        let up = s.totalBytesOutPerSec
+        let down = interface?.bytesInPerSec ?? s.totalBytesInPerSec
+        let up = interface?.bytesOutPerSec ?? s.totalBytesOutPerSec
         let total = down + up
 
         if total > 500_000 { // > 500 KB/s
@@ -166,7 +167,7 @@ public enum PanelHeadline {
         parts.append("↓ \(Units.formatBytes(UInt64(max(0, down)), standard: standard, fractionDigits: 1))/s")
         parts.append("↑ \(Units.formatBytes(UInt64(max(0, up)), standard: standard, fractionDigits: 1))/s")
 
-        if let ip = s.localIPv4 {
+        if let ip = interface?.ipv4Address ?? s.localIPv4 {
             parts.append(ip)
         }
 

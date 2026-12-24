@@ -185,7 +185,12 @@ public struct MemoryPanel: View {
             duration: 60,
             referenceDate: referenceDate
         )
-        let insight = InsightEngine.insights(series: usedPoints.map(\.value), interval: refreshInterval, unit: .percent).first?.text
+        let insight = InsightEngine.insights(
+            series: usedPoints.map(\.value),
+            interval: refreshInterval,
+            unit: .percent,
+            history: coordinator.timedScalarHistory(for: .memoryUsedPercent, duration: InsightEngine.historyDuration, referenceDate: referenceDate)
+        ).first?.text
         let bands = [
             ChartBand(threshold: StatusThresholds.memoryChartWarningPercent, color: CategoryPalette.statusColor(for: .warning), label: "Warning"),
             ChartBand(threshold: StatusThresholds.memoryChartCriticalPercent, color: CategoryPalette.statusColor(for: .critical), label: "Critical")

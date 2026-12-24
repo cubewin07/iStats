@@ -17,6 +17,20 @@ final class InsightEngineTests: XCTestCase {
         XCTAssertTrue(top?.text.contains("Busy for") ?? false)
     }
 
+    func testStreaksAreMeasuredOverTheLongerHistory() {
+        func text(_ value: Double, times: [TimeInterval]) -> String? {
+            let history = times.map { ChartPoint(timestamp: $0, value: value) }
+            return InsightEngine.best(series: Array(repeating: value, count: 60), interval: 1.0, unit: .percent, history: history)?.text
+        }
+        XCTAssertEqual(text(90, times: (0..<600).map(Double.init)), "Busy for 10m")
+        XCTAssertEqual(text(2, times: (0..<600).map(Double.init)), "Idle for 10m")
+        // The buffer is full: it lasted at least this long.
+        XCTAssertEqual(text(90, times: (0..<900).map(Double.init)), "Busy for 15m+")
+        // A slower refresh rate earlier, and a night asleep, which counts for a minute.
+        XCTAssertEqual(text(90, times: [0, 60, 120, 180, 181]), "Busy for 3m 2s")
+        XCTAssertEqual(text(90, times: [0, 60, 30_000]), "Busy for 2m 1s")
+    }
+
     func testSustainedRuleDoesNotFireWhenInterrupted() {
         // 50 elevated, then drops to 10 for last 5
         var series = Array(repeating: 65.0, count: 50)

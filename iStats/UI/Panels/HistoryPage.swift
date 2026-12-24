@@ -74,6 +74,18 @@ public struct HistoryPage: View {
         selectedRange
     }
 
+    /// The range on the chart: the selected one, or the first longer one that can hold a few samples at a slow refresh rate.
+    internal var plottedRange: HistoryTimeRange {
+        let shortest = 3 * preferences.refreshInterval
+        let ranges = HistoryTimeRange.allCases.filter { $0.durationSeconds >= selectedRange.durationSeconds }
+        return ranges.first { $0.durationSeconds >= shortest } ?? .fifteenMinutes
+    }
+
+    /// Ten samples, or half of what the range can hold when the refresh rate is slow.
+    internal static func minimumSamples(for range: HistoryTimeRange, refreshInterval: TimeInterval) -> Int {
+        max(2, min(10, Int(range.durationSeconds / max(refreshInterval, 0.1)) / 2))
+    }
+
     private var isFanless: Bool {
         category == .fan && (coordinator.latestFan?.value.fans.isEmpty ?? true)
     }
@@ -105,7 +117,7 @@ public struct HistoryPage: View {
         )
         let showAverageLine = (hoveredStatCell == .avg || pinnedScrub?.kind == .avg)
         let showPeakMarker = (hoveredStatCell == .max || pinnedScrub?.kind == .max)
-        let hasSufficientData = seriesData.rawSampleCount >= 10 && seriesData.activeValues.count >= 2
+        let hasSufficientData = seriesData.rawSampleCount >= Self.minimumSamples(for: plottedRange, refreshInterval: preferences.refreshInterval) && seriesData.activeValues.count >= 2
 
         VStack(spacing: Instrument.Space.l) {
             // Top Controls Bar (Unified FilterChips + SegmentedControl)
@@ -185,7 +197,7 @@ public struct HistoryPage: View {
                     showAverageLine: showAverageLine,
                     showPeakMarker: showPeakMarker,
                     resolvedScrubIndex: resolvedPinnedIndex,
-                    timeAxisLabels: Self.timeAxisTicks(for: selectedRange).map(\.label)
+                    timeAxisLabels: Self.timeAxisTicks(for: plottedRange).map(\.label)
                 )
                 : HistoryPageProbeSnapshot()
         )
@@ -311,7 +323,7 @@ public struct HistoryPage: View {
             mode: seriesData.mode,
             height: Instrument.Size.chartHeightTall,
             sampleIntervalSeconds: seriesData.sampleInterval,
-            windowDuration: selectedRange.durationSeconds,
+            windowDuration: plottedRange.durationSeconds,
             showAverageLine: showAverageLine,
             showPeakMarker: showPeakMarker,
             showAxisTicks: true,
@@ -336,7 +348,7 @@ public struct HistoryPage: View {
     }
 
     private var timeAxis: some View {
-        let ticks = Self.timeAxisTicks(for: selectedRange)
+        let ticks = Self.timeAxisTicks(for: plottedRange)
         return GeometryReader { proxy in
             let plotWidth = max(1.0, proxy.size.width - 5.0)
             ZStack(alignment: .leading) {
@@ -718,8 +730,8 @@ public struct HistoryPage: View {
     }
 
     internal func buildSeriesData(referenceDate: Date = Date()) -> SeriesData {
-        let duration = selectedRange.durationSeconds
-        let bucketWidth = Self.bucketWidth(for: selectedRange)
+        let duration = plottedRange.durationSeconds
+        let bucketWidth = Self.bucketWidth(for: plottedRange)
         let sampleInterval = bucketWidth ?? preferences.refreshInterval
 
         switch category {

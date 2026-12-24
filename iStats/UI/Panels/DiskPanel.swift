@@ -150,7 +150,8 @@ public struct DiskPanel: View {
             series: dualPoints.map(\.primary),
             interval: preferences.refreshInterval,
             unit: .bytesPerSecond(standard: std),
-            thresholds: .throughputBytesPerSec()
+            thresholds: .throughputBytesPerSec(),
+            history: coordinator.timedScalarHistory(for: .diskReadBytesPerSec, duration: InsightEngine.historyDuration, referenceDate: refDate)
         )?.text
 
         let chartMode = LiveChartMode.mirrored(

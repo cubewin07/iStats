@@ -143,7 +143,8 @@ public struct FanPanel: View {
                 series: rpmPoints.map(\.value),
                 interval: preferences.refreshInterval,
                 unit: .rpm,
-                thresholds: .fanRPM(minRPM: minRPMForInsight, maxRPM: maxSpecRPM)
+                thresholds: .fanRPM(minRPM: minRPMForInsight, maxRPM: maxSpecRPM),
+                history: coordinator.timedScalarHistory(for: .fanMaxRPM, duration: InsightEngine.historyDuration, referenceDate: refDate)
             ).first?.text
 
         let chartMode: LiveChartMode? = isFanless ? nil : .single(

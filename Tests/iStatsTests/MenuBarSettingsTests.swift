@@ -186,10 +186,25 @@ final class MenuBarSettingsTests: XCTestCase {
         let en0Glance = panel.deriveGlance(latest: coord.latestNetwork)
         let expectedEn0 = Units.rateComponents(en0.bytesInPerSec, unit: prefs.networkUnit, standard: prefs.byteUnitStandard).value
         XCTAssertEqual(en0Glance.value ?? -1, expectedEn0, accuracy: 0.01)
+        XCTAssertEqual(en0Glance.headline, PanelHeadline.network(sample: NetworkSample(interfaces: [en0], localIPv4: "192.168.1.10"), standard: prefs.byteUnitStandard))
+        guard case .mirrored(let points, _, _, _, _, _, _, _)? = en0Glance.chartMode?.payload else { return XCTFail("mirrored chart") }
+        XCTAssertEqual(points.map(\.primary), [en0.bytesInPerSec])
 
         // Unplugged / missing interface: falls back gracefully to automatic totals
         prefs.networkInterfaceSelection = "en99"
         let fallbackGlance = panel.deriveGlance(latest: coord.latestNetwork)
         XCTAssertEqual(fallbackGlance.value ?? -1, expectedAuto, accuracy: 0.01)
+    }
+
+    func testHistoryPageHasEnoughSamplesAtSlowRefreshRates() {
+        let (defaults, prefs, coord, suiteName) = makeContext()
+        defer { cleanup(defaults: defaults, suiteName: suiteName) }
+        for (interval, range) in [(1.0, HistoryTimeRange.oneMinute), (10, .oneMinute), (30, .fiveMinutes), (60, .fiveMinutes)] {
+            prefs.refreshInterval = interval
+            let page = HistoryPage(category: .cpu, coordinator: coord, preferences: prefs)
+            XCTAssertEqual(page.plottedRange, range, "\(interval) s")
+            XCTAssertLessThan(Double(HistoryPage.minimumSamples(for: range, refreshInterval: interval)), range.durationSeconds / interval)
+        }
+        XCTAssertEqual(HistoryPage.minimumSamples(for: .oneMinute, refreshInterval: 1), 10)
     }
 }

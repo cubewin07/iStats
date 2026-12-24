@@ -46,6 +46,8 @@ public struct MetricsStore: Sendable, Equatable {
 
     private var buffers: [MetricCategory: RingBuffer<MetricReading>]
     private var scalarBuffers: [ScalarSeriesKey: RingBuffer<ScalarPoint>]
+    /// Download and upload rates per network interface, as long as the scalar series.
+    private var interfaceBuffers: [String: RingBuffer<DualChartPoint>] = [:]
     private var connectionStatusBuffer: RingBuffer<ConnectionStatusPoint>
     public let defaultBufferCapacity: Int
     public let categoryCapacities: [MetricCategory: Int]
@@ -126,6 +128,11 @@ public struct MetricsStore: Sendable, Equatable {
         case .network(let s):
             scalarBuffers[.networkInBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.totalBytesInPerSec))
             scalarBuffers[.networkOutBytesPerSec]?.append(ScalarPoint(timestamp: s.timestamp, value: s.value.totalBytesOutPerSec))
+            for interface in s.value.interfaces {
+                interfaceBuffers[interface.interfaceName, default: RingBuffer(capacity: scalarCapacity)].append(
+                    DualChartPoint(timestamp: s.timestamp.timeIntervalSince1970, primary: interface.bytesInPerSec, secondary: interface.bytesOutPerSec)
+                )
+            }
             if let health = s.value.connectionHealth, !health.isProbing {
                 connectionStatusBuffer.append(
                     ConnectionStatusPoint(
@@ -492,6 +499,14 @@ public struct MetricsStore: Sendable, Equatable {
             referenceDate: referenceDate
         )
         return Self.alignDualPoints(primary: primaryPoints, secondary: secondaryPoints)
+    }
+
+    /// One network interface's download (primary) and upload rates within `duration` seconds ending at `referenceDate`.
+    public func timedInterfaceHistory(for name: String, duration: TimeInterval, referenceDate: Date = Date()) -> [DualChartPoint] {
+        let end = referenceDate.timeIntervalSince1970
+        return (interfaceBuffers[name]?.elements ?? []).filter {
+            $0.timestamp > end - duration && $0.timestamp <= end && $0.primary.isFinite && $0.secondary.isFinite
+        }
     }
 
     /// Queries two scalar series as time-aligned buckets against a single shared `referenceDate`

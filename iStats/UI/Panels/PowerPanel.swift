@@ -152,7 +152,8 @@ public struct PowerPanel: View {
                 series: points.map(\.value),
                 interval: preferences.refreshInterval,
                 unit: .watts,
-                thresholds: .powerWatts
+                thresholds: .powerWatts,
+                history: coordinator.timedScalarHistory(for: seriesKey, duration: InsightEngine.historyDuration, referenceDate: refDate)
             )?.text
 
         let chartMode = LiveChartMode.single(

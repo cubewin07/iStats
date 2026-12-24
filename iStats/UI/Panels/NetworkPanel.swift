@@ -189,21 +189,29 @@ public struct NetworkPanel: View {
         let downParts = Units.rateComponents(downBytes, unit: unit, standard: std)
         let upParts = Units.rateComponents(upBytes, unit: unit, standard: std)
 
-        let headline = PanelHeadline.network(sample: currentSample, standard: std)
+        let headline = PanelHeadline.network(sample: currentSample, interface: chosen, standard: std)
 
         let refDate = latest?.timestamp ?? Date()
-        let dualPoints = coordinator.timedDualScalarHistory(
-            primary: .networkInBytesPerSec,
-            secondary: .networkOutBytesPerSec,
-            duration: 60,
-            referenceDate: refDate
-        )
+        // The chart and the insight follow the same source as the rates above.
+        func points(duration: TimeInterval) -> [DualChartPoint] {
+            if let chosen {
+                return coordinator.timedInterfaceHistory(for: chosen.interfaceName, duration: duration, referenceDate: refDate)
+            }
+            return coordinator.timedDualScalarHistory(
+                primary: .networkInBytesPerSec,
+                secondary: .networkOutBytesPerSec,
+                duration: duration,
+                referenceDate: refDate
+            )
+        }
+        let dualPoints = points(duration: 60)
 
         let insight = InsightEngine.best(
             series: dualPoints.map(\.primary),
             interval: preferences.refreshInterval,
             unit: .bytesPerSecond(standard: std),
-            thresholds: .throughputBytesPerSec()
+            thresholds: .throughputBytesPerSec(),
+            history: points(duration: InsightEngine.historyDuration).map { ChartPoint(timestamp: $0.timestamp, value: $0.primary) }
         )?.text
 
         let chartMode = LiveChartMode.mirrored(

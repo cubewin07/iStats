@@ -144,7 +144,8 @@ public struct GPUPanel: View {
         let insight = InsightEngine.insights(
             series: utilPoints.map(\.value),
             interval: preferences.refreshInterval,
-            unit: .percent
+            unit: .percent,
+            history: coordinator.timedScalarHistory(for: .gpuUtilization, duration: InsightEngine.historyDuration, referenceDate: referenceDate)
         ).first?.text
         let chartMode = LiveChartMode.single(
             points: utilPoints,

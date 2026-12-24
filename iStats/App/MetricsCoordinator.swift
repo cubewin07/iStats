@@ -132,6 +132,11 @@ public final class MetricsCoordinator: ObservableObject {
         )
     }
 
+    /// One network interface's download (primary) and upload rates within `duration` seconds ending at `referenceDate`.
+    public func timedInterfaceHistory(for name: String, duration: TimeInterval, referenceDate: Date = Date()) -> [DualChartPoint] {
+        store.timedInterfaceHistory(for: name, duration: duration, referenceDate: referenceDate)
+    }
+
     /// Queries two scalar series at a single shared `referenceDate` and aligns points by sample timestamp (Task 8.5.2).
     public func timedDualScalarHistory(
         primary primaryKey: ScalarSeriesKey,
