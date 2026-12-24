@@ -36,8 +36,6 @@ public struct Meter: View {
         GeometryReader { proxy in
             let totalWidth = proxy.size.width
             let h = height.rawValue
-            let fillWidth = totalWidth * CGFloat(progress)
-            let activeFillWidth = progress <= 0.005 ? 0.0 : max(h, fillWidth)
 
             ZStack(alignment: .leading) {
                 // Background Track
@@ -46,17 +44,8 @@ public struct Meter: View {
                     .frame(height: h)
 
                 // Fill Gradient
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [tint, deepTint ?? tint],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .frame(width: activeFillWidth, height: h)
-                    .opacity(progress <= 0.005 ? 0.0 : 1.0)
-                    .easedProgress(progress, interval: interval)
+                GlidingBar(progress: progress, minimumLength: h, colors: [tint, deepTint ?? tint], cornerRadius: h / 2, interval: interval)
+                    .frame(height: h)
 
                 // Optional Threshold Tick Marker
                 if let tick = thresholdTick {

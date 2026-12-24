@@ -188,7 +188,7 @@ public struct FanPanel: View {
                 if !heat.isEmpty {
                     Section(FanPanelCopy.nowSectionTitle) {
                         ThermalSourceRows(
-                            sources: heat, unit: preferences.temperatureUnit, interval: preferences.refreshInterval
+                            sources: heat, unit: preferences.temperatureUnit
                         )
                     }
                 }

@@ -55,17 +55,15 @@ public struct LiveNumberCadenceGate: Equatable, Sendable {
     }
 }
 
-/// An instrument-grade animated numeral with rolling tabular digits and baseline unit alignment.
+/// An instrument-grade numeral with tabular digits and baseline unit alignment.
 public struct LiveNumber: View {
     public let value: Double
     public let format: (Double) -> String
     public let font: Font
     public let unit: String?
     public let unitFont: Font
-    public let interval: Double
     public let bypassCadenceGate: Bool
 
-    @Environment(\.motionPolicy) private var motionPolicy
     @State private var gate: LiveNumberCadenceGate
     @State private var pendingFlushItem: DispatchWorkItem?
 
@@ -75,7 +73,6 @@ public struct LiveNumber: View {
         font: Font = Instrument.Typography.display,
         unit: String? = nil,
         unitFont: Font = Instrument.Typography.unit,
-        interval: Double = 1.0,
         bypassCadenceGate: Bool = false
     ) {
         self.value = value
@@ -83,7 +80,6 @@ public struct LiveNumber: View {
         self.font = font
         self.unit = unit
         self.unitFont = unitFont
-        self.interval = interval
         self.bypassCadenceGate = bypassCadenceGate
         self._gate = State(initialValue: LiveNumberCadenceGate(
             initialValue: value,
@@ -149,43 +145,12 @@ public struct LiveNumber: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    @ViewBuilder
+    /// The digits change at once. Rolling them makes SwiftUI draw the whole panel at the display's rate for most
+    /// of every second, which took 10 to 29% of a core (issue #27).
     private var numberView: some View {
-        let shownValue = bypassCadenceGate ? value : gate.displayedValue
-        let text = format(shownValue)
-
-        if #available(macOS 14.0, *) {
-            if motionPolicy == .full {
-                Text(text)
-                    .font(font)
-                    .tracking(opticalTracking)
-                    .contentTransition(.numericText(value: shownValue))
-                    .animation(Motion.value(interval: interval), value: shownValue)
-            } else if motionPolicy == .reduced {
-                Text(text)
-                    .font(font)
-                    .tracking(opticalTracking)
-                    .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.15), value: text)
-            } else {
-                Text(text)
-                    .font(font)
-                    .tracking(opticalTracking)
-            }
-        } else {
-            if motionPolicy.allowsEasing {
-                Text(text)
-                    .font(font)
-                    .tracking(opticalTracking)
-                    .id(text)
-                    .transition(.opacity)
-                    .animation(.easeInOut(duration: 0.15), value: text)
-            } else {
-                Text(text)
-                    .font(font)
-                    .tracking(opticalTracking)
-            }
-        }
+        Text(format(bypassCadenceGate ? value : gate.displayedValue))
+            .font(font)
+            .tracking(opticalTracking)
     }
 
     private var isHero: Bool {
@@ -212,53 +177,9 @@ public struct LiveNumber: View {
     }
 }
 
-// MARK: - Eased Progress Modifier
-
-public struct EasedProgressModifier: ViewModifier {
-    public let progress: Double
-    public let interval: Double
-    @Environment(\.motionPolicy) private var motionPolicy
-
-    public func body(content: Content) -> some View {
-        if motionPolicy == .full {
-            content.animation(Motion.value(interval: interval), value: progress)
-        } else if motionPolicy == .reduced {
-            content.animation(.easeInOut(duration: 0.15), value: progress)
-        } else {
-            content.animation(nil, value: progress)
-        }
-    }
-}
-
-extension View {
-    /// Eases changes to progress / meter values respecting the active `MotionPolicy`.
-    public func easedProgress(_ progress: Double, interval: Double = 1.0) -> some View {
-        modifier(EasedProgressModifier(progress: progress, interval: interval))
-    }
-}
-
 // MARK: - Previews
 
-#Preview("LiveNumber Policies") {
-    VStack(spacing: Instrument.Space.xxxl) {
-        VStack(alignment: .leading, spacing: Instrument.Space.xs) {
-            Text("POLICY: FULL").font(Instrument.Typography.eyebrow).foregroundStyle(.secondary)
-            LiveNumber(value: 84.0, format: { "\(Int($0))" }, unit: "%")
-                .motionPolicy(.full)
-        }
-
-        VStack(alignment: .leading, spacing: Instrument.Space.xs) {
-            Text("POLICY: REDUCED").font(Instrument.Typography.eyebrow).foregroundStyle(.secondary)
-            LiveNumber(value: 84.0, format: { "\(Int($0))" }, unit: "%")
-                .motionPolicy(.reduced)
-        }
-
-        VStack(alignment: .leading, spacing: Instrument.Space.xs) {
-            Text("POLICY: FROZEN").font(Instrument.Typography.eyebrow).foregroundStyle(.secondary)
-            LiveNumber(value: 84.0, format: { "\(Int($0))" }, unit: "%")
-                .motionPolicy(.frozen)
-        }
-    }
-    .padding()
-    .frame(width: 300)
+#Preview("LiveNumber") {
+    LiveNumber(value: 84.0, format: { "\(Int($0))" }, unit: "%")
+        .padding()
 }

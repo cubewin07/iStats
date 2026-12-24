@@ -71,24 +71,6 @@ public struct TurbineShape: Shape {
     }
 }
 
-private final class TurbineDriver {
-    var degrees: Double = 0
-    var lastTime: TimeInterval?
-
-    func step(to time: TimeInterval, speed: Double) -> Double {
-        if let last = lastTime {
-            let dt = max(0.0, time - last)
-            degrees = FanMath.stepRotationDegrees(currentDegrees: degrees, dt: dt, speedRPS: speed)
-        }
-        lastTime = time
-        return degrees
-    }
-
-    func reset() {
-        lastTime = nil
-    }
-}
-
 /// Rotating instrument turbine widget driven by pure `FanMath` visual speed curves.
 public struct TurbineView: View {
     public let rpm: Int
@@ -99,7 +81,6 @@ public struct TurbineView: View {
 
     @Environment(\.motionPolicy) private var motionPolicy
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @State private var driver = TurbineDriver()
 
     public init(
         rpm: Int,
@@ -132,25 +113,13 @@ public struct TurbineView: View {
                 .frame(width: size, height: size)
 
             // Turbine Blades
-            if shouldSpin {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: false)) { context in
-                    let degrees = driver.step(
-                        to: context.date.timeIntervalSinceReferenceDate,
-                        speed: speed
-                    )
-                    TurbineShape()
-                        .fill(bladeTint)
-                        .rotationEffect(.degrees(degrees))
-                        .frame(width: bladeSize, height: bladeSize)
-                }
+            if motionPolicy == .full {
+                SpinningShape(shape: TurbineShape(), color: bladeTint, speed: shouldSpin ? speed : 0)
+                    .frame(width: bladeSize, height: bladeSize)
             } else {
                 TurbineShape()
                     .fill(bladeTint)
-                    .rotationEffect(.degrees(driver.degrees))
                     .frame(width: bladeSize, height: bladeSize)
-                    .onAppear {
-                        driver.reset()
-                    }
             }
         }
         .frame(width: size, height: size)

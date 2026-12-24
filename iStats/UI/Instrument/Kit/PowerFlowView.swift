@@ -8,14 +8,11 @@ public struct PowerFlowView: View {
     public let variant: PowerStateVariant
 
     @Environment(\.motionPolicy) private var motionPolicy
-    @State private var animationOrigin: TimeInterval = Date().timeIntervalSinceReferenceDate
 
-    private static let dashPattern: [CGFloat] = [5.0, 7.0]
-    private static let dashPeriod: Double = 12.0
-    private static let nodeWidth: CGFloat = 64
-    private static let nodeCenterY: CGFloat = 40
-    private static let macDiameter: CGFloat = 42
-    private static let sideDiameter: CGFloat = 34
+    fileprivate static let nodeWidth: CGFloat = 64
+    fileprivate static let nodeCenterY: CGFloat = 40
+    fileprivate static let macDiameter: CGFloat = 42
+    fileprivate static let sideDiameter: CGFloat = 34
 
     public init(flow: PowerFlow, variant: PowerStateVariant) {
         self.flow = flow
@@ -39,7 +36,7 @@ public struct PowerFlowView: View {
     /// Maps real wattage to a calm, strobe-free dash velocity in points per second.
     /// - `< 8 W`: gentle drift (`4...10 pt/s`)
     /// - `8...45 W`: steady ramp (`10...28 pt/s`)
-    /// - `> 45 W`: brisk flow (`28...38 pt/s`, capped to avoid visual strobe at 30 Hz)
+    /// - `> 45 W`: brisk flow (`28...38 pt/s`, capped to avoid visual strobe)
     internal static func dashVelocity(watts: Double) -> Double {
         guard watts > 0, watts.isFinite else { return 0.0 }
         if watts < 8.0 {
@@ -53,150 +50,97 @@ public struct PowerFlowView: View {
         }
     }
 
-    public var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: motionPolicy != .full)) { timeline in
-            let elapsed = max(0.0, timeline.date.timeIntervalSinceReferenceDate - animationOrigin)
+    /// The three ways power can go, each drawn from start to end.
+    private struct Tracks {
+        var adapterToMac = Path()
+        var batteryToMac = Path()
+        var adapterToBattery = Path()
 
-            Canvas { context, size in
-                let row = Self.nodeCenterY
-                let adapter = CGPoint(x: Self.nodeWidth / 2, y: row)
-                let mac = CGPoint(x: size.width / 2, y: row)
-                let battery = CGPoint(x: size.width - Self.nodeWidth / 2, y: row)
-                let gap: CGFloat = 5
-                let side = Self.sideDiameter / 2 + gap
-                let center = Self.macDiameter / 2 + gap
+        init(width: CGFloat) {
+            let row = nodeCenterY
+            let adapter = nodeWidth / 2, mac = width / 2, battery = width - nodeWidth / 2
+            let gap: CGFloat = 5
+            let side = sideDiameter / 2 + gap
+            let center = macDiameter / 2 + gap
 
-                // Power always moves along these paths from start to end.
-                var pathAdapterToMac = Path()
-                pathAdapterToMac.move(to: CGPoint(x: adapter.x + side, y: row))
-                pathAdapterToMac.addLine(to: CGPoint(x: mac.x - center, y: row))
+            adapterToMac.move(to: CGPoint(x: adapter + side, y: row))
+            adapterToMac.addLine(to: CGPoint(x: mac - center, y: row))
 
-                var pathBatteryToMac = Path()
-                pathBatteryToMac.move(to: CGPoint(x: battery.x - side, y: row))
-                pathBatteryToMac.addLine(to: CGPoint(x: mac.x + center, y: row))
+            batteryToMac.move(to: CGPoint(x: battery - side, y: row))
+            batteryToMac.addLine(to: CGPoint(x: mac + center, y: row))
 
-                // Charging passes the Mac by, over the top.
-                var pathAdapterToBattery = Path()
-                pathAdapterToBattery.move(to: CGPoint(x: adapter.x + 8, y: row - side))
-                pathAdapterToBattery.addCurve(
-                    to: CGPoint(x: battery.x - 8, y: row - side),
-                    control1: CGPoint(x: adapter.x + 50, y: -6),
-                    control2: CGPoint(x: battery.x - 50, y: -6)
-                )
-
-                // Draw baseline tracks
-                let trackStroke = StrokeStyle(lineWidth: 2, lineCap: .round)
-                context.stroke(pathAdapterToMac, with: .color(inactiveColor), style: trackStroke)
-                context.stroke(pathBatteryToMac, with: .color(inactiveColor), style: trackStroke)
-                context.stroke(pathAdapterToBattery, with: .color(inactiveColor), style: trackStroke)
-
-                // Edge 1: Adapter -> Mac
-                if let w = flow.adapterToMac, w > 0 {
-                    drawActiveFlow(
-                        in: &context,
-                        path: pathAdapterToMac,
-                        watts: w,
-                        elapsed: elapsed,
-                        color: activeColor
-                    )
-                }
-
-                // Edge 2: Battery -> Mac
-                if let w = flow.batteryToMac, w > 0 {
-                    let col = (variant == .powerDeficit)
-                        ? CategoryPalette.statusColor(for: .warning)
-                        : activeColor
-                    drawActiveFlow(
-                        in: &context,
-                        path: pathBatteryToMac,
-                        watts: w,
-                        elapsed: elapsed,
-                        color: col
-                    )
-                }
-
-                // Edge 3: Adapter -> Battery
-                if let w = flow.adapterToBattery, w > 0 {
-                    drawActiveFlow(
-                        in: &context,
-                        path: pathAdapterToBattery,
-                        watts: w,
-                        elapsed: elapsed,
-                        color: activeColor
-                    )
-                }
-            }
-            .frame(height: 92)
-            .overlay(
-                HStack(alignment: .top, spacing: 0) {
-                    // Node 1: Adapter
-                    let adapterW = (flow.adapterToMac ?? 0) + (flow.adapterToBattery ?? 0)
-                    powerNode(
-                        icon: "powerplug.fill",
-                        label: "Adapter",
-                        watts: adapterW > 0 ? adapterW : nil,
-                        isActive: adapterW > 0
-                    )
-
-                    Spacer()
-
-                    // Node 2: Mac
-                    let macW = (flow.adapterToMac ?? 0) + (flow.batteryToMac ?? 0)
-                    powerNode(
-                        icon: "laptopcomputer",
-                        label: "Mac",
-                        diameter: Self.macDiameter,
-                        watts: macW > 0 ? macW : nil,
-                        isActive: macW > 0
-                    )
-
-                    Spacer()
-
-                    // Node 3: Battery
-                    let battW = flow.adapterToBattery ?? flow.batteryToMac
-                    powerNode(
-                        icon: "battery.100percent",
-                        label: "Battery",
-                        watts: battW,
-                        wattsPrefix: flow.adapterToBattery != nil ? "+" : (flow.batteryToMac != nil ? "\u{2212}" : nil),
-                        isActive: battW != nil && battW! > 0
-                    )
-                }
-                .padding(.top, Self.nodeCenterY - Self.macDiameter / 2),
-                alignment: .top
+            // Charging passes the Mac by, over the top.
+            adapterToBattery.move(to: CGPoint(x: adapter + 8, y: row - side))
+            adapterToBattery.addCurve(
+                to: CGPoint(x: battery - 8, y: row - side),
+                control1: CGPoint(x: adapter + 50, y: -6),
+                control2: CGPoint(x: battery - 50, y: -6)
             )
         }
     }
 
-    // MARK: - Active Flow Renderer
+    public var body: some View {
+        GeometryReader { proxy in
+            let tracks = Tracks(width: proxy.size.width)
+            ZStack {
+                track(tracks.adapterToMac, watts: flow.adapterToMac)
+                track(tracks.batteryToMac, watts: flow.batteryToMac)
+                track(tracks.adapterToBattery, watts: flow.adapterToBattery)
+            }
+        }
+        .frame(height: 92)
+        .overlay(
+            HStack(alignment: .top, spacing: 0) {
+                // Node 1: Adapter
+                let adapterW = (flow.adapterToMac ?? 0) + (flow.adapterToBattery ?? 0)
+                powerNode(
+                    icon: "powerplug.fill",
+                    label: "Adapter",
+                    watts: adapterW > 0 ? adapterW : nil,
+                    isActive: adapterW > 0
+                )
 
-    private func drawActiveFlow(
-        in context: inout GraphicsContext,
-        path: Path,
-        watts: Double,
-        elapsed: TimeInterval,
-        color: Color
-    ) {
-        let baseOpacity = (motionPolicy == .full) ? 0.25 : 0.80
-        context.stroke(
-            path,
-            with: .color(color.opacity(baseOpacity)),
-            style: StrokeStyle(lineWidth: 2.0, lineCap: .round)
+                Spacer()
+
+                // Node 2: Mac
+                let macW = (flow.adapterToMac ?? 0) + (flow.batteryToMac ?? 0)
+                powerNode(
+                    icon: "laptopcomputer",
+                    label: "Mac",
+                    diameter: Self.macDiameter,
+                    watts: macW > 0 ? macW : nil,
+                    isActive: macW > 0
+                )
+
+                Spacer()
+
+                // Node 3: Battery
+                let battW = flow.adapterToBattery ?? flow.batteryToMac
+                powerNode(
+                    icon: "battery.100percent",
+                    label: "Battery",
+                    watts: battW,
+                    wattsPrefix: flow.adapterToBattery != nil ? "+" : (flow.batteryToMac != nil ? "\u{2212}" : nil),
+                    isActive: battW != nil && battW! > 0
+                )
+            }
+            .padding(.top, Self.nodeCenterY - Self.macDiameter / 2),
+            alignment: .top
         )
+    }
 
-        guard motionPolicy == .full else { return }
+    // MARK: - Tracks
 
-        let velocity = Self.dashVelocity(watts: watts)
-        guard velocity > 0 else { return }
-
-        let distance = (elapsed * velocity).truncatingRemainder(dividingBy: Self.dashPeriod)
-        let dashStyle = StrokeStyle(
-            lineWidth: 2.2,
-            lineCap: .round,
-            dash: Self.dashPattern,
-            dashPhase: -CGFloat(distance)
-        )
-        context.stroke(path, with: .color(color), style: dashStyle)
+    @ViewBuilder
+    private func track(_ path: Path, watts: Double?) -> some View {
+        path.stroke(inactiveColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        if let watts, watts > 0 {
+            let moves = motionPolicy == .full
+            path.stroke(activeColor.opacity(moves ? 0.25 : 0.80), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            if moves {
+                MovingDashes(path: path, color: activeColor, lineWidth: 2.2, velocity: Self.dashVelocity(watts: watts))
+            }
+        }
     }
 
     // MARK: - Node Component

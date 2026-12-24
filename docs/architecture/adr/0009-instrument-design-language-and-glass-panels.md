@@ -71,6 +71,7 @@ Each category receives a distinct signature visual:
 - **The Trace is the Hero:** A full-bleed (0 pt margin) 72 pt live chart sits directly below the glance numeral, fading smoothly into the background.
 - **Live Head & Crosshair Lens:** Pulsing current sample head with scrubbable inspection lens; haptic tick (`NSHapticFeedbackManager.perform(.alignment)`) on peak samples.
 - **Rolling Numerals:** Tabular numbers roll vertically on value updates via `contentTransition(.numericText())` on macOS 14+ (graceful crossfade on macOS 13).
+  *Changed 2026-12-24 (issue #27): numbers now change at once. See the amendment to ADR 0010.*
 - **Respect for System Accessibility:** Full compliance with Reduce Motion and Low Power Mode (disabling gliding chart animations, turbine rotations, and live pulses).
 
 ### 7. Process Telemetry (D7)

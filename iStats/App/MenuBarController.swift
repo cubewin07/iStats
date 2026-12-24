@@ -785,6 +785,9 @@ public final class MenuBarController: NSObject {
             return
         }
 
+        // The monitor reports every movement on every screen, and nearly all of them are below the menu bar.
+        if let bar = currentButton.window?.frame, mouseLocation.y < bar.minY - 6 { return }
+
         for (id, item) in statusItems {
             guard let button = item.button, button !== currentButton, let window = button.window else {
                 continue
