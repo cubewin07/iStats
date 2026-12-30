@@ -168,7 +168,10 @@ public struct CPUPanel: View {
             referenceDate: referenceDate
         )
         let combined = dualPoints.map { $0.primary + $0.secondary }
-        let insight = InsightEngine.insights(series: combined, interval: refreshInterval, unit: .percent).first?.text
+        let history = coordinator.timedDualScalarHistory(
+            primary: .cpuUser, secondary: .cpuSystem, duration: InsightEngine.historyDuration, referenceDate: referenceDate
+        ).map { ChartPoint(timestamp: $0.timestamp, value: $0.primary + $0.secondary) }
+        let insight = InsightEngine.insights(series: combined, interval: refreshInterval, unit: .percent, history: history).first?.text
         let chartMode = LiveChartMode.stacked(
             points: dualPoints,
             primaryColor: CategoryPalette.tint(for: .cpu),
