@@ -226,6 +226,50 @@ public enum CutawayPalette {
     /// Clear in light mode, where the cell itself turns white.
     public static func selectedCPUCoreRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.6 : 0) }
 
+    // MARK: - Memory and GPU (task 10.3)
+
+    /// The dot of a kind of memory, and the lower end of its cells (`T` in `part1.js`).
+    public static func memoryKind(_ kind: MemoryCells.Kind, dark: Bool) -> RGBColor {
+        switch kind {
+        case .apps: return RGBColor(rgb: dark ? 0x7FF0DC : 0x0A8A79)
+        case .wired: return RGBColor(rgb: dark ? 0x86C6FF : 0x3E86E0)
+        case .compressed: return RGBColor(rgb: dark ? 0xFFCB7A : 0xEE9A1C)
+        case .cached: return RGBColor(rgb: dark ? 0x2F8378 : 0x7CCFC1)
+        case .free: return RGBColor(rgb: dark ? 0x1A4540 : 0xFFFFFF)
+        }
+    }
+
+    /// From the top of a cell to its bottom (`chip` in `part1.js`). Free cells are almost clear.
+    public static func memoryCell(_ kind: MemoryCells.Kind, dark: Bool) -> [(position: Double, color: RGBColor)] {
+        if kind == .free {
+            let clear = PaletteContrast.white.withAlpha(dark ? 0.07 : 0.7)
+            return [(0, clear), (1, clear)]
+        }
+        let color = memoryKind(kind, dark: dark)
+        return [(0, color.mixed(with: PaletteContrast.white, by: dark ? 0.12 : 0.16)), (1, color)]
+    }
+
+    /// Cells of the kinds that are not selected (`iso` in `part1.js`).
+    public static let quietMemoryOpacity = 0.16
+    /// Behind the name of the selected kind.
+    public static func selectedMemoryKind(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.16 : 0.7) }
+
+    /// The dots of the two steps (`TI` and `RE` in `part1.js`).
+    public static func gpuTiler(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFC79E : 0xF08A3C) }
+    public static func gpuRenderer(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFF9ACC : 0xD0257F) }
+
+    /// Lit cells of the screen, from its top to its bottom (`gp1` and `gp2` in `part1.js`).
+    public static func gpuRendererCells(dark: Bool) -> [(position: Double, color: RGBColor)] {
+        let hex: [UInt32] = dark ? [0xFFFFFF, 0xFFA9D3, 0xC9488C] : [0xE0409A, 0xEE62AE, 0xF79CCB]
+        return zip([0, 0.5, 1], hex).map { (position: $0, color: RGBColor(rgb: $1)) }
+    }
+    public static func gpuTilerCells(dark: Bool) -> [(position: Double, color: RGBColor)] {
+        let hex: [UInt32] = dark ? [0xFFE0BC, 0xFFA97C] : [0xF08A3C, 0xF9B07A]
+        return zip([0, 1], hex).map { (position: $0, color: RGBColor(rgb: $1)) }
+    }
+    /// A cell of the screen that is not lit.
+    public static func gpuDarkCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.07 : 0.62) }
+
     // MARK: - Tinted parts
 
     /// A frosted part in its own colour (`glass` in `fin.js`), lit from the upper left.

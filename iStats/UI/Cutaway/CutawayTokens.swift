@@ -109,6 +109,11 @@ public enum Cutaway {
         public static let headerIcon = Style(12, .medium)
         public static let barIcon = Style(15)
         public static let infoIcon = Style(12)
+        // Memory and GPU (task 10.3), from `part1.js`
+        /// The percentage of a step in the GPU picture.
+        public static let stepNumber = Style(16, .semibold, tabular: true)
+        /// What a step does, such as "sorts shapes".
+        public static let stepNote = Style(11)
 
         static let all = [
             mainNumber, mainNumberCompact, mainUnit, mainUnitSymbol, chartNumber, panelTitle, cardTitle,
