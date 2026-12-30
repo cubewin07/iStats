@@ -76,6 +76,26 @@ public struct CoreArrangement: Equatable, Hashable, Sendable {
         clusters.first { index >= $0.firstCore && index < $0.firstCore + $0.coreCount }?.group
     }
 
+    public enum Direction: Sendable, CaseIterable { case left, right, up, down }
+
+    /// The core beside another one, also across the gap between the groups. Nil at the edge.
+    public func neighbor(ofCore index: Int, toward direction: Direction) -> Int? {
+        guard let from = cell(ofCore: index) else { return nil }
+        let isSideways = direction == .left || direction == .right
+        let sign = direction == .left || direction == .up ? -1.0 : 1.0
+        func distance(_ other: CellGrid.Cell) -> (along: Double, across: Double) {
+            let x = other.x + other.width / 2 - from.x - from.width / 2, y = other.y + other.height / 2 - from.y - from.height / 2
+            return isSideways ? (x * sign, abs(y)) : (y * sign, abs(x))
+        }
+        return (0..<coreCount).compactMap { core -> (core: Int, along: Double, across: Double)? in
+            guard core != index, let other = cell(ofCore: core) else { return nil }
+            let overlaps = isSideways ? other.y < from.maxY && from.y < other.maxY : other.x < from.maxX && from.x < other.maxX
+            let distance = distance(other)
+            return overlaps && distance.along > 0.5 ? (core, distance.along, distance.across) : nil
+        }
+        .min { ($0.along, $0.across, $0.core) < ($1.along, $1.across, $1.core) }?.core
+    }
+
     // MARK: - Choosing rows and columns
 
     private struct Style {

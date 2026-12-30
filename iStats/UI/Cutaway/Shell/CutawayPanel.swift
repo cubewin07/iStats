@@ -65,6 +65,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
             withAnimation(slide) { card.open(app) }
         }
         .environment(\.openedApp, card.openedKey)
+        .environment(\.openTab) { select($0) }
     }
 
     // MARK: - Parts
@@ -156,7 +157,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
                         destination: destination, state: empty, isUnavailable: state.moment != .paused, openSettings: actions.openSettings,
                         tryAgain: { destination.category.map(coordinator.triggerImmediateSample) }, copyDiagnostics: copyDiagnostics)
                 } else if state.moment == .first {
-                    WaitingCard(destination: destination)
+                    WaitingCard(destination: destination, tab: tab)
                 } else {
                     cards(tab, state.moment)
                 }
@@ -245,6 +246,18 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
 
     private func neighbor(_ offset: Int) -> PanelDestination {
         destination.neighbor(offset: offset, in: state.destinations.compactMap(\.category))
+    }
+}
+
+private struct OpenTabKey: EnvironmentKey {
+    static let defaultValue: @MainActor (PopoverTab) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    /// Shows another tab of the same panel. The frame supplies it, as it does `openApp`.
+    var openTab: @MainActor (PopoverTab) -> Void {
+        get { self[OpenTabKey.self] }
+        set { self[OpenTabKey.self] = newValue }
     }
 }
 

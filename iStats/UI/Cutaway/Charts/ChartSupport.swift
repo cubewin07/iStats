@@ -432,26 +432,25 @@ struct ChartCaption: View {
     let scrub: ChartScrub
 
     var body: some View {
-        // Watching costs the whole panel an update at every move, so only those that follow do.
-        if followsPointer { Following(caption: self, scrub: scrub) } else { line(nil) }
-    }
-
-    private struct Following: View {
-        let caption: ChartCaption
-        @ObservedObject var scrub: ChartScrub
-        var body: some View { caption.line(scrub.model.moment.flatMap { caption.plot.contains($0) ? $0 : nil }) }
-    }
-
-    private func line(_ moment: TimeInterval?) -> some View {
         let colors = Cutaway.colors(for: destination)
-        return HStack(spacing: 0) {
+        let style = isStrong ? Cutaway.Typography.smallNumberMedium : Cutaway.Typography.smallNumber
+        HStack(spacing: 0) {
             Text(start).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
             Spacer(minLength: 8)
-            Text(moment.map { ChartText.ago(plot.end - $0) } ?? now)
-                .cutaway(isStrong ? Cutaway.Typography.smallNumberMedium : Cutaway.Typography.smallNumber)
-                .foregroundStyle(isStrong ? colors.text : colors.secondTextOnCard)
+            if !followsPointer { Text(now).cutaway(style).foregroundStyle(isStrong ? colors.text : colors.secondTextOnCard) }
         }
         .lineLimit(1)
+        .overlay {
+            // Drawn by AppKit: a SwiftUI text would update the whole panel at every move.
+            if followsPointer {
+                ChartNumbers(
+                    destination: destination, spacing: 0,
+                    parts: { moment in
+                        let shown = moment.flatMap { plot.contains($0) ? $0 : nil }
+                        return [.init(text: shown.map { ChartText.ago(plot.end - $0) } ?? now, style: style, isQuiet: !isStrong)]
+                    }, scrub: scrub, isTrailing: true)
+            }
+        }
         .accessibilityHidden(true)
     }
 }
@@ -476,10 +475,13 @@ struct ChartNumbers: NSViewRepresentable {
     /// For the moment under the pointer, or nil without one.
     let parts: (TimeInterval?) -> [Part]
     let scrub: ChartScrub
+    /// At the right edge, like the values of rows.
+    var isTrailing = false
 
     func makeNSView(context: Context) -> ChartNumbersView { ChartNumbersView() }
     func updateNSView(_ view: ChartNumbersView, context: Context) {
         let skin = CutawayPalette.Skin(for: destination, dark: context.environment.colorScheme == .dark)
+        view.isTrailing = isTrailing
         view.follow(scrub, spacing: spacing, text: skin.text, quiet: skin.secondTextOnCard, parts: parts)
     }
 }
@@ -491,6 +493,7 @@ final class ChartNumbersView: NSView {
     private var colors: [iStatsCore.RGBColor] = []
     private static let color = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
     private var spacing: CGFloat = 0
+    var isTrailing = false
     private weak var scrub: ChartScrub?
     private var following: AnyCancellable?
 
@@ -528,7 +531,7 @@ final class ChartNumbersView: NSView {
         let next = makeParts(model.moment)
         guard next != parts else { return }
         // The sizes stay the same while the pointer moves, and making a font takes longer than drawing with it.
-        if next.map(\.style.size) != parts.map(\.style.size) { fonts = next.map(\.style.nsFont) }
+        if next.map(\.style.size) != parts.map(\.style.size) || next.map(\.style.weight) != parts.map(\.style.weight) { fonts = next.map(\.style.nsFont) }
         parts = next
         needsDisplay = true
     }
@@ -550,7 +553,7 @@ final class ChartNumbersView: NSView {
         context.translateBy(x: 0, y: bounds.height / 2 + ascent * scale / 2)
         context.scaleBy(x: scale, y: -scale)
         context.textMatrix = .identity
-        var x: CGFloat = 0
+        var x = isTrailing ? max(0, bounds.width - width) : 0
         for (word, width) in zip(words, widths) {
             context.textPosition = CGPoint(x: x, y: 0)
             CTLineDraw(word, context)

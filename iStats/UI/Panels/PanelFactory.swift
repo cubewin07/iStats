@@ -104,6 +104,8 @@ public enum PanelFactory {
                 AppTable(destination: destination, moment: moment, coordinator: coordinator, preferences: preferences)
             } else if tab == .history, let category = destination.category {
                 CutawayHistory(category: category, moment: moment, coordinator: coordinator, preferences: preferences)
+            } else if destination == .category(.cpu) {
+                CPUCards(tab: tab, moment: moment, coordinator: coordinator, preferences: preferences)
             } else {
                 PanelCard(
                     destination: destination, title: destination.category.map { CutawayTabs.title(tab, for: $0) } ?? "Overview",

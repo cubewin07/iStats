@@ -201,6 +201,7 @@ final class PanelRenderTests: XCTestCase {
     /// Mac at rest, so it runs only with `ISTATS_PANEL_BENCH=<seconds per panel>`, best in a release build.
     /// `ISTATS_PANEL_BENCH_ONLY=cpu,fan` picks panels. `ISTATS_PANEL_BENCH_MOVING=1` moves something behind them, as a
     /// video or a scrolling page does: glass is then blended again for every frame.
+    /// `ISTATS_PANEL_BENCH_CUTAWAY=1` measures the new interface, with apps read every two seconds as in use.
     func testOpenPanelCost() throws {
         guard let seconds = ProcessInfo.processInfo.environment["ISTATS_PANEL_BENCH"].flatMap(Double.init) else {
             throw XCTSkip("Set ISTATS_PANEL_BENCH to the seconds to measure each panel")
@@ -213,6 +214,9 @@ final class PanelRenderTests: XCTestCase {
             ("solid-empty", nil, .overview, false),
             ("cpu-frozen", .category(.cpu), .overview, false),
             ("cpu", .category(.cpu), .overview, false),
+            ("cpu-apps", .category(.cpu), .apps, false),
+            ("cpu-details", .category(.cpu), .detail, false),
+            ("cpu-history", .category(.cpu), .history, false),
             ("network", .category(.network), .overview, false),
             ("network-history", .category(.network), .history, false),
             ("fan", .category(.fan), .overview, false),
@@ -225,7 +229,10 @@ final class PanelRenderTests: XCTestCase {
         ]
         print("BENCH low power mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled), screen: \(NSScreen.main?.frame.size ?? .zero)")
         // A still background: over a playing video wallpaper the glass is blended again for every video frame.
-        let frame = NSRect(x: 60, y: 120, width: Instrument.Size.panelWidth, height: 560)
+        let isCutaway = ProcessInfo.processInfo.environment["ISTATS_PANEL_BENCH_CUTAWAY"] != nil
+        let frame = isCutaway
+            ? NSRect(x: 60, y: 60, width: Cutaway.Size.panelWidth, height: Cutaway.Size.panelHeight)
+            : NSRect(x: 60, y: 120, width: Instrument.Size.panelWidth, height: 560)
         let backdrop = NSWindow(contentRect: frame.insetBy(dx: -60, dy: -60), styleMask: [.borderless], backing: .buffered, defer: false)
         backdrop.isReleasedWhenClosed = false
         backdrop.backgroundColor = .darkGray
@@ -252,7 +259,7 @@ final class PanelRenderTests: XCTestCase {
         for entry in cases where only?.contains(entry.name) ?? true {
             let (preferences, coordinator) = makeContext(battery)
             preferences.refreshInterval = 1
-            var step = -200.0
+            var step = -200.0, beat = 0
             func feed() {
                 // Every reading differs, as it does in use: a changed number or bar animates the panel.
                 step += 7
@@ -265,14 +272,33 @@ final class PanelRenderTests: XCTestCase {
                     ), timestamp: Date())))
                 }
                 coordinator.handleReadings(latest)
-                coordinator.updateProcessesForTesting(processes(building: Int(step) % 2 == 0))
+                if isCutaway {
+                    #if DEBUG
+                    beat += 1
+                    guard beat.isMultiple(of: 2) else { return }
+                    let busy = 1 + 0.4 * sin(Double(beat) / 3), now = Date()
+                    let apps = CutawayAppTests.boardApps(at: now).map { app in
+                        AppUsage(
+                            id: app.id, name: app.name, bundleID: app.bundleID, mainPID: app.mainPID, startDate: app.startDate, owner: app.owner,
+                            parts: app.parts.map {
+                                .init(pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy, memoryBytes: $0.memoryBytes)
+                            })
+                    }
+                    coordinator.recordAppsForTesting([(now, apps)], seconds: 2)
+                    coordinator.updateProcessesForTesting(ProcessSample(apps: apps))
+                    #endif
+                } else {
+                    coordinator.updateProcessesForTesting(processes(building: Int(step) % 2 == 0))
+                }
             }
             feed()
             let panel = MetricPanel()
             panel.appearance = NSAppearance(named: .darkAqua)
             if let destination = entry.destination {
                 panel.setSwiftUIContent(
-                    PanelFactory.makePanelView(destination: destination, initialTab: entry.tab, coordinator: coordinator, preferences: preferences)
+                    PanelFactory.makePanelView(
+                        destination: destination, initialTab: entry.tab, coordinator: coordinator, preferences: preferences,
+                        cutaway: isCutaway || Cutaway.isEnabled)
                         .environment(\.isManagedByPanelController, true)
                         .environment(\.explicitMotionPolicy, entry.name.hasSuffix("frozen") ? .frozen : .full)
                 )
@@ -313,6 +339,11 @@ final class PanelRenderTests: XCTestCase {
                 (after.cpu - before.cpu) / elapsed * 100, (after.gpu - before.gpu) / elapsed * 100,
                 (after.serverCPU - before.serverCPU) / elapsed * 100, (after.serverGPU - before.serverGPU) / elapsed * 100
             ))
+            #if DEBUG
+            // A covered panel stops its work, and then the numbers above say nothing.
+            let layers = DrawingGallery.views(NSView.self, in: panel.contentView).compactMap { ($0 as? any CountedLiveLayer)?.changeCount }
+            print("BENCH \(entry.name) visible: \(panel.occlusionState.contains(.visible)), \(layers.count) live layers, drawn \(layers.max() ?? 0) times at most")
+            #endif
             panel.orderOut(nil)
             panel.clearContent()
         }

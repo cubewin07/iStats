@@ -471,7 +471,7 @@ final class CutawayShellTests: XCTestCase {
         let parts = [
             "CPU", "Pause", "Settings", "Pin", "More", "CPU, 39 percent", "Efficiency", "Efficiency core 1, ", "Efficiency core 6, ",
             "Performance core 7, ", "Performance core 12, ", "Efficiency core 1, 48% busy", "Alert: ", "Hide", "Open Activity Monitor", "Now", "Apps",
-            "Details", "History", "Now", "Overview", "CPU, ", "Memory, ", "GPU, ", "Temperature, ", "Fans, ", "Network, ", "Disk, ", "Battery, "
+            "Details", "History", "Busiest apps, last minute", "Overview", "CPU, ", "Memory, ", "GPU, ", "Temperature, ", "Fans, ", "Network, ", "Disk, ", "Battery, "
         ]
         var next = 0
         for part in parts {

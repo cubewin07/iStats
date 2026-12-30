@@ -47,7 +47,7 @@ struct StackedMinute: View {
                     if !shown.moments.isEmpty {
                         ChartPointer(
                             chart: name, destination: destination, size: size, plot: shown.plot, points: totals, longestGap: longestGap,
-                            summary: ChartText.summary(name, span, shown.moments.filter { shown.plot.contains($0.timestamp) }.map(\.total), format: format),
+                            summary: ChartText.summary(name, span, shown.moments.filter { shown.plot.contains($0.timestamp) }.map(\.total).filter(\.isFinite), format: format),
                             spoken: spoken, dots: dots, scrub: scrub)
                     }
                 }

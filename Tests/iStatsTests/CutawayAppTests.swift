@@ -494,7 +494,7 @@ final class CutawayAppTests: XCTestCase {
     }
 
     /// A folder with an icon like those on the boards, with the clear edge that icons on macOS have.
-    private static func inventedIcon(_ name: String, in folder: URL) throws -> String {
+    static func inventedIcon(_ name: String, in folder: URL) throws -> String {
         let looks: [String: (UInt32, UInt32, String)] = [
             "Xcode": (0x5AA5F7, 0x1E6FE0, "hammer"), "Safari": (0x54BCEB, 0x1788C9, "safari"), "Slack": (0xA25BC4, 0x6B2F8E, "bubble.left"),
             "Spotlight": (0x76838F, 0x4A5560, "magnifyingglass"), "Figma": (0xF47B5A, 0xD2432C, "pencil"),
