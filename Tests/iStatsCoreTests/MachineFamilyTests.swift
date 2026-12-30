@@ -28,6 +28,13 @@ final class MachineFamilyTests: XCTestCase {
         XCTAssertEqual(MachineFamily.macStudio.drawn(hasBattery: true), .macStudio)
     }
 
+    func testAMacProIsDrawnAsAMacStudioButKeepsItsName() {
+        XCTAssertEqual(MachineFamily.macPro.drawn(hasBattery: false), .macStudio)
+        let machine = Machine(productName: "Mac Pro (2023)", modelIdentifier: "Mac14,8")
+        XCTAssertEqual(machine.family, .macPro)
+        XCTAssertEqual(machine.name, "Mac Pro (2023)")
+    }
+
     func testMachinePrefersTheProductName() {
         let silicon = Machine(productName: "Mac Studio (2023)", modelIdentifier: "Mac14,13")
         XCTAssertEqual(silicon.name, "Mac Studio (2023)")
