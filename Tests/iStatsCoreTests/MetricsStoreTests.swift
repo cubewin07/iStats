@@ -321,10 +321,56 @@ final class MetricsStoreTests: XCTestCase {
         let totalPoints = 900 * seriesCount
         let rawDataBytes = totalPoints * pointStride
 
-        // 16 bytes per point * 900 * 12 series = 172,800 bytes (~169 KB)
-        XCTAssertEqual(seriesCount, 12, "Expected 12 scalar series including powerChargePercent")
+        // 16 bytes per point * 900 * 21 series = 302,400 bytes (~295 KB)
+        XCTAssertEqual(seriesCount, 21)
         XCTAssertEqual(pointStride, 16, "ScalarPoint (Date + Double) stride must be exactly 16 bytes")
-        XCTAssertLessThanOrEqual(rawDataBytes, 175_000, "12 series of 900 points must fit within 175 KB")
+        XCTAssertLessThanOrEqual(rawDataBytes, 305_000, "21 series of 900 points must fit within 305 KB")
+    }
+
+    // MARK: - Series per part (Task 10.5)
+
+    private static let partSeries: [ScalarSeriesKey] = [
+        .thermalCPU, .thermalGPU, .thermalMemory, .thermalStorage, .thermalBattery,
+        .memoryPressure, .networkLatencyMs, .gpuRenderer, .gpuTiler
+    ]
+
+    private func network(latency: Double?, isProbing: Bool = false) -> NetworkSample {
+        NetworkSample(interfaces: [], connectionHealth: NetworkConnectionHealth(
+            status: .connected, reason: "", isPathSatisfied: true, latencyMs: latency, isProbing: isProbing
+        ))
+    }
+
+    func testEachPartSeriesFillsFromAReading() {
+        var store = MetricsStore()
+        store.record(category: .thermal, value: ThermalSample(sensors: [
+            SensorReading(name: "CPU Core 1", celsius: 60), SensorReading(name: "CPU Core 2", celsius: 70),
+            SensorReading(name: "GPU 1", celsius: 50), SensorReading(name: "Memory", celsius: 44),
+            SensorReading(name: "Storage Flash (NAND)", celsius: 38), SensorReading(name: "Battery", celsius: 31)
+        ]))
+        store.record(category: .memory, value: MemorySample(
+            total: 1000, used: 900, free: 100, wired: 0, compressed: 0, cached: 0, swapUsed: 0, pressure: .critical
+        ))
+        store.record(category: .network, value: network(latency: 14))
+        store.record(category: .gpu, value: GPUSample(rendererUtilization: 41, tilerUtilization: 12))
+
+        let latest = Self.partSeries.map { store.scalarPoints(for: $0).map(\.value) }
+        XCTAssertEqual(latest, [[70], [50], [44], [38], [31], [2], [14], [41], [12]])
+        for key in Self.partSeries {
+            XCTAssertEqual(store.bucketedScalarHistory(for: key, duration: 3600, bucketWidth: 60).count, 1, key.rawValue)
+        }
+
+        for category in [MetricCategory.thermal, .memory, .network, .gpu] { store.clear(category: category) }
+        for key in Self.partSeries { XCTAssertEqual(store.scalarCount(for: key), 0, key.rawValue) }
+    }
+
+    func testAMissingReadingAddsNothingToThePartSeries() {
+        var store = MetricsStore()
+        store.record(category: .thermal, value: ThermalSample(sensors: []))
+        store.record(category: .network, value: network(latency: nil))
+        store.record(category: .network, value: network(latency: 14, isProbing: true))
+        store.record(category: .gpu, value: GPUSample(utilization: 5))
+        for category in MetricCategory.allCases { store.recordUnavailable(category: category, reason: "none") }
+        for key in Self.partSeries { XCTAssertEqual(store.scalarCount(for: key), 0, key.rawValue) }
     }
 
     // MARK: - Timestamped & Bucketed Series + B8/B9 Fixes (Task 8.5.2)

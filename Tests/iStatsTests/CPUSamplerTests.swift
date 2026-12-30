@@ -532,4 +532,44 @@ final class CPUSamplerTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Cluster clocks (Task 10.7)
+
+    private struct ClockProvider: CPUInfoProvider {
+        let topology: (efficiencyCount: Int, performanceCount: Int)?
+        func processorTicks() throws -> [ProcessorTicks] { [ProcessorTicks(user: 0, system: 0, idle: 0, nice: 0)] }
+        func cpuFrequencyHz() throws -> UInt64? { 4_000_000_000 }
+        func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)? { topology }
+        func clusterClocksHz() -> (performance: UInt64?, efficiency: UInt64?) { (4_500_000_000, 2_500_000_000) }
+    }
+
+    func testBothClusterClocksReachTheSample() throws {
+        let sample = try CPUSampler(provider: ClockProvider(topology: (4, 8))).sample()
+        XCTAssertEqual(sample.performanceClockHz, 4_500_000_000)
+        XCTAssertEqual(sample.efficiencyClockHz, 2_500_000_000)
+        XCTAssertEqual(sample.frequencyHz, 4_000_000_000)
+    }
+
+    func testNoEfficiencyCoresGivesNoEfficiencyClock() throws {
+        let performanceOnly = try CPUSampler(provider: ClockProvider(topology: (0, 8))).sample()
+        XCTAssertEqual(performanceOnly.performanceClockHz, 4_500_000_000)
+        XCTAssertNil(performanceOnly.efficiencyClockHz)
+
+        let intel = try CPUSampler(provider: ClockProvider(topology: nil)).sample()
+        XCTAssertNil(intel.performanceClockHz)
+        XCTAssertNil(intel.efficiencyClockHz)
+        XCTAssertEqual(intel.frequencyHz, 4_000_000_000)
+    }
+
+    func testHostClusterClocksArePlausibleWhenReported() {
+        let reader = CPUFrequencyReader()
+        XCTAssertNil(reader.efficiencyHz(), "one sample has no duration yet")
+        Thread.sleep(forTimeInterval: 0.5)
+        let performance = reader.performanceHz()
+        let efficiency = reader.efficiencyHz()
+        for clock in [performance, efficiency].compactMap({ $0 }) {
+            XCTAssertGreaterThan(clock, 300_000_000)
+            XCTAssertLessThan(clock, 8_000_000_000)
+        }
+    }
 }

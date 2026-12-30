@@ -44,6 +44,10 @@ public struct CPUSample: Sendable, Equatable, Codable {
     public let efficiencyCoreCount: Int?
     /// Number of Performance (P) cores if known (e.g. Apple Silicon).
     public let performanceCoreCount: Int?
+    /// Mean clock of the performance cores while running. Apple silicon only.
+    public let performanceClockHz: UInt64?
+    /// Mean clock of the efficiency cores while running. Nil on a Mac without them.
+    public let efficiencyClockHz: UInt64?
 
     public init(
         totalUsage: Double,
@@ -54,7 +58,9 @@ public struct CPUSample: Sendable, Equatable, Codable {
         loadAverage: LoadAverage? = nil,
         frequencyHz: UInt64? = nil,
         efficiencyCoreCount: Int? = nil,
-        performanceCoreCount: Int? = nil
+        performanceCoreCount: Int? = nil,
+        performanceClockHz: UInt64? = nil,
+        efficiencyClockHz: UInt64? = nil
     ) {
         self.totalUsage = totalUsage
         self.perCore = perCore
@@ -65,6 +71,8 @@ public struct CPUSample: Sendable, Equatable, Codable {
         self.frequencyHz = frequencyHz
         self.efficiencyCoreCount = efficiencyCoreCount
         self.performanceCoreCount = performanceCoreCount
+        self.performanceClockHz = performanceClockHz
+        self.efficiencyClockHz = efficiencyClockHz
     }
 
     /// Average utilization percentage across Efficiency cores (0...100), if present.
@@ -537,15 +545,27 @@ public struct VolumeCapacity: Sendable, Equatable, Codable {
     public let name: String
     public let mountPoint: String
     public let total: UInt64
+    /// Everything that is not free, purgeable space included. Alerts and the menu bar use this.
     public let used: UInt64
     public let free: UInt64
+    /// The part of `used` that macOS can free by itself. Nil when unknown, or when no panel asks for it.
+    public let purgeable: UInt64?
 
-    public init(name: String, mountPoint: String, total: UInt64, used: UInt64, free: UInt64) {
+    public init(name: String, mountPoint: String, total: UInt64, used: UInt64, free: UInt64, purgeable: UInt64? = nil) {
         self.name = name
         self.mountPoint = mountPoint
         self.total = total
         self.used = used
         self.free = free
+        self.purgeable = purgeable.map { min($0, used) }
+    }
+
+    /// Used space that macOS cannot free by itself. With `purgeable` and `free` it adds up to the total.
+    public var usedWithoutPurgeable: UInt64 { used - min(purgeable ?? 0, used) }
+
+    /// The same volume with purgeable space filled in.
+    public func with(purgeable: UInt64?) -> VolumeCapacity {
+        VolumeCapacity(name: name, mountPoint: mountPoint, total: total, used: used, free: free, purgeable: purgeable)
     }
 }
 
@@ -647,13 +667,16 @@ public struct PowerSample: Sendable, Equatable, Codable {
     /// Whole-system power from the SMC, which desktops report too.
     public let systemWatts: Double?
     public let accessories: [AccessoryBattery]
+    /// Nil when no charger is connected or its details cannot be read.
+    public let charger: ChargerReading?
 
     public init(hasBattery: Bool, charge: Double? = nil, state: BatteryState? = nil,
                 timeRemaining: TimeInterval? = nil, cycleCount: Int? = nil, condition: String? = nil,
                 designCapacity: Int? = nil, currentMaxCapacity: Int? = nil,
                 powerDrawWatts: Double? = nil, adapterWatts: Double? = nil,
                 voltageVolts: Double? = nil, amperageMilliAmps: Double? = nil,
-                designCycleCount: Int? = nil, adapterName: String? = nil, systemWatts: Double? = nil, accessories: [AccessoryBattery] = []) {
+                designCycleCount: Int? = nil, adapterName: String? = nil, systemWatts: Double? = nil, accessories: [AccessoryBattery] = [],
+                charger: ChargerReading? = nil) {
         self.hasBattery = hasBattery
         self.charge = charge
         self.state = state
@@ -670,6 +693,7 @@ public struct PowerSample: Sendable, Equatable, Codable {
         self.adapterName = adapterName
         self.systemWatts = systemWatts
         self.accessories = accessories
+        self.charger = charger
     }
 
     /// Computed dynamic operational and visual power state variant.
@@ -981,6 +1005,10 @@ public struct ProcessSample: Sendable, Equatable, Codable {
     /// Apps holding a power assertion that prevents sleep.
     public let sleepBlockers: [SleepBlocker]
     public let skippedCount: Int
+    /// Every app that uses something worth listing, busiest first.
+    public let apps: [AppUsage]
+    /// Apps left out of `apps` because they use next to nothing (`AppUsage.isNegligible`).
+    public let negligibleAppCount: Int
 
     public init(
         topCPU: [ProcessInfoItem] = [],
@@ -989,7 +1017,9 @@ public struct ProcessSample: Sendable, Equatable, Codable {
         topEnergy: [ProcessInfoItem] = [],
         sleepBlockers: [SleepBlocker] = [],
         skippedCount: Int = 0,
-        topGPU: [ProcessInfoItem] = []
+        topGPU: [ProcessInfoItem] = [],
+        apps: [AppUsage] = [],
+        negligibleAppCount: Int = 0
     ) {
         self.topCPU = topCPU
         self.topMemory = topMemory
@@ -998,6 +1028,8 @@ public struct ProcessSample: Sendable, Equatable, Codable {
         self.topGPU = topGPU
         self.sleepBlockers = sleepBlockers
         self.skippedCount = skippedCount
+        self.apps = apps
+        self.negligibleAppCount = negligibleAppCount
     }
 }
 

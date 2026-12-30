@@ -37,8 +37,16 @@ final class TokenLintTests: XCTestCase {
         XCTAssertTrue(hits.isEmpty, "Use Instrument.Typography tokens instead of literal sizes: \(hits)")
     }
 
+    func testCutawayReadsTypeFromItsTokens() throws {
+        let files = try swiftFiles(under: "iStats/UI/Cutaway")
+        XCTAssertTrue(files.contains { $0.name == "CutawayTokens.swift" })
+        let views = files.filter { $0.name != "CutawayTokens.swift" }
+        let hits = offenders(views, matching: #"\.system\(|\.custom\(|Font\.(largeTitle|title|headline|subheadline|body|callout|footnote|caption)|\.font\(\.(largeTitle|title|headline|subheadline|body|callout|footnote|caption)"#)
+        XCTAssertTrue(hits.isEmpty, "Use Cutaway.Typography instead of other fonts: \(hits)")
+    }
+
     func testNoStatusThresholdLiteralsInPanels() throws {
-        let panels = try swiftFiles(under: "iStats/UI/Panels")
+        let panels = try swiftFiles(under: "iStats/UI/Panels") + swiftFiles(under: "iStats/UI/Cutaway")
         let hits = offenders(panels, matching: #"(>=|>) ?(90|75|65)(\.0)?\b.*(\.critical|\.warning|\.elevated)"#)
         XCTAssertTrue(hits.isEmpty, "Use StatusThresholds instead of literal cutoffs: \(hits)")
     }

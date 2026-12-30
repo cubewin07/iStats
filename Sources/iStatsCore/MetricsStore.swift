@@ -25,6 +25,17 @@ public enum ScalarSeriesKey: String, CaseIterable, Identifiable, Sendable, Codab
     case diskWriteBytesPerSec
     case powerWatts
     case powerChargePercent
+    // The hottest sensor of each part.
+    case thermalCPU
+    case thermalGPU
+    case thermalMemory
+    case thermalStorage
+    case thermalBattery
+    /// `MemoryPressure.severityRank`: 0 normal, 1 warning, 2 critical.
+    case memoryPressure
+    case networkLatencyMs
+    case gpuRenderer
+    case gpuTiler
 
     public var id: String { rawValue }
 }
@@ -43,6 +54,11 @@ public struct MetricsStore: Sendable, Equatable {
 
     /// Default number of connection status grid cells retained in memory (60 = 3×20 grid).
     public static let defaultConnectionStatusCapacity: Int = 60
+
+    private static let thermalParts: [(source: MetricSource, key: ScalarSeriesKey)] = [
+        (.cpu, .thermalCPU), (.gpu, .thermalGPU), (.memory, .thermalMemory),
+        (.ssd, .thermalStorage), (.battery, .thermalBattery)
+    ]
 
     private var buffers: [MetricCategory: RingBuffer<MetricReading>]
     private var scalarBuffers: [ScalarSeriesKey: RingBuffer<ScalarPoint>]
@@ -114,14 +130,26 @@ public struct MetricsStore: Sendable, Equatable {
             if s.value.total > 0 {
                 let ratio = (Double(s.value.used) / Double(s.value.total)) * 100.0
                 record(.memoryUsedPercent, at: s.timestamp, ratio)
+                record(.memoryPressure, at: s.timestamp, Double(s.value.pressure.severityRank))
             }
         case .gpu(let s):
             if let u = s.value.utilization {
                 record(.gpuUtilization, at: s.timestamp, u)
             }
+            if let renderer = s.value.rendererUtilization {
+                record(.gpuRenderer, at: s.timestamp, renderer)
+            }
+            if let tiler = s.value.tilerUtilization {
+                record(.gpuTiler, at: s.timestamp, tiler)
+            }
         case .thermal(let s):
             if let peak = s.value.peakTemperatureCelsius {
                 record(.thermalPeakCelsius, at: s.timestamp, peak)
+            }
+            for part in Self.thermalParts {
+                if let celsius = ThermalSensorClassifier.peakCelsius(in: s.value, for: part.source) {
+                    record(part.key, at: s.timestamp, celsius)
+                }
             }
         case .fan(let s):
             let maxRPM = Double(s.value.fans.map(\.rpm).max() ?? 0)
@@ -135,6 +163,9 @@ public struct MetricsStore: Sendable, Equatable {
                 )
             }
             if let health = s.value.connectionHealth, !health.isProbing {
+                if let latency = health.latencyMs {
+                    record(.networkLatencyMs, at: s.timestamp, latency)
+                }
                 connectionStatusBuffer.append(
                     ConnectionStatusPoint(
                         timestamp: s.timestamp,
@@ -628,15 +659,20 @@ public struct MetricsStore: Sendable, Equatable {
             clearSeries(.cpuSystem)
         case .memory:
             clearSeries(.memoryUsedPercent)
+            clearSeries(.memoryPressure)
         case .gpu:
             clearSeries(.gpuUtilization)
+            clearSeries(.gpuRenderer)
+            clearSeries(.gpuTiler)
         case .thermal:
             clearSeries(.thermalPeakCelsius)
+            for part in Self.thermalParts { clearSeries(part.key) }
         case .fan:
             clearSeries(.fanMaxRPM)
         case .network:
             clearSeries(.networkInBytesPerSec)
             clearSeries(.networkOutBytesPerSec)
+            clearSeries(.networkLatencyMs)
             interfaceBuffers = [:]
             connectionStatusBuffer.clear()
         case .disk:
