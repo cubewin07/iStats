@@ -19,6 +19,8 @@ struct GalleryPart: Identifiable {
         .network,
         .disk,
         .temperature,
+        .overview,
+        .settingsMap,
     ]
 
     /// Used in file names, such as "memory".
@@ -26,6 +28,8 @@ struct GalleryPart: Identifiable {
     let destination: PanelDestination
     /// Of the picture without its bleed. Board and picture are cut to it, counted from the upper left corner.
     let size: CGSize
+    /// Where the picture lies on the board, if not in its upper left corner.
+    var boardOrigin = CGPoint.zero
     /// The board's own reading, 0, 50 and 100%, and a missing one.
     let cases: [GalleryCase]
 
@@ -146,11 +150,11 @@ enum DrawingGallery {
         return image
     }
 
-    /// The upper left part of a board. They were saved at 2x.
-    static func board(_ name: String, size: CGSize, isDark: Bool) throws -> CGImage {
+    /// A part of a board, usually the upper left. They were saved at 2x.
+    static func board(_ name: String, at origin: CGPoint = .zero, size: CGSize, isDark: Bool) throws -> CGImage {
         let file = boardFolder.appendingPathComponent(name + (isDark ? "-Dark" : "") + ".jpg")
         guard let board = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let part = board.cropping(to: CGRect(x: 0, y: 0, width: size.width * 2, height: size.height * 2)) else {
+              let part = board.cropping(to: CGRect(x: origin.x * 2, y: origin.y * 2, width: size.width * 2, height: size.height * 2)) else {
             throw Problem(errorDescription: "No board at \(file.path)")
         }
         return part
@@ -158,7 +162,7 @@ enum DrawingGallery {
 
     /// The board on the left, the picture on the right.
     static func comparison(_ item: GalleryCase, of part: GalleryPart, isDark: Bool, scale: CGFloat) async throws -> CGImage {
-        let board = try board(item.board, size: part.size, isDark: isDark)
+        let board = try board(item.board, at: part.boardOrigin, size: part.size, isDark: isDark)
         let picture = try await image(of: item, size: part.size, isDark: isDark, scale: scale)
         let gap: CGFloat = 10
         let size = CGSize(width: part.size.width * 2 + gap, height: part.size.height)

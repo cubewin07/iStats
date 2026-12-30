@@ -7,12 +7,15 @@ protocol PictureArt: Sendable {
     var id: String { get }
     /// Everything fixed below the reading, on an opaque ground.
     func drawBack(_ painter: Painter)
+    /// False for a picture that lies on the light of a window it does not draw.
+    var isOpaque: Bool { get }
     /// Edges that lie over a reading, if the picture has any.
     var hasFront: Bool { get }
     func drawFront(_ painter: Painter)
 }
 
 extension PictureArt {
+    var isOpaque: Bool { true }
     var hasFront: Bool { false }
     func drawFront(_ painter: Painter) {}
 }
@@ -102,7 +105,7 @@ final class PictureCache {
 
     nonisolated private static func draw(_ art: any PictureArt, _ key: Key) -> Pictures {
         let start = DispatchTime.now().uptimeNanoseconds
-        let back = Painter.image(size: key.size, scale: key.scale, isDark: key.isDark, isOpaque: true, draw: art.drawBack)
+        let back = Painter.image(size: key.size, scale: key.scale, isDark: key.isDark, isOpaque: art.isOpaque, draw: art.drawBack)
         let front = art.hasFront
             ? Painter.image(size: key.size, scale: key.scale, isDark: key.isDark, isOpaque: false, draw: art.drawFront) : nil
         return Pictures(back: back, front: front, drawingSeconds: Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9)

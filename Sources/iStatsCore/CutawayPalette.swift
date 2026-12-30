@@ -637,8 +637,11 @@ extension CutawayPalette {
         public let watts: [RGBColor]
         public let wattsEdge: RGBColor
 
-        /// - Parameter isFront: The iMac. Its Memory and Power lie on brighter light, so their dark fills are weaker.
-        public init(_ category: MetricCategory, dark: Bool, isFront: Bool = false) {
+        /// - Parameters:
+        ///   - isFront: The iMac. Its Memory and Power lie on brighter light, so their dark fills are weaker.
+        ///   - isFaint: The same for every part whose fill lies behind small text, as on a low screen.
+        public init(_ category: MetricCategory, dark: Bool, isFront: Bool = false, isFaint: Bool = false) {
+            let isFront = isFront || isFaint
             let white = PaletteContrast.white, skin = Skin(for: .category(category), dark: dark), tile = skin.tile
             func fade(_ from: Double, _ to: Double) -> [Stop] { [(0, tile.withAlpha(from)), (1, tile.withAlpha(to))] }
             self.tile = tile
@@ -646,9 +649,9 @@ extension CutawayPalette {
             mapText = dark ? white : skin.text
             wave = dark ? fade(0.5, 0.06) : fade(0.62, 0.12)
             traffic = dark ? fade(0.7, 0.1) : fade(0.5, 0.1)
-            level = dark ? fade(isFront && category == .memory ? 0.12 : 0.17, 0.05) : fade(0.34, 0.16)
+            level = dark ? fade(isFaint || isFront && category == .memory ? 0.12 : 0.17, 0.05) : fade(0.34, 0.16)
             levelEdge = white.withAlpha(dark ? 0.4 : 0.8)
-            watts = (dark ? (isFront ? [0.06, 0.045, 0.03] : [0.1, 0.07, 0.03]) : [0.62, 0.4, 0.2]).map(tile.withAlpha)
+            watts = (dark ? (isFront ? [isFaint ? 0.05 : 0.06, 0.045, 0.03] : [0.1, 0.07, 0.03]) : [0.62, 0.4, 0.2]).map(tile.withAlpha)
             wattsEdge = white.withAlpha(dark ? 0.2 : 0.6)
         }
     }

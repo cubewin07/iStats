@@ -209,11 +209,11 @@ extension Cutaway.Typography {
 /// Sizes of `big`, `num`, `lab` and the fans in `part4.js` and `part5.js`.
 extension Cutaway.Typography {
     /// The load, the amounts and the hottest part, largest first. A part takes the first that fits.
-    static let openedNumbers = [34, 28, 26, 25, 22, 21, 19, 17].map { Style($0, .semibold, design: .rounded, tabular: true, tightness: 0.03) }
+    static let openedNumbers = [34, 28, 26, 25, 22, 21, 19, 17].map { Style($0, .semibold, design: .rounded, tightness: 0.03) }
     /// The charge, and the watts of a Mac without a battery.
-    static let openedCharge = Style(34, .semibold, design: .rounded, tabular: true, tightness: 0.035)
-    static let openedWatts = Style(26, .semibold, design: .rounded, tabular: true, tightness: 0.035)
-    static let openedWattsLow = Style(18, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+    static let openedCharge = Style(34, .semibold, design: .rounded, tightness: 0.035)
+    static let openedWatts = Style(26, .semibold, design: .rounded, tightness: 0.035)
+    static let openedWattsLow = Style(18, .semibold, design: .rounded, tightness: 0.035)
     /// The app, "of 36 GB", "4.6 W" and "No reading".
     static let openedNote = Style(11, tabular: true)
     static let openedSpeed = Style(15, .semibold, tabular: true)

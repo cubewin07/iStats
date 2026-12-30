@@ -35,6 +35,10 @@
 		103C00000000000000000002 /* BatteryPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000001 /* BatteryPart.swift */; };
 		103D00000000000000000006 /* TemperaturePart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103D00000000000000000005 /* TemperaturePart.swift */; };
 		103E00000000000000000002 /* BoardIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103E00000000000000000001 /* BoardIcons.swift */; };
+		103F00000000000000000008 /* SettingsMapPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103F00000000000000000007 /* SettingsMapPart.swift */; };
+		103F00000000000000000006 /* OverviewGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103F00000000000000000005 /* OverviewGallery.swift */; };
+		103F00000000000000000004 /* OverviewContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103F00000000000000000003 /* OverviewContent.swift */; };
+		103F00000000000000000002 /* OverviewPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103F00000000000000000001 /* OverviewPart.swift */; };
 		103D00000000000000000004 /* HeatLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103D00000000000000000003 /* HeatLayer.swift */; };
 		103D00000000000000000002 /* MachineDrawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103D00000000000000000001 /* MachineDrawing.swift */; };
 		103C00000000000000000004 /* NetworkPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000003 /* NetworkPart.swift */; };
@@ -122,6 +126,7 @@
 		1030B0000000000000000004 /* CutawayPartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1030B0000000000000000003 /* CutawayPartTests.swift */; };
 		103D00000000000000000008 /* TemperaturePartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103D00000000000000000007 /* TemperaturePartTests.swift */; };
 		103E00000000000000000004 /* CutawayIconTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103E00000000000000000003 /* CutawayIconTests.swift */; };
+		103F00000000000000000010 /* OverviewPartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103F00000000000000000009 /* OverviewPartTests.swift */; };
 		1030B000000000000000000C /* MemoryGPUPartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1030B000000000000000000B /* MemoryGPUPartTests.swift */; };
 		960000000000000000000002 /* PanelContentPassBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 960000000000000000000001 /* PanelContentPassBTests.swift */; };
 		110000000000000000000237 /* SymbolAvailabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000236 /* SymbolAvailabilityTests.swift */; };
@@ -271,6 +276,10 @@
 		103C00000000000000000001 /* BatteryPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/BatteryPart.swift; sourceTree = "<group>"; };
 		103D00000000000000000005 /* TemperaturePart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/TemperaturePart.swift; sourceTree = "<group>"; };
 		103E00000000000000000001 /* BoardIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/BoardIcons.swift; sourceTree = "<group>"; };
+		103F00000000000000000007 /* SettingsMapPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/SettingsMapPart.swift; sourceTree = "<group>"; };
+		103F00000000000000000005 /* OverviewGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/OverviewGallery.swift; sourceTree = "<group>"; };
+		103F00000000000000000003 /* OverviewContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/OverviewContent.swift; sourceTree = "<group>"; };
+		103F00000000000000000001 /* OverviewPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/OverviewPart.swift; sourceTree = "<group>"; };
 		103D00000000000000000003 /* HeatLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/HeatLayer.swift; sourceTree = "<group>"; };
 		103D00000000000000000001 /* MachineDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/MachineDrawing.swift; sourceTree = "<group>"; };
 		103C00000000000000000003 /* NetworkPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/NetworkPart.swift; sourceTree = "<group>"; };
@@ -358,6 +367,7 @@
 		1030B0000000000000000003 /* CutawayPartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayPartTests.swift; sourceTree = "<group>"; };
 		103D00000000000000000007 /* TemperaturePartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemperaturePartTests.swift; sourceTree = "<group>"; };
 		103E00000000000000000003 /* CutawayIconTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayIconTests.swift; sourceTree = "<group>"; };
+		103F00000000000000000009 /* OverviewPartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewPartTests.swift; sourceTree = "<group>"; };
 		1030B000000000000000000B /* MemoryGPUPartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryGPUPartTests.swift; sourceTree = "<group>"; };
 		960000000000000000000001 /* PanelContentPassBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelContentPassBTests.swift; sourceTree = "<group>"; };
 		110000000000000000000236 /* SymbolAvailabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymbolAvailabilityTests.swift; sourceTree = "<group>"; };
@@ -561,6 +571,10 @@
 				103C00000000000000000001 /* BatteryPart.swift */,
 				103D00000000000000000005 /* TemperaturePart.swift */,
 				103E00000000000000000001 /* BoardIcons.swift */,
+				103F00000000000000000007 /* SettingsMapPart.swift */,
+				103F00000000000000000005 /* OverviewGallery.swift */,
+				103F00000000000000000003 /* OverviewContent.swift */,
+				103F00000000000000000001 /* OverviewPart.swift */,
 				103D00000000000000000003 /* HeatLayer.swift */,
 				103D00000000000000000001 /* MachineDrawing.swift */,
 				103C00000000000000000003 /* NetworkPart.swift */,
@@ -723,6 +737,7 @@
 				1030B0000000000000000003 /* CutawayPartTests.swift */,
 				103D00000000000000000007 /* TemperaturePartTests.swift */,
 				103E00000000000000000003 /* CutawayIconTests.swift */,
+				103F00000000000000000009 /* OverviewPartTests.swift */,
 				1030B000000000000000000B /* MemoryGPUPartTests.swift */,
 				960000000000000000000001 /* PanelContentPassBTests.swift */,
 				110000000000000000000236 /* SymbolAvailabilityTests.swift */,
@@ -911,6 +926,10 @@
 				103C00000000000000000002 /* BatteryPart.swift in Sources */,
 				103D00000000000000000006 /* TemperaturePart.swift in Sources */,
 				103E00000000000000000002 /* BoardIcons.swift in Sources */,
+				103F00000000000000000008 /* SettingsMapPart.swift in Sources */,
+				103F00000000000000000006 /* OverviewGallery.swift in Sources */,
+				103F00000000000000000004 /* OverviewContent.swift in Sources */,
+				103F00000000000000000002 /* OverviewPart.swift in Sources */,
 				103D00000000000000000004 /* HeatLayer.swift in Sources */,
 				103D00000000000000000002 /* MachineDrawing.swift in Sources */,
 				103C00000000000000000004 /* NetworkPart.swift in Sources */,
@@ -1080,6 +1099,7 @@
 				1030B0000000000000000004 /* CutawayPartTests.swift in Sources */,
 				103D00000000000000000008 /* TemperaturePartTests.swift in Sources */,
 				103E00000000000000000004 /* CutawayIconTests.swift in Sources */,
+				103F00000000000000000010 /* OverviewPartTests.swift in Sources */,
 				1030B000000000000000000C /* MemoryGPUPartTests.swift in Sources */,
 				960000000000000000000002 /* PanelContentPassBTests.swift in Sources */,
 				110000000000000000000237 /* SymbolAvailabilityTests.swift in Sources */,
