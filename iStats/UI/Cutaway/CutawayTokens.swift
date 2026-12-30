@@ -1,0 +1,155 @@
+import AppKit
+import SwiftUI
+import iStatsCore
+
+/// Colours, type and sizes of the Cutaway interface (ADR 0019, `docs/phases/phase-10-cutaway/design.md` §5 to §7).
+public enum Cutaway {
+
+    // MARK: - Development switch
+
+    static let launchArgument = "-iStatsCutaway"
+
+    /// Read once. The old interface stays the default until task 10.23.
+    public static let isEnabled = isRequested(arguments: ProcessInfo.processInfo.arguments)
+
+    static func isRequested(arguments: [String]) -> Bool {
+        guard let index = arguments.firstIndex(of: launchArgument), index + 1 < arguments.count else { return false }
+        return arguments[index + 1].uppercased() == "YES"
+    }
+
+    // MARK: - Sizes
+
+    public enum Space {
+        /// From the panel's side to a card.
+        public static let cardInset: CGFloat = 14
+        public static let cardGap: CGFloat = 10
+    }
+
+    public enum Radius {
+        public static let panel: CGFloat = 18
+        public static let picture: CGFloat = 28
+        public static let card: CGFloat = 24
+        public static let tabs: CGFloat = 17
+        public static let bottomBar: CGFloat = 27
+    }
+
+    public enum Size {
+        public static let panelWidth: CGFloat = 420
+        public static let panelHeight: CGFloat = 788
+        public static let header: CGFloat = 46
+        public static let tabs: CGFloat = 34
+        public static let bottomBar: CGFloat = 54
+    }
+
+    // MARK: - Type
+
+    /// Views use these, never a literal size. Digits are tabular wherever they change.
+    public enum Typography {
+        public struct Style: Sendable {
+            public let size: CGFloat
+            public let weight: Font.Weight
+            public let design: Font.Design
+            public let isTabular: Bool
+            /// Space between letters in points, for `.tracking`.
+            public let tracking: CGFloat
+
+            fileprivate init(
+                _ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default,
+                tabular: Bool = false, tightness: CGFloat = 0
+            ) {
+                self.size = size
+                self.weight = weight
+                self.design = design
+                self.isTabular = tabular
+                self.tracking = -size * tightness
+            }
+
+            public var font: Font {
+                let font = Font.system(size: size, weight: weight, design: design)
+                return isTabular ? font.monospacedDigit() : font
+            }
+        }
+
+        public static let mainNumber = Style(62, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+        /// The main number of the Temperature panel.
+        public static let mainNumberCompact = Style(56, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+        /// "RPM" or "GB" beside the main number.
+        public static let mainUnit = Style(22, .medium, design: .rounded, tightness: 0.01)
+        /// "%" or "W" beside the main number.
+        public static let mainUnitSymbol = Style(32, .medium, design: .rounded, tightness: 0.01)
+        /// The reading above a History chart.
+        public static let chartNumber = Style(22, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+        public static let panelTitle = Style(14, .semibold)
+        public static let cardTitle = Style(13, .semibold)
+        public static let body = Style(13)
+        public static let bodyStrong = Style(13, .semibold)
+        public static let bodyNumber = Style(13, .medium, tabular: true)
+        public static let small = Style(12)
+        public static let smallStrong = Style(12, .semibold)
+        public static let smallNumber = Style(12, tabular: true)
+        /// The smallest text allowed anywhere: readings in the bottom bar.
+        public static let smallest = Style(11, .medium, tabular: true)
+        /// IP addresses and other identifiers.
+        public static let identifier = Style(13, design: .monospaced)
+
+        static let all = [
+            mainNumber, mainNumberCompact, mainUnit, mainUnitSymbol, chartNumber, panelTitle, cardTitle,
+            body, bodyStrong, bodyNumber, small, smallStrong, smallNumber, smallest, identifier,
+        ]
+    }
+
+    // MARK: - Colours
+
+    public static func colors(for destination: PanelDestination) -> Colors {
+        Colors(
+            lightSkin: CutawayPalette.Skin(for: destination, dark: false),
+            darkSkin: CutawayPalette.Skin(for: destination, dark: true)
+        )
+    }
+
+    /// The roles of `CutawayPalette.Skin` as colours that follow light and dark mode, such as `colors.text`.
+    @dynamicMemberLookup
+    public struct Colors: Sendable {
+        fileprivate let lightSkin: CutawayPalette.Skin
+        fileprivate let darkSkin: CutawayPalette.Skin
+
+        public subscript(dynamicMember role: KeyPath<CutawayPalette.Skin, iStatsCore.RGBColor>) -> Color {
+            Color(nsColor: Cutaway.dynamic(light: lightSkin[keyPath: role], dark: darkSkin[keyPath: role]))
+        }
+
+        /// The three largest apps of a chart, largest first.
+        public var appTones: [Color] {
+            zip(lightSkin.appTones, darkSkin.appTones).map { Color(nsColor: Cutaway.dynamic(light: $0, dark: $1)) }
+        }
+    }
+
+    static func dynamic(light: iStatsCore.RGBColor, dark: iStatsCore.RGBColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let color = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
+        }
+    }
+}
+
+/// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.
+struct CutawayPlaceholder: View {
+    static let size = CGSize(width: Cutaway.Size.panelWidth, height: 160)
+
+    let title: String
+    let destination: PanelDestination
+
+    var body: some View {
+        let colors = Cutaway.colors(for: destination)
+        VStack(alignment: .leading, spacing: Cutaway.Space.cardGap) {
+            Text(title)
+                .font(Cutaway.Typography.panelTitle.font)
+                .foregroundStyle(colors.text)
+            Text("Not built yet in the new interface.")
+                .font(Cutaway.Typography.body.font)
+                .foregroundStyle(colors.secondTextOnLight)
+        }
+        .padding(Cutaway.Space.cardInset)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(colors.base)
+    }
+}

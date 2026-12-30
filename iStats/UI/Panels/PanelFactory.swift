@@ -13,14 +13,19 @@ public enum PanelFactory {
         initialTab: PopoverTab? = nil,
         focusSource: MetricSource? = nil,
         coordinator: MetricsCoordinator = .shared,
-        preferences: PreferencesStore = .shared
+        preferences: PreferencesStore = .shared,
+        cutaway: Bool = Cutaway.isEnabled
     ) -> some View {
         switch destination {
         case .overview:
-            OverviewView(
-                coordinator: coordinator,
-                preferences: preferences
-            )
+            if cutaway {
+                CutawayPlaceholder(title: "Overview", destination: .overview)
+            } else {
+                OverviewView(
+                    coordinator: coordinator,
+                    preferences: preferences
+                )
+            }
         case .category(let category):
             let resolvedTab = initialTab ?? preferences.lastSelectedTab(for: category) ?? .overview
             makeCategoryPanelView(
@@ -29,7 +34,8 @@ public enum PanelFactory {
                 rememberLastTab: true,
                 focusSource: focusSource,
                 coordinator: coordinator,
-                preferences: preferences
+                preferences: preferences,
+                cutaway: cutaway
             )
         }
     }
@@ -64,7 +70,34 @@ public enum PanelFactory {
         rememberLastTab: Bool = true,
         focusSource: MetricSource? = nil,
         coordinator: MetricsCoordinator = .shared,
-        preferences: PreferencesStore = .shared
+        preferences: PreferencesStore = .shared,
+        cutaway: Bool = Cutaway.isEnabled
+    ) -> some View {
+        if cutaway {
+            CutawayPlaceholder(
+                title: CategoryIdentity(category).displayName(),
+                destination: .category(category)
+            )
+        } else {
+            instrumentPanel(
+                category: category,
+                initialTab: initialTab,
+                rememberLastTab: rememberLastTab,
+                focusSource: focusSource,
+                coordinator: coordinator,
+                preferences: preferences
+            )
+        }
+    }
+
+    @ViewBuilder
+    private static func instrumentPanel(
+        category: MetricCategory,
+        initialTab: PopoverTab,
+        rememberLastTab: Bool,
+        focusSource: MetricSource?,
+        coordinator: MetricsCoordinator,
+        preferences: PreferencesStore
     ) -> some View {
         switch category {
         case .cpu:

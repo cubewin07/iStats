@@ -28,6 +28,7 @@
 		99000000000000000000000E /* AboutSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99000000000000000000000D /* AboutSettingsPage.swift */; };
 		110000000000000000000153 /* CategoryPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000152 /* CategoryPalette.swift */; };
 		110000000000000000000191 /* InstrumentTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000190 /* InstrumentTokens.swift */; };
+		108000000000000000000002 /* CutawayTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108000000000000000000001 /* CutawayTokens.swift */; };
 		110000000000000000000195 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000194 /* Motion.swift */; };
 		110000000000000000000197 /* LiveNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000196 /* LiveNumber.swift */; };
 		110000000000000000000199 /* MetricPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000198 /* MetricPanel.swift */; };
@@ -70,6 +71,7 @@
 		1100000000000000000001DD /* HistoryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001DC /* HistoryPage.swift */; };
 		1100000000000000000001DF /* AccessibilityAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001DE /* AccessibilityAppearanceTests.swift */; };
 		110000000000000000000239 /* TokenLintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000238 /* TokenLintTests.swift */; };
+		108000000000000000000004 /* CutawaySwitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108000000000000000000003 /* CutawaySwitchTests.swift */; };
 		960000000000000000000002 /* PanelContentPassBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 960000000000000000000001 /* PanelContentPassBTests.swift */; };
 		110000000000000000000237 /* SymbolAvailabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000236 /* SymbolAvailabilityTests.swift */; };
 		110000000000000000000ff2 /* PanelContentPassATests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000ff1 /* PanelContentPassATests.swift */; };
@@ -210,6 +212,7 @@
 		99000000000000000000000D /* AboutSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AboutSettingsPage.swift; sourceTree = "<group>"; };
 		110000000000000000000152 /* CategoryPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design/CategoryPalette.swift; sourceTree = "<group>"; };
 		110000000000000000000190 /* InstrumentTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/InstrumentTokens.swift; sourceTree = "<group>"; };
+		108000000000000000000001 /* CutawayTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/CutawayTokens.swift; sourceTree = "<group>"; };
 		110000000000000000000194 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/Motion.swift; sourceTree = "<group>"; };
 		110000000000000000000196 /* LiveNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/LiveNumber.swift; sourceTree = "<group>"; };
 		110000000000000000000198 /* MetricPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricPanel.swift; sourceTree = "<group>"; };
@@ -252,6 +255,7 @@
 		1100000000000000000001DC /* HistoryPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels/HistoryPage.swift; sourceTree = "<group>"; };
 		1100000000000000000001DE /* AccessibilityAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAppearanceTests.swift; sourceTree = "<group>"; };
 		110000000000000000000238 /* TokenLintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenLintTests.swift; sourceTree = "<group>"; };
+		108000000000000000000003 /* CutawaySwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawaySwitchTests.swift; sourceTree = "<group>"; };
 		960000000000000000000001 /* PanelContentPassBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelContentPassBTests.swift; sourceTree = "<group>"; };
 		110000000000000000000236 /* SymbolAvailabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymbolAvailabilityTests.swift; sourceTree = "<group>"; };
 		110000000000000000000ff1 /* PanelContentPassATests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelContentPassATests.swift; sourceTree = "<group>"; };
@@ -445,6 +449,7 @@
 				99000000000000000000000D /* AboutSettingsPage.swift */,
 				110000000000000000000152 /* CategoryPalette.swift */,
 				110000000000000000000190 /* InstrumentTokens.swift */,
+				108000000000000000000001 /* CutawayTokens.swift */,
 				9B0000000000000000000001 /* InfoButton.swift */,
 				9B0000000000000000000003 /* WelcomeView.swift */,
 				110000000000000000000194 /* Motion.swift */,
@@ -562,6 +567,7 @@
 				1100000000000000000001DA /* ProcessSamplerTests.swift */,
 				1100000000000000000001DE /* AccessibilityAppearanceTests.swift */,
 				110000000000000000000238 /* TokenLintTests.swift */,
+				108000000000000000000003 /* CutawaySwitchTests.swift */,
 				960000000000000000000001 /* PanelContentPassBTests.swift */,
 				110000000000000000000236 /* SymbolAvailabilityTests.swift */,
 				110000000000000000000ff1 /* PanelContentPassATests.swift */,
@@ -742,6 +748,7 @@
 				99000000000000000000000E /* AboutSettingsPage.swift in Sources */,
 				110000000000000000000153 /* CategoryPalette.swift in Sources */,
 				110000000000000000000191 /* InstrumentTokens.swift in Sources */,
+				108000000000000000000002 /* CutawayTokens.swift in Sources */,
 				110000000000000000000195 /* Motion.swift in Sources */,
 				110000000000000000000197 /* LiveNumber.swift in Sources */,
 				110000000000000000000199 /* MetricPanel.swift in Sources */,
@@ -865,6 +872,7 @@
 				1100000000000000000001DB /* ProcessSamplerTests.swift in Sources */,
 				1100000000000000000001DF /* AccessibilityAppearanceTests.swift in Sources */,
 				110000000000000000000239 /* TokenLintTests.swift in Sources */,
+				108000000000000000000004 /* CutawaySwitchTests.swift in Sources */,
 				960000000000000000000002 /* PanelContentPassBTests.swift in Sources */,
 				110000000000000000000237 /* SymbolAvailabilityTests.swift in Sources */,
 				110000000000000000000ff2 /* PanelContentPassATests.swift in Sources */,
