@@ -23,20 +23,30 @@ public struct CoreArrangement: Equatable, Hashable, Sendable {
 
     public let clusters: [Cluster]
     public let showsLabels: Bool
+    private let paneHeight: Double
 
     public var coreCount: Int { clusters.reduce(0) { $0 + $1.coreCount } }
 
     /// Without both kinds of core, or if their numbers do not add up, all cores form one group.
-    public init(coreCount: Int, efficiencyCores: Int? = nil, performanceCores: Int? = nil) {
-        showsLabels = coreCount <= Self.labelledCores
-        guard coreCount > 0 else { clusters = []; return }
-        let style = showsLabels ? Style.labelled : .small
+    /// - Parameter paneHeight: Less than on the board where the screen is low. The cells get lower, not narrower.
+    public init(coreCount: Int, efficiencyCores: Int? = nil, performanceCores: Int? = nil, paneHeight: Double = Self.paneHeight) {
+        self.paneHeight = paneHeight
+        let loss = Self.paneHeight - paneHeight
+        let hasLabels = coreCount <= Self.labelledCores
+        let labelled = Self.clusters(coreCount, efficiencyCores, performanceCores, (hasLabels ? Style.labelled : .small).lower(by: loss))
+        // In a low pane many cores are too narrow for a name and a number.
+        showsLabels = hasLabels && !(loss > 0 && labelled.contains { $0.grid.cell(0).width < Style.lowestWidth })
+        clusters = showsLabels == hasLabels ? labelled : Self.clusters(coreCount, efficiencyCores, performanceCores, Style.small.lower(by: loss))
+    }
+
+    private static func clusters(_ coreCount: Int, _ efficiencyCores: Int?, _ performanceCores: Int?, _ style: Style) -> [Cluster] {
+        guard coreCount > 0 else { return [] }
         if let small = efficiencyCores, let large = performanceCores, small > 0, large > 0, small + large == coreCount {
             let choice = Self.bestColumns(small: small, large: large, style)
             let width = style.smallWidth(choice.small, choice.large)
             let smallWidth = (Double(choice.small) * (width + 0.01).rounded(.down) + Double(choice.small - 1) * style.gap)
             let start = style.left + smallWidth + style.clusterGap
-            clusters = [
+            return [
                 Self.cluster(.efficiency, 0, small, choice.small, style.left, smallWidth, style),
                 Self.cluster(.performance, small, large, choice.large, start, style.left + style.width - start, style),
             ]
@@ -45,8 +55,16 @@ public struct CoreArrangement: Equatable, Hashable, Sendable {
                 style.cost(of: coreCount, columns: $0, width: style.singleWidth($0), like: style.largeShape)
                     < style.cost(of: coreCount, columns: $1, width: style.singleWidth($1), like: style.largeShape)
             } ?? 1
-            clusters = [Self.cluster(.all, 0, coreCount, columns, style.left, style.width, style)]
+            return [Self.cluster(.all, 0, coreCount, columns, style.left, style.width, style)]
         }
+    }
+
+    /// The same cores in a pane of another height.
+    public func fitting(paneHeight: Double) -> CoreArrangement {
+        guard paneHeight != self.paneHeight else { return self }
+        func count(_ group: Group) -> Int? { clusters.first { $0.group == group }?.coreCount }
+        return CoreArrangement(
+            coreCount: coreCount, efficiencyCores: count(.efficiency), performanceCores: count(.performance), paneHeight: paneHeight)
     }
 
     public func cell(ofCore index: Int) -> CellGrid.Cell? {
@@ -80,6 +98,17 @@ public struct CoreArrangement: Equatable, Hashable, Sendable {
         static let small = Style(
             left: 14, top: 42, width: 367.2, height: 164, gap: 4, clusterGap: 12, radius: 11,
             ratio: 63.3 / 43, smallShape: 38 / 43, largeShape: 38 / 63.3, minimumWidth: 10)
+
+        /// "P9" and "44" still fit side by side.
+        static let lowestWidth = 46.0
+
+        /// Lower cells may be narrower too, so that they fit into fewer rows.
+        func lower(by loss: Double) -> Style {
+            guard loss > 0 else { return self }
+            return Style(
+                left: left, top: top, width: width, height: max(1, height - loss), gap: gap, clusterGap: clusterGap, radius: radius,
+                ratio: ratio, smallShape: smallShape, largeShape: largeShape, minimumWidth: min(minimumWidth, 50))
+        }
 
         func smallWidth(_ small: Int, _ large: Int) -> Double {
             (width - clusterGap - Double(small + large - 2) * gap) / (Double(small) + Double(large) * ratio)

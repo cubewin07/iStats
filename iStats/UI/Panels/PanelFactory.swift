@@ -74,7 +74,8 @@ public enum PanelFactory {
         cutaway: Bool = Cutaway.isEnabled
     ) -> some View {
         if cutaway, category == .cpu {
-            ChipPanel(coordinator: coordinator)
+            ChipPanelPicture(stage: .full(.category(.cpu)), coordinator: coordinator)
+                .frame(height: Cutaway.Size.panelHeight, alignment: .top)
         } else if cutaway {
             CutawayPlaceholder(
                 title: CategoryIdentity(category).displayName(),

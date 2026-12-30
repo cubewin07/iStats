@@ -176,15 +176,6 @@ final class PictureCostTests: XCTestCase {
         }
     }
 
-    func testAMissingReadingSaysSo() throws {
-        let coordinator = try Self.coordinator()
-        coordinator.handleReadings([.cpu(Sample(
-            value: CPUSample(totalUsage: 0, perCore: [], user: 0, system: 0, idle: 0), availability: .unavailable(reason: "No access")))])
-        let feed = ChipFeed(coordinator: coordinator)
-        XCTAssertNil(feed.reading)
-        XCTAssertEqual(feed.problem, "No access")
-    }
-
     func testOpeningFiftyTimesGivesTheMemoryBack() throws {
         let cache = PictureCache(keepSeconds: 0.2)
         func open() throws {
@@ -532,7 +523,7 @@ extension PictureCostTests {
             }
             drawing.append(cache.lastDrawingSeconds * 1_000)
             let start = Date()
-            let art = ChipArt(cores: CoreArrangement(coreCount: 12, efficiencyCores: 4, performanceCores: 8))
+            let art = ChipArt(cores: CoreArrangement(coreCount: 12, efficiencyCores: 4, performanceCores: 8), stage: .full(ChipArt.destination))
             XCTAssertNotNil(Painter.image(size: Self.panelSize, scale: 2, isDark: false, isOpaque: true, draw: art.drawBack))
             twice.append(Date().timeIntervalSince(start) * 1_000)
         }

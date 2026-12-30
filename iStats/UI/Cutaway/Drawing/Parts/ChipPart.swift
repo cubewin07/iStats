@@ -6,9 +6,23 @@ import iStatsCore
 /// Measures are those of the board `A-CPU`.
 struct ChipArt: PictureArt {
     static let destination = PanelDestination.category(.cpu)
-    static let pane = CGRect(x: 14, y: 124, width: CoreArrangement.paneWidth, height: CoreArrangement.paneHeight)
+    /// The selected core below the pane, with its margins. It goes first on a low screen.
+    private static let detailHeight: CGFloat = 44
 
     let cores: CoreArrangement
+    let pane: CGRect
+
+    init(cores: CoreArrangement, stage: PictureStage) {
+        self.cores = cores
+        pane = Self.pane(in: stage)
+    }
+
+    static func showsDetail(in stage: PictureStage) -> Bool { stage.height - 124 - detailHeight >= 190 }
+
+    static func pane(in stage: PictureStage) -> CGRect {
+        let room = stage.height - 124 - (showsDetail(in: stage) ? detailHeight : 8)
+        return CGRect(x: 14, y: 124, width: CoreArrangement.paneWidth, height: min(room, CoreArrangement.paneHeight))
+    }
 
     var id: String {
         "cpu" + cores.clusters.map { "-\($0.group.rawValue)\($0.coreCount)" }.joined()
@@ -16,11 +30,11 @@ struct ChipArt: PictureArt {
 
     func drawBack(_ painter: Painter) {
         painter.light(of: Self.destination, height: Cutaway.Size.panelHeight)
-        painter.card(Self.pane, radius: Cutaway.Radius.picture, of: Self.destination)
+        painter.card(pane, radius: Cutaway.Radius.picture, of: Self.destination)
         let color = CutawayPalette.cpuCoreCell(dark: painter.isDark)
         for index in 0..<cores.coreCount {
             guard let cell = cores.cell(ofCore: index) else { continue }
-            painter.cell(cell.rect.offsetBy(dx: Self.pane.minX, dy: Self.pane.minY), radius: cores.cornerRadius, color: color)
+            painter.cell(cell.rect.offsetBy(dx: pane.minX, dy: pane.minY), radius: cores.cornerRadius, color: color)
         }
     }
 }
@@ -31,6 +45,22 @@ extension CellGrid.Cell {
 
 extension CoreArrangement {
     var cornerRadius: CGFloat { clusters.first?.grid.cornerRadius ?? 0 }
+
+    func name(ofCore index: Int) -> String {
+        switch group(ofCore: index) {
+        case .efficiency: return "Efficiency core \(index + 1)"
+        case .performance: return "Performance core \(index + 1)"
+        default: return "Core \(index + 1)"
+        }
+    }
+
+    func shortName(ofCore index: Int) -> String {
+        switch group(ofCore: index) {
+        case .efficiency: return "E\(index + 1)"
+        case .performance: return "P\(index + 1)"
+        default: return "\(index + 1)"
+        }
+    }
 }
 
 // MARK: - Reading
@@ -43,7 +73,7 @@ struct ChipReading: Equatable {
     }
 
     let cores: [Core]
-    let layout: CoreArrangement
+    var layout: CoreArrangement
     let totalPercent: Double
     let efficiencyPercent: Double?
     let performancePercent: Double?
@@ -75,22 +105,6 @@ extension ChipReading {
         sentence = PanelSentences.cpu(cpu, busiest: busiest)
     }
 
-    func name(ofCore index: Int) -> String {
-        switch layout.group(ofCore: index) {
-        case .efficiency: return "Efficiency core \(index + 1)"
-        case .performance: return "Performance core \(index + 1)"
-        default: return "Core \(index + 1)"
-        }
-    }
-
-    func shortName(ofCore index: Int) -> String {
-        switch layout.group(ofCore: index) {
-        case .efficiency: return "E\(index + 1)"
-        case .performance: return "P\(index + 1)"
-        default: return "\(index + 1)"
-        }
-    }
-
     func detail(ofCore index: Int) -> String {
         let clock: UInt64?
         switch layout.group(ofCore: index) {
@@ -112,7 +126,8 @@ extension ChipReading {
 @MainActor
 final class ChipFeed: ObservableObject {
     @Published private(set) var reading: ChipReading?
-    @Published private(set) var problem: String?
+    /// The cores of this Mac, only read while there is no reading to tell.
+    @Published private(set) var waitingLayout = CoreArrangement(coreCount: 0)
 
     private let coordinator: MetricsCoordinator
     private var subscriptions: Set<AnyCancellable> = []
@@ -131,12 +146,15 @@ final class ChipFeed: ObservableObject {
             self?.busiest = $0?.value.apps.max { $0.cpuPercent < $1.cpuPercent }.map { ($0.name, $0.cpuPercent) }
                 ?? $0?.value.topCPU.first.map { ($0.name, $0.cpuPercent) }
         }.store(in: &subscriptions)
-        coordinator.$categoryAvailability.map { availability -> String? in
-            guard case .unavailable(let reason)? = availability[.cpu] else { return nil }
-            return reason
-        }.removeDuplicates().sink { [weak self] in
-            if self?.problem != $0 { self?.problem = $0 }
-        }.store(in: &subscriptions)
+        if coordinator.latestCPU == nil {
+            Task { [weak self] in
+                let topology = await Task.detached { try? HostProcessorInfoProvider().cpuTopology() }.value
+                guard let self, reading == nil, let topology else { return }
+                waitingLayout = CoreArrangement(
+                    coreCount: topology.efficiencyCount + topology.performanceCount,
+                    efficiencyCores: topology.efficiencyCount, performanceCores: topology.performanceCount)
+            }
+        }
     }
 
     /// While nobody can see the panel it keeps its last picture, and catches up at once afterwards.
@@ -161,10 +179,11 @@ final class ChipFeed: ObservableObject {
 struct CoreMinutes: NSViewRepresentable {
     let reading: ChipReading
     let selected: Int
+    var isPaused = false
 
     func makeNSView(context: Context) -> LayerView { LayerView() }
     func updateNSView(_ view: LayerView, context: Context) {
-        view.show(reading, selected: selected, isDark: context.environment.colorScheme == .dark)
+        view.show(reading, selected: selected, isDark: context.environment.colorScheme == .dark, isPaused: isPaused)
     }
 
     static let gradientTop = 22.0
@@ -185,7 +204,10 @@ struct CoreMinutes: NSViewRepresentable {
         return path
     }
 
-    static func draw(_ reading: ChipReading, selected: Int, with painter: Painter) {
+    /// Old readings step back behind the names and numbers (`pauseInit` in `part5.js`).
+    static func pausedStrength(isDark: Bool) -> Double { isDark ? 0.36 : 0.34 }
+
+    static func draw(_ reading: ChipReading, selected: Int, isPaused: Bool = false, with painter: Painter) {
         let context = painter.context, layout = reading.layout, radius = layout.cornerRadius
         let stops = CutawayPalette.cpuCoreFill(dark: painter.isDark)
         let chosen = layout.cell(ofCore: selected)
@@ -196,13 +218,16 @@ struct CoreMinutes: NSViewRepresentable {
             context.fillPath()
         }
         for (index, core) in reading.cores.enumerated() {
-            let strength = Finish.coreStrength(percent: core.percent)
+            let strength = Finish.coreStrength(percent: core.percent) * (isPaused ? pausedStrength(isDark: painter.isDark) : 1)
             guard let cell = layout.cell(ofCore: index),
                   let area = area(core.minute, in: cell, showsLabels: layout.showsLabels),
                   let gradient = Painter.gradient(stops.map { ($0.position, $0.color.withAlpha($0.color.alpha * strength)) })
             else { continue }
+            let shape = area.cgPath.intersection(Painter.rounded(cell.rect, radius))
+            // A core at 0% leaves nothing. An empty clip would let the gradient fill the whole pane.
+            guard !shape.isEmpty else { continue }
             context.saveGState()
-            context.addPath(area.cgPath.intersection(Painter.rounded(cell.rect, radius)))
+            context.addPath(shape)
             context.clip()
             context.drawLinearGradient(
                 gradient, start: CGPoint(x: 0, y: cell.y + gradientTop), end: CGPoint(x: 0, y: cell.maxY),
@@ -224,10 +249,12 @@ struct CoreMinutes: NSViewRepresentable {
             let layout: CoreArrangement
             let selected: Int
             let isDark: Bool
+            let isPaused: Bool
+            let size: CGSize
             let scale: CGFloat
         }
 
-        private var latest: (reading: ChipReading, selected: Int, isDark: Bool)?
+        private var latest: (reading: ChipReading, selected: Int, isDark: Bool, isPaused: Bool)?
         private var shown: Shown?
         /// How often this layer changed. Tests watch it.
         private(set) var changeCount = 0
@@ -245,22 +272,27 @@ struct CoreMinutes: NSViewRepresentable {
         override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); refresh() }
         override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); refresh() }
 
-        func show(_ reading: ChipReading, selected: Int, isDark: Bool) {
-            latest = (reading, selected, isDark)
+        override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); refresh() }
+
+        func show(_ reading: ChipReading, selected: Int, isDark: Bool, isPaused: Bool) {
+            latest = (reading, selected, isDark, isPaused)
             refresh()
         }
 
         private func refresh() {
-            guard let scale = window?.backingScaleFactor, let (reading, selected, isDark) = latest else { return }
-            let next = Shown(cores: reading.cores, layout: reading.layout, selected: selected, isDark: isDark, scale: scale)
+            guard let scale = window?.backingScaleFactor, let (reading, selected, isDark, isPaused) = latest,
+                  bounds.width > 0, bounds.height > 0 else { return }
+            let next = Shown(
+                cores: reading.cores, layout: reading.layout, selected: selected, isDark: isDark, isPaused: isPaused,
+                size: bounds.size, scale: scale)
             guard next != shown else { return }
             shown = next
             changeCount += 1
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer?.contentsScale = scale
-            layer?.contents = Painter.image(size: ChipArt.pane.size, scale: scale, isDark: isDark, isOpaque: false) {
-                CoreMinutes.draw(reading, selected: selected, with: $0)
+            layer?.contents = Painter.image(size: bounds.size, scale: scale, isDark: isDark, isOpaque: false) {
+                CoreMinutes.draw(reading, selected: selected, isPaused: isPaused, with: $0)
             }
             CATransaction.commit()
         }
@@ -284,108 +316,82 @@ extension Path {
 struct ChipPicture: View {
     /// Nil until the first reading.
     let reading: ChipReading?
-    var problem: String?
+    /// The cells to show without a reading.
+    var waitingLayout = CoreArrangement(coreCount: 0)
+    var stage = PictureStage.full(ChipArt.destination)
     @Binding var selected: Int
-    var height: CGFloat = Cutaway.Size.panelHeight
     var cache: PictureCache = .shared
 
     private let colors = Cutaway.colors(for: ChipArt.destination)
+    private var hasReading: Bool { reading != nil && stage.moment != .first }
 
     var body: some View {
-        LayeredPicture(
-            art: ChipArt(cores: reading?.layout ?? CoreArrangement(coreCount: 0)),
-            size: CGSize(width: Cutaway.Size.panelWidth, height: height), ground: colors.base, cache: cache
-        ) {
+        let pane = ChipArt.pane(in: stage)
+        let layout = (reading?.layout ?? waitingLayout).fitting(paneHeight: pane.height)
+        LayeredPicture(art: ChipArt(cores: layout, stage: stage), size: stage.size, ground: colors.base, cache: cache) {
             ZStack(alignment: .topLeading) {
-                headline
-                if let reading {
-                    CoreMinutes(reading: reading, selected: selected).place(ChipArt.pane).accessibilityHidden(true)
-                    cores(reading)
-                    detail(reading)
-                }
-            }
-            .frame(width: Cutaway.Size.panelWidth, height: height, alignment: .topLeading)
-        }
-    }
-
-    // MARK: Headline
-
-    private var headline: some View {
-        let lines = Self.lines(problem ?? reading?.sentence ?? "Taking the first reading.")
-        return HStack(alignment: .bottom, spacing: 15) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(problem == nil ? reading.map { ChipReading.whole($0.totalPercent) } ?? "—" : "—")
-                    .cutaway(Cutaway.Typography.mainNumber)
-                    .foregroundStyle(colors.text)
-                Text("%")
-                    .cutaway(Cutaway.Typography.mainUnitSymbol)
-                    .foregroundStyle(colors.secondTextOnLight)
-            }
-            .fixedSize()
-            .frame(height: 62)
-            .padding(.leading, -2)
-            .offset(y: 6)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("CPU, \(reading.map { ChipReading.whole($0.totalPercent) } ?? "no reading") percent")
-            // A long name may take both lines. Better one whole sentence than two that are cut off.
-            ViewThatFits(in: .horizontal) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(lines.first).cutaway(Cutaway.Typography.bodyStrong).foregroundStyle(colors.text).frame(height: 19)
-                    if let second = lines.second {
-                        Text(second).cutaway(Cutaway.Typography.body).foregroundStyle(colors.secondTextOnLight).frame(height: 19)
+                PictureHeadline(
+                    stage: stage, number: reading.map { ChipReading.whole($0.totalPercent) }, unit: "%", sentence: reading?.sentence,
+                    spokenValue: reading.map { "CPU, \(ChipReading.whole($0.totalPercent)) percent" })
+                if stage.showsDrawing {
+                    if let reading = shown(layout) {
+                        CoreMinutes(reading: reading, selected: selected, isPaused: stage.moment == .paused)
+                            .place(pane).accessibilityHidden(true)
+                        if ChipArt.showsDetail(in: stage) { detail(reading) }
                     }
+                    cores(layout, shown(layout)).place(pane)
                 }
-                .lineLimit(1)
-                Text(lines.first).cutaway(Cutaway.Typography.bodyStrong).foregroundStyle(colors.text)
-                    .lineLimit(2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.bottom, 3)
+            .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
         }
-        .place(CGRect(x: 22, y: 48, width: 378, height: 60), alignment: .bottomLeading)
     }
 
-    /// The first sentence is the loud line.
-    static func lines(_ text: String) -> (first: String, second: String?) {
-        guard let end = text.range(of: ". ") else { return (text, nil) }
-        return (String(text[..<end.lowerBound]) + ".", String(text[end.upperBound...]))
+    private func shown(_ layout: CoreArrangement) -> ChipReading? {
+        guard case .missing = stage.moment else {
+            var reading = hasReading ? reading : nil
+            reading?.layout = layout
+            return reading
+        }
+        return nil
     }
 
     // MARK: Cores
 
-    private func cores(_ reading: ChipReading) -> some View {
+    private func cores(_ layout: CoreArrangement, _ reading: ChipReading?) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(reading.layout.clusters, id: \.group) { cluster in
-                clusterTitle(cluster, reading)
+            ForEach(layout.clusters, id: \.group) { cluster in
+                clusterTitle(cluster, layout, reading)
             }
-            ForEach(reading.cores.indices, id: \.self) { index in
-                if let cell = reading.layout.cell(ofCore: index) {
+            ForEach(0..<layout.coreCount, id: \.self) { index in
+                if let cell = layout.cell(ofCore: index) {
                     CoreCell(
-                        name: reading.layout.showsLabels ? reading.shortName(ofCore: index) : nil,
-                        fullName: reading.name(ofCore: index),
-                        percent: ChipReading.whole(reading.cores[index].percent),
-                        isTall: cell.height > 60, isSelected: index == selected
+                        name: layout.showsLabels ? layout.shortName(ofCore: index) : nil,
+                        fullName: layout.name(ofCore: index),
+                        percent: reading.map { ChipReading.whole($0.cores[index].percent) },
+                        isTall: cell.height > 60, isNarrow: cell.width < 60, isSelected: reading != nil && index == selected
                     ) { selected = index }
                     .equatable()
                     .place(cell.rect)
                 }
             }
         }
-        .place(ChipArt.pane)
     }
 
-    private func clusterTitle(_ cluster: CoreArrangement.Cluster, _ reading: ChipReading) -> some View {
+    private func clusterTitle(_ cluster: CoreArrangement.Cluster, _ layout: CoreArrangement, _ reading: ChipReading?) -> some View {
         let (title, percent): (String, Double?) = switch cluster.group {
-        case .efficiency: ("Efficiency", reading.efficiencyPercent)
-        case .performance: ("Performance", reading.performancePercent)
-        case .all: ("Cores", reading.totalPercent)
+        case .efficiency: ("Efficiency", reading?.efficiencyPercent)
+        case .performance: ("Performance", reading?.performancePercent)
+        case .all: ("Cores", reading?.totalPercent)
         }
         // The boards end the last title at the edge of its cells, or 3 pt inside with small cells.
-        let end = cluster.group == .efficiency ? 2.0 : reading.layout.showsLabels ? 0 : 3
+        let end = cluster.group == .efficiency ? 2.0 : layout.showsLabels ? 0 : 3
         return HStack(spacing: 0) {
             Text(title).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnLight)
             Spacer(minLength: 2)
-            Text((percent.map(ChipReading.whole) ?? "—") + "%")
-                .cutaway(Cutaway.Typography.smallStrong).foregroundStyle(colors.text)
+            if reading != nil {
+                Text((percent.map(ChipReading.whole) ?? "—") + "%")
+                    .cutaway(Cutaway.Typography.smallStrong).foregroundStyle(colors.text)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .lineLimit(1)
@@ -400,7 +406,7 @@ struct ChipPicture: View {
         if reading.cores.indices.contains(selected) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(reading.name(ofCore: selected)).cutaway(Cutaway.Typography.bodyStrong)
+                    Text(reading.layout.name(ofCore: selected)).cutaway(Cutaway.Typography.bodyStrong)
                         .foregroundStyle(colors.text).frame(height: 17)
                     Text(reading.detail(ofCore: selected)).cutaway(Cutaway.Typography.smallNumber)
                         .foregroundStyle(colors.secondTextOnLight).frame(height: 17)
@@ -411,7 +417,7 @@ struct ChipPicture: View {
                     .frame(width: 150, height: 28)
                     .accessibilityHidden(true)
             }
-            .place(CGRect(x: 22, y: 346, width: 376, height: 36), alignment: .center)
+            .place(CGRect(x: 22, y: ChipArt.pane(in: stage).maxY + 6, width: 376, height: 36), alignment: .center)
         }
     }
 }
@@ -420,8 +426,9 @@ struct ChipPicture: View {
 private struct CoreCell: View, Equatable {
     let name: String?
     let fullName: String
-    let percent: String
+    let percent: String?
     let isTall: Bool
+    let isNarrow: Bool
     let isSelected: Bool
     let select: () -> Void
 
@@ -429,7 +436,7 @@ private struct CoreCell: View, Equatable {
         light: CutawayPalette.cpuCoreName(dark: false), dark: CutawayPalette.cpuCoreName(dark: true)))
 
     nonisolated static func == (a: CoreCell, b: CoreCell) -> Bool {
-        a.name == b.name && a.fullName == b.fullName && a.percent == b.percent && a.isTall == b.isTall && a.isSelected == b.isSelected
+        a.name == b.name && a.fullName == b.fullName && a.percent == b.percent && a.isTall == b.isTall && a.isNarrow == b.isNarrow && a.isSelected == b.isSelected
     }
 
     var body: some View {
@@ -439,7 +446,7 @@ private struct CoreCell: View, Equatable {
                 if let name {
                     Text(name).cutaway(Cutaway.Typography.smallest).foregroundStyle(Self.nameColor).frame(height: 16)
                     Spacer(minLength: 0)
-                    Text(percent)
+                    Text(percent ?? "")
                         .cutaway(isTall ? Cutaway.Typography.coreNumber : Cutaway.Typography.coreNumberSmall)
                         .foregroundStyle(colors.text)
                         .frame(height: isTall ? 20 : 16)
@@ -447,7 +454,7 @@ private struct CoreCell: View, Equatable {
             }
             .lineLimit(1)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, isNarrow ? 5 : 8)
             .padding(.vertical, isTall ? 6 : 5)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
@@ -455,7 +462,8 @@ private struct CoreCell: View, Equatable {
         .buttonStyle(.plain)
         // Without a number in the cell, pointing at it is enough.
         .onHover { if $0, name == nil { select() } }
-        .accessibilityLabel("\(fullName), \(percent) percent")
+        .help(name == nil ? percent.map { "\(fullName), \($0)%" } ?? "" : "")
+        .accessibilityLabel(percent.map { "\(fullName), \($0) percent" } ?? "\(fullName), no reading")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -476,32 +484,23 @@ private struct MinuteLine: Shape {
     }
 }
 
-private extension View {
-    /// At a fixed place, counted from the top left like the boards.
-    func place(_ rect: CGRect, alignment: Alignment = .topLeading) -> some View {
-        frame(width: rect.width, height: rect.height, alignment: alignment).offset(x: rect.minX, y: rect.minY)
-    }
-}
-
-private extension Text {
-    func cutaway(_ style: Cutaway.Typography.Style) -> Text { font(style.font).tracking(style.tracking) }
-}
-
 // MARK: - In the panel
 
-/// The CPU picture on real readings. Tabs, cards and bottom bar follow in 10.9 and 10.12.
-struct ChipPanel: View {
+/// The CPU picture on real readings, in the place the frame gives it.
+struct ChipPanelPicture: View {
+    let stage: PictureStage
     @StateObject private var feed: ChipFeed
     @State private var selected = 0
     private let coordinator: MetricsCoordinator
 
-    init(coordinator: MetricsCoordinator) {
+    init(stage: PictureStage, coordinator: MetricsCoordinator) {
+        self.stage = stage
         self.coordinator = coordinator
         _feed = StateObject(wrappedValue: ChipFeed(coordinator: coordinator))
     }
 
     var body: some View {
-        ChipPicture(reading: feed.reading, problem: feed.problem, selected: $selected)
+        ChipPicture(reading: feed.reading, waitingLayout: feed.waitingLayout, stage: stage, selected: $selected)
             .background(WindowSight { feed.setSeen($0) })
             // Names the busiest app.
             .onAppear { coordinator.startProcessDemand() }
