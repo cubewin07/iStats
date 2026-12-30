@@ -981,6 +981,10 @@ public struct ProcessSample: Sendable, Equatable, Codable {
     /// Apps holding a power assertion that prevents sleep.
     public let sleepBlockers: [SleepBlocker]
     public let skippedCount: Int
+    /// Every app that uses something worth listing, busiest first.
+    public let apps: [AppUsage]
+    /// Apps left out of `apps` because they use next to nothing (`AppUsage.isNegligible`).
+    public let negligibleAppCount: Int
 
     public init(
         topCPU: [ProcessInfoItem] = [],
@@ -989,7 +993,9 @@ public struct ProcessSample: Sendable, Equatable, Codable {
         topEnergy: [ProcessInfoItem] = [],
         sleepBlockers: [SleepBlocker] = [],
         skippedCount: Int = 0,
-        topGPU: [ProcessInfoItem] = []
+        topGPU: [ProcessInfoItem] = [],
+        apps: [AppUsage] = [],
+        negligibleAppCount: Int = 0
     ) {
         self.topCPU = topCPU
         self.topMemory = topMemory
@@ -998,6 +1004,8 @@ public struct ProcessSample: Sendable, Equatable, Codable {
         self.topGPU = topGPU
         self.sleepBlockers = sleepBlockers
         self.skippedCount = skippedCount
+        self.apps = apps
+        self.negligibleAppCount = negligibleAppCount
     }
 }
 

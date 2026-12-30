@@ -41,10 +41,10 @@ final class ReadingsCoreTests: XCTestCase {
         let (sample, _) = ProcessRanking.rankProcesses(
             currentSnapshots: [
                 RawProcessSnapshot(pid: 1, name: "a", totalCpuTimeNs: 0, physicalFootprintBytes: 0,
-                                   diskBytes: 3000, energyNanojoules: 4_000_000_000,
+                                   diskReadBytes: 1000, diskWriteBytes: 2000, energyNanojoules: 4_000_000_000,
                                    timestamp: start.addingTimeInterval(2))
             ],
-            previousRecords: [1: ProcessCPURecord(totalCpuTimeNs: 0, diskBytes: 1000, energyNanojoules: 0, timestamp: start)]
+            previousRecords: [1: ProcessCPURecord(totalCpuTimeNs: 0, diskReadBytes: 500, diskWriteBytes: 500, energyNanojoules: 0, timestamp: start)]
         )
         XCTAssertEqual(sample.topDisk.first?.diskBytesPerSec, 1000)
         XCTAssertEqual(sample.topEnergy.first?.energyWatts, 2)
