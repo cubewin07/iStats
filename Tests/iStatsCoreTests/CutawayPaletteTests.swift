@@ -174,22 +174,10 @@ final class CutawayPaletteTests: XCTestCase {
                     // The pane starts at (14, 124); the text is 8 pt from the sides of its cell.
                     let names = cells.map { Area(x: ($0.x + 22)...($0.x + 43), y: ($0.y + 129)...($0.y + 145)) }
                     let numbers = cells.map { Area(x: ($0.maxX - 28)...($0.maxX + 6), y: ($0.y + 129)...($0.y + 149)) }
-                    for (name, color, areas) in [("number", skin.text, numbers), ("name", skin.secondTextOnLight, names)] {
+                    for (name, color, areas) in [("number", skin.text, numbers), ("name", CutawayPalette.cpuCoreName(dark: dark), names)] {
                         let ratios = areas.map { lowestContrast(of: color, on: cpu, dark: dark, in: [$0], through: [skin.card, fill], ignoring: Self.labelTolerance) }
                         let ratio = try XCTUnwrap(ratios.min())
-                        let what = "\(name) on the \(cell) core cell, \(small) + \(large) cores"
-                        if dark && name == "name" {
-                            // Open: 4.05 selected and 4.30 otherwise, at one or two cells in the brightest spot. The board
-                            // has it too (4.24 selected). The colour is approved, so changing it needs a decision.
-                            let options = XCTExpectedFailure.Options()
-                            options.isStrict = false
-                            XCTExpectFailure("Core names in dark mode miss 4.5 to 1", options: options) {
-                                assertContrast(ratio, what, cpu, dark: dark)
-                            }
-                            XCTAssertGreaterThanOrEqual(ratio, 4.0, what)
-                        } else {
-                            assertContrast(ratio, what, cpu, dark: dark)
-                        }
+                        assertContrast(ratio, "\(name) on the \(cell) core cell, \(small) + \(large) cores", cpu, dark: dark)
                     }
                 }
             }
