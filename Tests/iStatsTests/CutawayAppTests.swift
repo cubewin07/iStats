@@ -352,6 +352,24 @@ final class CutawayAppTests: XCTestCase {
     }
 
     /// Opened straight on Apps, the arrow keys still belong to the panel and not to the search field.
+    func testTheLinesOfTheCardLoseTheirColourWhilePaused() throws {
+        // The strongest colour between the names and the numbers of the card, where only the five lines are.
+        func strongest(isPaused: Bool) throws -> CGFloat {
+            let driver = Self.boardDriver(), now = Date()
+            driver.coordinator.recordAppsForTesting(Self.boardHour(Self.boardApps(at: now), endingAt: now))
+            driver.coordinator.setSamplingPaused(isPaused)
+            let bitmap = try CutawayShellTests.bitmap(
+                Self.panelWithCard("com.example.xcode", Self.cpu, driver), size: CGSize(width: 420, height: 788), isDark: false)
+            return (460..<600).flatMap { y in stride(from: 110, to: 300, by: 10).map { (x: $0 * 2, y: y * 2) } }
+                .compactMap { bitmap.colorAt(x: $0.x, y: $0.y) }
+                .map { max($0.redComponent, $0.greenComponent, $0.blueComponent) - min($0.redComponent, $0.greenComponent, $0.blueComponent) }
+                .max() ?? 0
+        }
+        let live = try strongest(isPaused: false), paused = try strongest(isPaused: true)
+        XCTAssertGreaterThan(live, 0.4)
+        XCTAssertLessThan(paused, live * 0.6)
+    }
+
     func testTheSearchFieldDoesNotTakeTheKeyboard() {
         let driver = Self.boardDriver()
         let panel = MetricPanel(contentRect: NSRect(x: -9_000, y: -9_000, width: 420, height: 788), metrics: .cutaway)
@@ -451,8 +469,10 @@ final class CutawayAppTests: XCTestCase {
             let image = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
             try XCTUnwrap(image.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent("tiles\(mode).png"))
             let paused = Self.boardDriver(apps)
+            paused.coordinator.recordAppsForTesting(Self.boardHour(apps, endingAt: now))
             paused.coordinator.setSamplingPaused(true)
             try write("table-paused", CutawayShellTests.panel(Self.cpu, paused, tab: .apps))
+            try write("card-paused", Self.panelWithCard("com.example.xcode", Self.cpu, paused))
         }
     }
 

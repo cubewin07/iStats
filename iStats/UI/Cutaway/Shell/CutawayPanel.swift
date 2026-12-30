@@ -135,6 +135,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
                     coordinator: coordinator, preferences: preferences,
                     showInFinder: showInFinder,
                     openActivityMonitor: { actions.perform(.ribbon(for: .cpu)) })
+                    .environment(\.isChartPaused, state.moment == .paused)
                     // Another app is another card.
                     .id(card.openedKey)
                     .transition(.move(edge: .bottom))
