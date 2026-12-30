@@ -1,6 +1,6 @@
 # Phase 10 — Cutaway — Design
 
-Sources, strongest first: this file; the drawings on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx), kept as pictures in [`reference/`](./reference/).
+Sources, strongest first: this file; the drawings on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx), kept as pictures in [`reference/boards/`](./reference/boards/), one per board at 2x, such as `A-CPU.jpg` and `A-CPU-Dark.jpg`. The two overviews below are from before the last corrections; where they differ, the single boards count.
 
 | Light | Dark |
 |---|---|
@@ -34,7 +34,7 @@ The owner chose this finish on 2026-12-30 from three finishes of the CPU panel, 
 
 ### The finish, part by part
 
-The shared shapes and values are in [`reference/recipe/`](./reference/recipe/): `theme.js` has the colours and the light, `fin.js` tinted tiles and glowing lines, `art.js` heat contours and fans, `machine.js` the three Macs, and `frame.js` the panel, cards, charts and app lists. The rest of each picture can be read from its board on the canvas. The recipe is there to read from when drawing in Swift. It is not app code.
+The shared shapes and values are in [`reference/recipe/`](./reference/recipe/): `theme.js` has the colours and the light, `fin.js` tinted tiles and glowing lines, `art.js` heat contours and fans, `machine.js` the five Macs, and `frame.js` the panel, cards, charts and app lists. The rest of each picture can be read from its board on the canvas. The recipe is there to read from when drawing in Swift. It is not app code.
 
 | Part | How it is finished |
 |---|---|
@@ -234,9 +234,11 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 | Mac | What the picture shows |
 |---|---|
 | MacBook Pro | Hinge at the top, a fan in each upper corner, the chip between them with memory at its sides, the ports at both edges, six battery cells around the trackpad, speakers down both sides |
-| Mac mini | A small square with one fan above the chip, power supply on one side and storage on the other, ports at the back and front |
+| MacBook Air | Hinge at the top with the speakers beside it, the board as a strip below it, two wide battery cells, then two more beside the trackpad. No fans |
+| Mac mini | A small square. The power supply is a board that spans the case at the back, one fan lies in its own layer over it, the chip in front of the fan, storage on the right, ports at the back and front |
 | Mac Studio | Two large fans across the back, one wide chip ringed by memory, storage in the front corners |
-| MacBook Air, iMac, Mac Pro | Not drawn yet: task 10.1 |
+| iMac | From the front, without its screen: a speaker chamber in each upper corner, the small board in the chin with a fan at each end, the stand below |
+| Mac Pro | No drawing of its own for now. It gets the Mac Studio's picture and keeps its own name: `MachineFamily.drawn` returns `.macStudio` for `.macPro`. The Studio's picture has two fans, so if the Mac has more, it shows the two fastest and the Fans panel lists all of them |
 | Unknown or future Mac | By what it has: a battery means the MacBook outline, no battery the mini outline. Only parts with a sensor are named |
 
 The layouts are simplified. Positions follow the real machine; shapes do not copy it. A part without a sensor, such as the mini's power supply, has a name and no number.
@@ -272,20 +274,23 @@ Window 1000 × 740 pt. Left: search, The basics, Menu bar, Alerts, the opened Ma
 - **Menu bar:** a preview on a light or dark desktop, chips to remove and reorder, the presets Minimal, Everyday and Everything, colour, and a gallery whose cards say "Add" or "In your menu bar". "Everyday" is the existing `balanced` preset with a new title.
 - **Alerts:** each rule is a sentence. CPU, memory and temperature show the last hour against the limit and "Would have told you once in the last hour". Disk and battery show where things stand now.
 - The map is never the only way to a category: each part is a labelled button in reading order, and search finds every page.
+- The map has the outline of the Mac you own. On a Mac mini and a Mac Studio, Power takes the battery's place, and rules about the battery are left out.
 
 ## 10. Other Macs and other moments
+
+Approved boards: `Main-Air`, `Main-Mini`, `Main-Studio`, `A-Temperature-*`, `A-Fans-None`, `A-Power`, `A-CPU-Many`, `A-Battery-Weak`, `*-Missing`, `*-First`, `*-Paused`, `A-Settings-Mini`, `A-Settings-Studio`. There is no board for Intel without clusters, missing charger details, a gap in a range, or Increase Contrast; the text below decides.
 
 | Case | What changes |
 |---|---|
 | No fans | Overview is drawn without fans, and the space goes to the chip. The Fans panel says this Mac cools itself without fans and links to Temperature |
 | One fan | One fan, centred |
-| No battery | Overview shows power by part in the battery's place, in the outline of this Mac. The bottom bar has no battery item. The panel is called Power: whole-system watts by part, no charge, no time gained |
+| No battery | Overview shows power by part in the battery's place, in the outline of this Mac. The panel is called Power: whole-system watts by part, no charge, no time gained. The bottom bar has no battery item and none for Power, so nothing is selected there while this panel is open; it opens from Overview |
 | More than 16 cores | Smaller cells without percentages; pointing at a core shows it |
 | No cluster information (Intel) | One group called Cores |
 | Charger details missing | The rows without a reading are left out. Watts in use stay |
 | Reading missing | That part stays empty, with "—" and the reason. Never 0 |
 | First seconds | The fixed picture and "Taking the first reading" |
 | Nothing recorded for part of a range | Empty space, not a line at zero |
-| Paused | The part keeps its last reading, dimmed, with "Paused" and Resume |
+| Paused | The parts keep their last reading, dimmed. A frosted bar above the tabs says "Paused at 14:32" with Resume. While it shows, it takes the place of an alert strip, and on Overview that of the sentence above the table. It is glass like the cards, never yellow: yellow is for warnings |
 | Increase Contrast | Solid hairlines, no translucent text |
 | Reduce Motion | No resizing, moving in or transitions |
