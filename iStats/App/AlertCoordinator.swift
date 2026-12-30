@@ -95,19 +95,19 @@ public struct AlertMessageBuilder: Sendable {
         )
     }
 
+    /// The volume a disk rule watches: its target, else the startup disk.
+    static func volume(in sample: DiskSample, target: String?) -> VolumeCapacity? {
+        if let target { return sample.volumes.first { $0.mountPoint == target } }
+        return sample.volumes.first { $0.mountPoint == "/" } ?? sample.volumes.first
+    }
+
     /// Evaluates Disk capacity usage against user threshold for the target mount point (default "/").
     public static func evaluateDisk(
         sample: DiskSample,
         threshold: Double,
         target: String? = nil
     ) -> (triggered: Bool, title: String, body: String)? {
-        let targetVolume: VolumeCapacity?
-        if let target {
-            targetVolume = sample.volumes.first(where: { $0.mountPoint == target })
-        } else {
-            targetVolume = sample.volumes.first(where: { $0.mountPoint == "/" }) ?? sample.volumes.first
-        }
-        guard let volume = targetVolume else {
+        guard let volume = volume(in: sample, target: target) else {
             return nil
         }
         let usedPct = volume.total > 0 ? (Double(volume.used) / Double(volume.total)) * 100.0 : 0.0
@@ -122,8 +122,11 @@ public struct AlertMessageBuilder: Sendable {
     }
 }
 
-/// A central `@MainActor` coordinator that evaluates incoming telemetry against user alert rules
-/// via core `AlertEvaluator` (sustain, cooldown, hysteresis) and dispatches notifications via `NotificationManager`.
+/// Evaluates readings against the user's alert rules with the core `AlertEvaluator`, keeps
+/// `MetricsCoordinator.alertLog` up to date for the panel, and posts banners via `NotificationManager`.
+///
+/// Evaluating does not depend on macOS allowing banners: a blocked alert still shows in the panel.
+/// Only categories with an enabled rule are observed, so unused alerts cost nothing.
 @MainActor
 public final class AlertCoordinator: ObservableObject {
     public static let shared = AlertCoordinator()
@@ -144,12 +147,17 @@ public final class AlertCoordinator: ObservableObject {
         public static func category(forNotification identifier: String) -> MetricCategory? {
             guard identifier.hasPrefix(notificationPrefix),
                   let type = AlertType(rawValue: String(identifier.dropFirst(notificationPrefix.count))) else { return nil }
-            switch type {
-            case .cpuHigh: return .cpu
-            case .memoryPressure: return .memory
-            case .batteryLow, .batteryFull: return .power
-            case .thermalHigh: return .thermal
-            case .diskLow: return .disk
+            return type.kind.category
+        }
+
+        public init(kind: AlertKind) {
+            switch kind {
+            case .cpu: self = .cpuHigh
+            case .memory: self = .memoryPressure
+            case .batteryLow: self = .batteryLow
+            case .batteryFull: self = .batteryFull
+            case .temperature: self = .thermalHigh
+            case .disk: self = .diskLow
             }
         }
 
@@ -171,9 +179,10 @@ public final class AlertCoordinator: ObservableObject {
     private let notificationManager: NotificationManager
     private let notificationHandler: ((AlertType, String, String) -> Void)?
 
-    private var cancellables = Set<AnyCancellable>()
+    private var configurationObserver: AnyCancellable?
+    private var observers: [MetricCategory: AnyCancellable] = [:]
     private var evaluator = AlertEvaluator()
-    private var isStarted = false
+    private var configuration: Configuration?
 
     public init(
         preferencesStore: PreferencesStore = .shared,
@@ -187,165 +196,199 @@ public final class AlertCoordinator: ObservableObject {
         self.notificationHandler = notificationHandler
     }
 
-    /// Starts observing live telemetry metrics for threshold alerting.
+    // MARK: - What to Watch
+
+    private struct Configuration: Equatable {
+        var rules: [AlertKind: AlertRule]
+        var criticalMemoryOnly: Bool
+        /// Kinds that can raise an alert right now.
+        var watched: Set<AlertKind>
+
+        var categories: Set<MetricCategory> { Set(watched.map(\.category)) }
+    }
+
+    /// The categories being observed.
+    internal var observedCategories: Set<MetricCategory> { Set(observers.keys) }
+
+    /// Starts watching the readings that enabled alerts need, and follows changes to the settings.
     public func start() {
-        guard !isStarted else { return }
-        isStarted = true
-
-        // 1. CPU Observation
-        metricsCoordinator.$latestCPU
-            .compactMap { $0?.value }
-            .sink { [weak self] sample in
-                self?.handleCPUSample(sample)
-            }
-            .store(in: &cancellables)
-
-        // 2. Memory Observation
-        metricsCoordinator.$latestMemory
-            .compactMap { $0?.value }
-            .sink { [weak self] sample in
-                self?.handleMemorySample(sample)
-            }
-            .store(in: &cancellables)
-
-        // 3. Battery Observation
-        metricsCoordinator.$latestPower
-            .compactMap { $0?.value }
-            .sink { [weak self] sample in
-                self?.handlePowerSample(sample)
-            }
-            .store(in: &cancellables)
-
-        // 4. Thermal Observation
-        metricsCoordinator.$latestThermal
-            .compactMap { $0?.value }
-            .sink { [weak self] sample in
-                self?.handleThermalSample(sample)
-            }
-            .store(in: &cancellables)
-
-        // 5. Disk Observation
-        metricsCoordinator.$latestDisk
-            .compactMap { $0?.value }
-            .sink { [weak self] sample in
-                self?.handleDiskSample(sample)
-            }
-            .store(in: &cancellables)
-
-        logger.info("AlertCoordinator started metric threshold observations.")
+        guard configurationObserver == nil else { return }
+        let store = preferencesStore
+        configurationObserver = Publishers.CombineLatest(
+            Publishers.CombineLatest3(store.$notificationsEnabled, store.$alertRules, store.$memoryAlertCriticalPressureOnly),
+            Publishers.CombineLatest(store.$enabledCategories, store.$isSamplingPaused)
+        )
+        .map { alerts, sampling in
+            let (alertsOn, rules, criticalMemoryOnly) = alerts
+            let (categories, isPaused) = sampling
+            let watched = alertsOn && !isPaused
+                ? rules.filter { $0.enabled && categories.contains($0.kind.category) }.map(\.kind)
+                : []
+            return Configuration(
+                rules: Dictionary(rules.map { ($0.kind, $0) }, uniquingKeysWith: { first, _ in first }),
+                criticalMemoryOnly: criticalMemoryOnly,
+                watched: Set(watched)
+            )
+        }
+        .removeDuplicates()
+        .sink { [weak self] in self?.apply($0) }
+        logger.info("AlertCoordinator started.")
     }
 
-    // MARK: - Metric Evaluator Handlers
+    private func apply(_ new: Configuration) {
+        let old = configuration
+        configuration = new
 
-    private var canDeliverAlerts: Bool {
-        guard preferencesStore.notificationsEnabled else { return false }
-        return notificationHandler != nil || notificationManager.isAuthorized
+        for kind in AlertKind.allCases {
+            let rule = new.rules[kind] ?? .default(for: kind)
+            if !rule.enabled {
+                // Turning an alert off and on again makes it ready to fire.
+                _ = evaluator.evaluate(rule: rule, value: nil, now: Date())
+                metricsCoordinator.endAlert(kind)
+            } else if !new.watched.contains(kind) || hasNewCondition(kind, rule: rule, old: old, new: new) {
+                evaluator.suspend(kind: kind)
+                metricsCoordinator.endAlert(kind)
+            }
+        }
+
+        for category in observers.keys where !new.categories.contains(category) {
+            observers[category] = nil
+        }
+        for category in new.categories where observers[category] == nil {
+            observers[category] = observe(category)
+        }
     }
+
+    private func hasNewCondition(_ kind: AlertKind, rule: AlertRule, old: Configuration?, new: Configuration) -> Bool {
+        guard let old, let oldRule = old.rules[kind] else { return false }
+        return !rule.hasSameCondition(as: oldRule)
+            || (kind == .memory && old.criticalMemoryOnly != new.criticalMemoryOnly)
+    }
+
+    private func observe(_ category: MetricCategory) -> AnyCancellable? {
+        switch category {
+        case .cpu: return watch(metricsCoordinator.$latestCPU, category) { $0.handleCPUSample($1) }
+        case .memory: return watch(metricsCoordinator.$latestMemory, category) { $0.handleMemorySample($1) }
+        case .power: return watch(metricsCoordinator.$latestPower, category) { $0.handlePowerSample($1) }
+        case .thermal: return watch(metricsCoordinator.$latestThermal, category) { $0.handleThermalSample($1) }
+        case .disk: return watch(metricsCoordinator.$latestDisk, category) { $0.handleDiskSample($1) }
+        case .network, .fan, .gpu: return nil
+        }
+    }
+
+    /// Skips the reading taken before watching began: it can be hours old.
+    private func watch<Value: Sendable>(
+        _ publisher: Published<Sample<Value>?>.Publisher,
+        _ category: MetricCategory,
+        handle: @escaping @MainActor (AlertCoordinator, Value) -> Void
+    ) -> AnyCancellable {
+        publisher.dropFirst().sink { [weak self] sample in
+            guard let self else { return }
+            // After a failed reading the coordinator publishes the previous value again.
+            guard let sample, self.metricsCoordinator.categoryAvailability[category]?.isAvailable ?? true else {
+                for kind in AlertKind.allCases where kind.category == category {
+                    self.evaluator.suspend(kind: kind)
+                    self.metricsCoordinator.endAlert(kind)
+                }
+                return
+            }
+            handle(self, sample.value)
+        }
+    }
+
+    // MARK: - Evaluating Readings
 
     public func handleCPUSample(_ sample: CPUSample, now: Date = Date()) {
-        guard canDeliverAlerts else { return }
-        let rule = preferencesStore.alertRule(for: .cpu)
-        guard evaluator.evaluate(rule: rule, value: sample.totalUsage, now: now) == .fire else { return }
-
-        if let alert = AlertMessageBuilder.evaluateCPU(sample: sample, threshold: rule.threshold) {
-            dispatchAlert(type: .cpuHigh, title: alert.title, body: alert.body)
+        evaluate(.cpu, value: sample.totalUsage, now: now) { rule in
+            AlertMessageBuilder.evaluateCPU(sample: sample, threshold: rule.threshold).map { ($0.title, $0.body) }
         }
     }
 
     public func handleMemorySample(_ sample: MemorySample, now: Date = Date()) {
-        guard canDeliverAlerts else { return }
-        let rule = preferencesStore.alertRule(for: .memory)
         let criticalOnly = preferencesStore.memoryAlertCriticalPressureOnly
         let usedPct = sample.total > 0 ? (Double(sample.used) / Double(sample.total)) * 100.0 : 0.0
-        let evaluatedValue: Double
+        let value: Double
         if criticalOnly {
-            evaluatedValue = (sample.pressure == .critical) ? 100.0 : 0.0
+            value = sample.pressure == .critical ? 100.0 : 0.0
         } else if sample.pressure == .critical || sample.pressure == .warning {
-            evaluatedValue = max(usedPct, rule.threshold)
+            value = max(usedPct, preferencesStore.alertRule(for: .memory).threshold)
         } else {
-            evaluatedValue = usedPct
+            value = usedPct
         }
-
-        guard evaluator.evaluate(rule: rule, value: evaluatedValue, now: now) == .fire else { return }
-
-        if let alert = AlertMessageBuilder.evaluateMemory(
-            sample: sample,
-            threshold: rule.threshold,
-            criticalPressureOnly: criticalOnly
-        ) {
-            dispatchAlert(type: .memoryPressure, title: alert.title, body: alert.body)
+        evaluate(.memory, value: value, now: now) { rule in
+            AlertMessageBuilder.evaluateMemory(sample: sample, threshold: rule.threshold, criticalPressureOnly: criticalOnly)
+                .map { ($0.title, $0.body) }
         }
     }
 
     public func handlePowerSample(_ sample: PowerSample, now: Date = Date()) {
-        guard canDeliverAlerts else { return }
-        let lowRule = preferencesStore.alertRule(for: .batteryLow)
+        let charge = sample.hasBattery ? sample.charge : nil
+
+        evaluate(.batteryLow, value: charge.map { sample.state == .discharging ? $0 : 100.0 }, now: now) { rule in
+            AlertMessageBuilder.evaluateBattery(
+                sample: sample, lowThreshold: Int(rule.threshold.rounded()), lowAlertEnabled: true, fullAlertEnabled: false
+            ).map { ($0.title, $0.body) }
+        }
+
+        // Unplugging ends "fully charged" at once, but it is only announced again after real use.
+        let isPlugged = sample.state == .charging || sample.state == .charged || sample.state == .acConnected
         let fullRule = preferencesStore.alertRule(for: .batteryFull)
-
-        guard sample.hasBattery, let charge = sample.charge else {
-            _ = evaluator.evaluate(rule: lowRule, value: nil, now: now)
-            _ = evaluator.evaluate(rule: fullRule, value: nil, now: now)
-            return
-        }
-
-        let lowVal = (sample.state == .discharging) ? charge : 100.0
-        if evaluator.evaluate(rule: lowRule, value: lowVal, now: now) == .fire,
-           let alert = AlertMessageBuilder.evaluateBattery(
-               sample: sample,
-               lowThreshold: Int(lowRule.threshold.rounded()),
-               lowAlertEnabled: true,
-               fullAlertEnabled: false
-           ) {
-            dispatchAlert(type: .batteryLow, title: alert.title, body: alert.body)
-        }
-
-        let isPlugged = (sample.state == .charging || sample.state == .charged || sample.state == .acConnected)
-        let fullVal = isPlugged ? charge : min(charge, 99.0)
-        if evaluator.evaluate(rule: fullRule, value: fullVal, now: now) == .fire,
-           let alert = AlertMessageBuilder.evaluateBattery(
-               sample: sample,
-               lowThreshold: Int(lowRule.threshold.rounded()),
-               lowAlertEnabled: false,
-               fullAlertEnabled: true
-           ) {
-            dispatchAlert(type: .batteryFull, title: alert.title, body: alert.body)
+        let fullValue = charge.flatMap { isPlugged || AlertEvaluator.isRearmed(rule: fullRule, value: $0) ? $0 : nil }
+        evaluate(.batteryFull, value: fullValue, now: now) { _ in
+            AlertMessageBuilder.evaluateBattery(
+                sample: sample, lowThreshold: 0, lowAlertEnabled: false, fullAlertEnabled: true
+            ).map { ($0.title, $0.body) }
         }
     }
 
     public func handleThermalSample(_ sample: ThermalSample, now: Date = Date()) {
-        guard canDeliverAlerts else { return }
-        let rule = preferencesStore.alertRule(for: .temperature)
-        let source = rule.target.flatMap(MetricSource.init(rawValue:)) ?? .peak
-        let temp = ThermalSensorClassifier.peakCelsius(in: sample, for: source)
-        guard evaluator.evaluate(rule: rule, value: temp, now: now) == .fire else { return }
-
-        if let alert = AlertMessageBuilder.evaluateThermal(
-            sample: sample,
-            thresholdCelsius: rule.threshold,
-            unit: preferencesStore.temperatureUnit,
-            source: source
-        ) {
-            dispatchAlert(type: .thermalHigh, title: alert.title, body: alert.body)
+        let source = preferencesStore.alertRule(for: .temperature).target.flatMap(MetricSource.init(rawValue:)) ?? .peak
+        let unit = preferencesStore.temperatureUnit
+        evaluate(.temperature, value: ThermalSensorClassifier.peakCelsius(in: sample, for: source), now: now) { rule in
+            AlertMessageBuilder.evaluateThermal(sample: sample, thresholdCelsius: rule.threshold, unit: unit, source: source)
+                .map { ($0.title, $0.body) }
         }
     }
 
     public func handleDiskSample(_ sample: DiskSample, now: Date = Date()) {
-        guard canDeliverAlerts else { return }
-        let rule = preferencesStore.alertRule(for: .disk)
-        let targetVolume: VolumeCapacity?
-        if let target = rule.target {
-            targetVolume = sample.volumes.first(where: { $0.mountPoint == target })
-        } else {
-            targetVolume = sample.volumes.first(where: { $0.mountPoint == "/" }) ?? sample.volumes.first
+        let volume = AlertMessageBuilder.volume(in: sample, target: preferencesStore.alertRule(for: .disk).target)
+        let usedPct = volume.flatMap { $0.total > 0 ? Double($0.used) / Double($0.total) * 100.0 : nil }
+        evaluate(.disk, value: usedPct, now: now) { rule in
+            AlertMessageBuilder.evaluateDisk(sample: sample, threshold: rule.threshold, target: rule.target)
+                .map { ($0.title, $0.body) }
         }
-        let usedPct: Double? = targetVolume.flatMap { vol in
-            vol.total > 0 ? (Double(vol.used) / Double(vol.total)) * 100.0 : nil
+    }
+
+    /// Runs one rule. `message` is only built when an alert begins or fires, never on an ordinary reading.
+    private func evaluate(
+        _ kind: AlertKind,
+        value: Double?,
+        now: Date,
+        message: (AlertRule) -> (title: String, body: String)?
+    ) {
+        guard preferencesStore.notificationsEnabled else { return }
+        let rule = preferencesStore.alertRule(for: kind)
+        guard rule.enabled else { return }
+
+        let isFiring = evaluator.evaluate(rule: rule, value: value, now: now) == .fire
+        guard let since = evaluator.state(for: kind).activeSince else {
+            metricsCoordinator.endAlert(kind, at: now)
+            return
         }
+        guard isFiring || !metricsCoordinator.alertLog.isActive(kind), let message = message(rule) else { return }
 
-        guard evaluator.evaluate(rule: rule, value: usedPct, now: now) == .fire else { return }
-
-        if let alert = AlertMessageBuilder.evaluateDisk(sample: sample, threshold: rule.threshold, target: rule.target) {
-            dispatchAlert(type: .diskLow, title: alert.title, body: alert.body)
+        metricsCoordinator.activateAlert(
+            kind,
+            since: since,
+            isNewAlert: isFiring,
+            condition: rule.conditionText(
+                temperatureUnit: preferencesStore.temperatureUnit,
+                criticalMemoryOnly: preferencesStore.memoryAlertCriticalPressureOnly
+            ),
+            detail: message.body
+        )
+        if isFiring {
+            dispatchAlert(type: AlertType(kind: kind), title: message.title, body: message.body)
         }
     }
 
@@ -374,17 +417,19 @@ public final class AlertCoordinator: ObservableObject {
             notificationHandler(type, title, body)
             return
         }
-        guard notificationManager.isAuthorized else {
-            logger.debug("Notification permission not authorized. Suppressing alert [\(type.rawValue)].")
-            return
-        }
         Task {
+            // Alerts are rare, so ask macOS again: permission may have changed in System Settings.
+            await notificationManager.refreshAuthorizationStatus()
+            guard notificationManager.isAuthorized else {
+                logger.debug("Banners are not allowed. [\(type.rawValue)] shows only in the panel.")
+                return
+            }
             do {
                 try await notificationManager.postNotification(
                     identifier: type.notificationIdentifier,
                     title: title,
-                    subtitle: "iStats Alert",
-                    body: body
+                    body: body,
+                    threadIdentifier: "iStats.alerts"
                 )
                 logger.info("Dispatched alert notification [\(type.rawValue)]: \(title)")
             } catch {

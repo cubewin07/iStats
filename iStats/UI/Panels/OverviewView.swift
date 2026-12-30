@@ -96,6 +96,7 @@ public struct OverviewView: View {
                     hasBattery: hasBattery,
                     isPinned: isPinned,
                     isPaused: coordinator.isSamplingPaused,
+                    alerts: coordinator.alertLog.visible,
                     onSelectDestination: { target in
                         panelController.swap(to: target, from: .overview)
                     },
@@ -134,6 +135,8 @@ public struct OverviewView: View {
                         }
                     )
                     .padding(.bottom, Instrument.Space.xs)
+                } else {
+                    alertRibbons(coordinator.alertLog.visible)
                 }
             }
 
@@ -186,6 +189,30 @@ public struct OverviewView: View {
                 hasBattery: hasBattery,
                 onDismiss: { isShowingGlossary = false }
             )
+        }
+    }
+
+    /// One line per alert. Three or more share a line, so the tiles keep their place.
+    @ViewBuilder
+    private func alertRibbons(_ alerts: [AlertRecord]) -> some View {
+        if alerts.count > 2 {
+            StatusRibbon(
+                status: alerts.map(\.kind.severity).max() ?? .warning,
+                message: "\(alerts.count) alerts: \(alerts.map(\.kind.title).joined(separator: ", "))",
+                onDismiss: { alerts.forEach { coordinator.dismissAlert($0.kind) } }
+            )
+            .padding(.bottom, Instrument.Space.xs)
+        } else {
+            ForEach(alerts) { alert in
+                StatusRibbon(
+                    status: alert.kind.severity,
+                    message: alert.statusText(now: Date()),
+                    actionTitle: "Show",
+                    action: { selectCategory(alert.kind.category) },
+                    onDismiss: { coordinator.dismissAlert(alert.kind) }
+                )
+                .padding(.bottom, Instrument.Space.xs)
+            }
         }
     }
 

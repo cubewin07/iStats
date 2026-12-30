@@ -157,7 +157,7 @@ final class AlertCoordinatorTests: XCTestCase {
         let store = PreferencesStore(userDefaults: defaults)
         store.defaultAlertCooldownSeconds = 300.0 // 5 minutes
 
-        let coordinator = AlertCoordinator(preferencesStore: store)
+        let coordinator = AlertCoordinator(preferencesStore: store, metricsCoordinator: MetricsCoordinator(preferencesStore: store))
 
         let t0 = Date()
         XCTAssertTrue(coordinator.canTrigger(type: .cpuHigh, now: t0))
@@ -194,7 +194,7 @@ final class AlertCoordinatorTests: XCTestCase {
         store.setAlertRule(AlertRule(kind: .cpu, enabled: false, threshold: 50, sustainSeconds: 0))
 
         var dispatched: [(AlertCoordinator.AlertType, String, String)] = []
-        let coordinator = AlertCoordinator(preferencesStore: store) { type, title, body in
+        let coordinator = AlertCoordinator(preferencesStore: store, metricsCoordinator: MetricsCoordinator(preferencesStore: store)) { type, title, body in
             dispatched.append((type, title, body))
         }
 
@@ -213,7 +213,7 @@ final class AlertCoordinatorTests: XCTestCase {
         store.setAlertRule(AlertRule(kind: .cpu, enabled: true, threshold: 85, sustainSeconds: 15, cooldownSeconds: 60))
 
         var dispatched: [(AlertCoordinator.AlertType, String, String)] = []
-        let coordinator = AlertCoordinator(preferencesStore: store) { type, title, body in
+        let coordinator = AlertCoordinator(preferencesStore: store, metricsCoordinator: MetricsCoordinator(preferencesStore: store)) { type, title, body in
             dispatched.append((type, title, body))
         }
 
@@ -250,7 +250,7 @@ final class AlertCoordinatorTests: XCTestCase {
 
         let store = PreferencesStore(userDefaults: defaults)
         var dispatched: [AlertCoordinator.AlertType] = []
-        let coordinator = AlertCoordinator(preferencesStore: store) { type, _, _ in
+        let coordinator = AlertCoordinator(preferencesStore: store, metricsCoordinator: MetricsCoordinator(preferencesStore: store)) { type, _, _ in
             dispatched.append(type)
         }
 
@@ -291,7 +291,7 @@ final class AlertCoordinatorTests: XCTestCase {
         store.setAlertRule(AlertRule(kind: .temperature, enabled: true, threshold: 75, target: MetricSource.gpu.rawValue))
 
         var dispatched: [(AlertCoordinator.AlertType, String)] = []
-        let coordinator = AlertCoordinator(preferencesStore: store) { type, _, body in
+        let coordinator = AlertCoordinator(preferencesStore: store, metricsCoordinator: MetricsCoordinator(preferencesStore: store)) { type, _, body in
             dispatched.append((type, body))
         }
 
@@ -323,6 +323,129 @@ final class AlertCoordinatorTests: XCTestCase {
         XCTAssertEqual(dispatched.count, 2)
         XCTAssertEqual(dispatched.last?.0, .thermalHigh)
         XCTAssertTrue(dispatched.last?.1.contains("GPU") ?? false)
+    }
+
+    // MARK: - Watching and the Alert Log
+
+    private func makeStarted(
+        _ rules: [AlertRule]
+    ) -> (store: PreferencesStore, metrics: MetricsCoordinator, alerts: AlertCoordinator, fired: () -> [AlertCoordinator.AlertType]) {
+        let suite = "test.istats.alerts.watch.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let store = PreferencesStore(userDefaults: defaults)
+        store.notificationsEnabled = true
+        rules.forEach(store.setAlertRule)
+        let metrics = MetricsCoordinator(preferencesStore: store, lowPowerModeProvider: { false })
+        final class Box { var types: [AlertCoordinator.AlertType] = [] }
+        let box = Box()
+        let alerts = AlertCoordinator(preferencesStore: store, metricsCoordinator: metrics) { type, _, _ in box.types.append(type) }
+        alerts.start()
+        return (store, metrics, alerts, { box.types })
+    }
+
+    private func cpu(_ usage: Double) -> MetricReading {
+        .cpu(Sample(value: CPUSample(totalUsage: usage, perCore: [usage], user: usage, system: 0, idle: 100 - usage), timestamp: Date()))
+    }
+
+    func testOnlyCategoriesWithAnEnabledAlertAreObserved() {
+        let context = makeStarted([])
+        XCTAssertTrue(context.alerts.observedCategories.isEmpty)
+        context.store.updateAlertRule(.cpu) { $0.enabled = true }
+        context.store.updateAlertRule(.batteryLow) { $0.enabled = true }
+        XCTAssertEqual(context.alerts.observedCategories, [.cpu, .power])
+        context.store.setCategory(.cpu, isEnabled: false)
+        XCTAssertEqual(context.alerts.observedCategories, [.power])
+        context.store.isSamplingPaused = true
+        XCTAssertTrue(context.alerts.observedCategories.isEmpty)
+        context.store.isSamplingPaused = false
+        context.metrics.stop()
+        context.store.notificationsEnabled = false
+        XCTAssertTrue(context.alerts.observedCategories.isEmpty)
+    }
+
+    func testReadingsUpdateTheLogOnlyWhenAnAlertBeginsOrEnds() {
+        let context = makeStarted([AlertRule(kind: .cpu, enabled: true, threshold: 80)])
+        var changes = 0
+        let observer = context.metrics.$alertLog.dropFirst().sink { _ in changes += 1 }
+        defer { observer.cancel() }
+
+        for usage in [20.0, 95, 96, 97, 98] { context.metrics.handleReadings([cpu(usage)]) }
+        XCTAssertEqual(context.fired(), [.cpuHigh])
+        XCTAssertEqual(context.metrics.alertLog.visible.map(\.condition), ["CPU above 80%"])
+        XCTAssertEqual(changes, 1)
+
+        for usage in [40.0, 30, 20] { context.metrics.handleReadings([cpu(usage)]) }
+        XCTAssertTrue(context.metrics.alertLog.active.isEmpty)
+        XCTAssertEqual(context.metrics.alertLog.records.count, 1)
+        XCTAssertEqual(changes, 2)
+    }
+
+    func testBlockedBannersStillReachThePanel() {
+        let suite = "test.istats.alerts.blocked.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PreferencesStore(userDefaults: defaults)
+        store.notificationsEnabled = true
+        // Active in cooldown, so nothing is posted while the test runs.
+        store.setAlertRule(AlertRule(kind: .cpu, enabled: true, threshold: 80))
+        let metrics = MetricsCoordinator(preferencesStore: store, lowPowerModeProvider: { false })
+        let manager = NotificationManager()
+        XCTAssertFalse(manager.isAuthorized)
+        let alerts = AlertCoordinator(preferencesStore: store, metricsCoordinator: metrics, notificationManager: manager)
+        let now = Date()
+        alerts.recordAlertTrigger(type: .cpuHigh, now: now)
+        alerts.handleCPUSample(CPUSample(totalUsage: 95, perCore: [95], user: 95, system: 0, idle: 5), now: now)
+        XCTAssertEqual(metrics.alertLog.visible.map(\.kind), [.cpu])
+    }
+
+    func testAFailedReadingEndsTheAlertInsteadOfRepeatingTheOldValue() {
+        let context = makeStarted([AlertRule(kind: .cpu, enabled: true, threshold: 80)])
+        context.metrics.handleReadings([cpu(95)])
+        XCTAssertTrue(context.metrics.alertLog.isActive(.cpu))
+        context.metrics.handleReadings([.unavailable(category: .cpu, reason: "Denied", timestamp: Date())])
+        XCTAssertFalse(context.metrics.alertLog.isActive(.cpu))
+        context.metrics.handleReadings([cpu(95)])
+        XCTAssertTrue(context.metrics.alertLog.isActive(.cpu))
+        XCTAssertEqual(context.fired(), [.cpuHigh])
+    }
+
+    func testChangingTheLimitOrTurningOffEndsTheAlert() {
+        let context = makeStarted([AlertRule(kind: .cpu, enabled: true, threshold: 60)])
+        context.metrics.handleReadings([cpu(70)])
+        XCTAssertTrue(context.metrics.alertLog.isActive(.cpu))
+        // The repeat delay is timing only.
+        context.store.updateAlertRule(.cpu) { $0.cooldownSeconds = 900 }
+        XCTAssertTrue(context.metrics.alertLog.isActive(.cpu))
+        context.store.updateAlertRule(.cpu) { $0.threshold = 72 }
+        XCTAssertFalse(context.metrics.alertLog.isActive(.cpu))
+        context.metrics.handleReadings([cpu(71)])
+        XCTAssertFalse(context.metrics.alertLog.isActive(.cpu))
+        context.metrics.handleReadings([cpu(75)])
+        XCTAssertTrue(context.metrics.alertLog.isActive(.cpu))
+        context.store.notificationsEnabled = false
+        XCTAssertFalse(context.metrics.alertLog.isActive(.cpu))
+        XCTAssertEqual(context.fired(), [.cpuHigh])
+    }
+
+    func testUnpluggingEndsTheFullBatteryAlertWithoutRepeatingIt() {
+        let context = makeStarted([AlertRule(kind: .batteryFull, enabled: true)])
+        let t0 = Date()
+        func power(_ charge: Double, _ state: BatteryState, _ seconds: TimeInterval) {
+            context.alerts.handlePowerSample(
+                PowerSample(hasBattery: true, charge: charge, state: state), now: t0.addingTimeInterval(seconds)
+            )
+        }
+        power(100, .charged, 0)
+        XCTAssertTrue(context.metrics.alertLog.isActive(.batteryFull))
+        power(100, .discharging, 10)
+        XCTAssertFalse(context.metrics.alertLog.isActive(.batteryFull))
+        power(100, .charged, 1_000)
+        XCTAssertTrue(context.metrics.alertLog.isActive(.batteryFull))
+        XCTAssertEqual(context.fired(), [.batteryFull])
+        power(90, .discharging, 5_000)
+        power(100, .charged, 9_000)
+        XCTAssertEqual(context.fired(), [.batteryFull, .batteryFull])
     }
 
     // MARK: - Test Notification Dispatch

@@ -109,10 +109,12 @@ public struct PanelScaffold<Content: View>: View {
         let message: String
         let actionTitle: String
         let action: (() -> Void)?
+        var onDismiss: (() -> Void)?
     }
 
     /// Single source of truth for StatusRibbon visibility:
     /// - Paused sampling always shows a Resume ribbon.
+    /// - One of the user's own alerts comes next: they asked to be told.
     /// - Explicit ribbon action always shows.
     /// - Any message at `.warning` or above always shows with a real category action.
     internal var resolvedRibbon: ResolvedRibbon? {
@@ -122,6 +124,17 @@ public struct PanelScaffold<Content: View>: View {
                 message: "Sampling paused",
                 actionTitle: "Resume",
                 action: chrome.onTogglePause
+            )
+        }
+        if let alert = chrome.alerts.first(where: { $0.kind.category == destination.category }) {
+            let severity = alert.kind.severity
+            let title = PanelQuickAction.ribbon(for: category).title
+            return ResolvedRibbon(
+                status: severity.isQuiet ? severity : max(severity, chrome.status),
+                message: alert.statusText(now: Date()),
+                actionTitle: title,
+                action: categoryAction,
+                onDismiss: chrome.onDismissAlert.map { dismiss in { dismiss(alert.kind) } }
             )
         }
         guard let message = chrome.ribbon, !message.isEmpty else { return nil }
@@ -139,21 +152,25 @@ public struct PanelScaffold<Content: View>: View {
             return nil
         }
 
-        let quickAction = PanelQuickAction.ribbon(for: category)
-        let isPinnedSnapshot = effectiveIsPinned
-        let dest = destination
         return ResolvedRibbon(
             status: chrome.status,
             message: message,
-            actionTitle: quickAction.title,
-            action: {
-                PanelChromeActions.perform(
-                    quickAction,
-                    closeTransientIfUnpinned: !isPinnedSnapshot,
-                    destination: dest
-                )
-            }
+            actionTitle: PanelQuickAction.ribbon(for: category).title,
+            action: categoryAction
         )
+    }
+
+    private var categoryAction: () -> Void {
+        let quickAction = PanelQuickAction.ribbon(for: category)
+        let isPinnedSnapshot = effectiveIsPinned
+        let dest = destination
+        return {
+            PanelChromeActions.perform(
+                quickAction,
+                closeTransientIfUnpinned: !isPinnedSnapshot,
+                destination: dest
+            )
+        }
     }
 
     internal var shouldShowActionableRibbon: Bool {
@@ -197,6 +214,7 @@ public struct PanelScaffold<Content: View>: View {
                     hasBattery: chrome.hasBattery,
                     isPinned: effectiveIsPinned,
                     isPaused: chrome.isPaused,
+                    alerts: chrome.alerts,
                     onSelectDestination: { target in
                         selectDestination(target)
                     },
@@ -329,10 +347,11 @@ public struct PanelScaffold<Content: View>: View {
                         status: activeRibbon.status,
                         message: activeRibbon.message,
                         actionTitle: activeRibbon.actionTitle,
-                        action: activeRibbon.action
+                        action: activeRibbon.action,
+                        onDismiss: activeRibbon.onDismiss
                     )
                     .padding(.top, Instrument.Space.s)
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: activeRibbon.onDismiss == nil ? .combine : .contain)
                 }
             }
 

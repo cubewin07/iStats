@@ -1,27 +1,9 @@
 import SwiftUI
 import iStatsCore
 
-/// Reusable `AlertRule` editor used by both `NotificationsSettingsPage` (all rules)
-/// and `CategorySettingsView` (category-scoped rules).
-public struct AlertRuleEditorRow: View {
-    public let kind: AlertKind
-    @ObservedObject public var store: PreferencesStore
-    @ObservedObject public var coordinator: MetricsCoordinator
-    public let hasBattery: Bool
-    public let showTargetPicker: Bool
-
-    @ObservedObject private var notificationManager = NotificationManager.shared
-
-    public static let sustainOptions: [(label: String, seconds: TimeInterval)] = [
-        ("Immediately (0 s)", 0),
-        ("for at least 5 s", 5),
-        ("for at least 10 s", 10),
-        ("for at least 15 s", 15),
-        ("for at least 30 s", 30),
-        ("for at least 60 s", 60)
-    ]
-
-    public static let cooldownOptions: [(label: String, seconds: TimeInterval)] = [
+/// The choices for how long an alert waits before it repeats, plus `current` when it is not one of them.
+enum AlertCooldownChoices {
+    static let standard: [(label: String, seconds: TimeInterval)] = [
         ("30 seconds", 30),
         ("1 minute", 60),
         ("5 minutes", 300),
@@ -30,67 +12,39 @@ public struct AlertRuleEditorRow: View {
         ("1 hour", 3600)
     ]
 
-    public init(
-        kind: AlertKind,
-        store: PreferencesStore,
-        coordinator: MetricsCoordinator,
-        hasBattery: Bool = true,
-        showTargetPicker: Bool = true
-    ) {
-        self.kind = kind
-        self.store = store
-        self.coordinator = coordinator
-        self.hasBattery = hasBattery
-        self.showTargetPicker = showTargetPicker
+    static func including(_ current: TimeInterval?) -> [(label: String, seconds: TimeInterval)] {
+        guard let current, !standard.contains(where: { $0.seconds == current }) else { return standard }
+        let label = current < 60 ? "\(Int(current)) seconds" : "\(Int(current / 60)) minutes"
+        return (standard + [(label, current)]).sorted { $0.seconds < $1.seconds }
     }
+}
 
-    private var rule: AlertRule {
-        store.alertRule(for: kind)
-    }
+/// The value an alert watches, as it is now. Its own view, so a new reading redraws one line, not the page.
+private struct AlertLiveCaption: View {
+    let kind: AlertKind
+    @ObservedObject var store: PreferencesStore
+    @ObservedObject var coordinator: MetricsCoordinator
 
-    private var category: MetricCategory {
-        switch kind {
-        case .cpu: return .cpu
-        case .memory: return .memory
-        case .temperature: return .thermal
-        case .disk: return .disk
-        case .batteryLow, .batteryFull: return .power
+    private var rule: AlertRule { store.alertRule(for: kind) }
+
+    var body: some View {
+        if let alert = coordinator.alertLog.active.first(where: { $0.kind == kind }) {
+            let color = kind.severity.isQuiet ? Color.secondary : CategoryPalette.statusColor(for: kind.severity)
+            Label(
+                [reading, alert.statusText(now: Date())].compactMap { $0 }.joined(separator: " · "),
+                systemImage: kind.severity.symbolNameFilled
+            )
+            .labelStyle(.titleAndIcon)
+            .font(.caption)
+            .foregroundStyle(color)
+        } else if let reading {
+            Text(reading)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
-    private var title: String {
-        switch kind {
-        case .cpu: return "High CPU Usage"
-        case .memory: return "Memory Pressure"
-        case .temperature: return "High Temperature"
-        case .disk: return "Low Disk Space"
-        case .batteryLow: return "Low Battery"
-        case .batteryFull: return "Battery Fully Charged"
-        }
-    }
-
-    private var glossaryTerm: MetricTerm {
-        switch kind {
-        case .cpu: return .cpuUsage
-        case .memory: return .memoryPressure
-        case .temperature: return .thermalState
-        case .disk: return .diskSpace
-        case .batteryLow, .batteryFull: return .batteryCharge
-        }
-    }
-
-    private var badgeSymbol: String {
-        switch kind {
-        case .cpu, .memory, .temperature, .disk:
-            return category.identity.symbol(hasBattery: hasBattery)
-        case .batteryLow:
-            return category.identity.liveSymbol(LiveSymbolState(batteryChargePercent: 25), hasBattery: hasBattery)
-        case .batteryFull:
-            return category.identity.liveSymbol(LiveSymbolState(batteryChargePercent: 100, isCharging: true), hasBattery: hasBattery)
-        }
-    }
-
-    private var liveContextText: String? {
+    private var reading: String? {
         switch kind {
         case .cpu:
             guard let cpu = coordinator.latestCPU?.value else { return nil }
@@ -117,22 +71,73 @@ public struct AlertRuleEditorRow: View {
             return "\(Int(round(charge)))% now"
         }
     }
+}
+
+/// Reusable `AlertRule` editor used by both `NotificationsSettingsPage` (all rules)
+/// and `CategorySettingsView` (category-scoped rules).
+public struct AlertRuleEditorRow: View {
+    public let kind: AlertKind
+    @ObservedObject public var store: PreferencesStore
+    /// Not observed: only the live caption and the volume list follow the readings.
+    public let coordinator: MetricsCoordinator
+    public let hasBattery: Bool
+    public let showTargetPicker: Bool
+
+    public static let sustainOptions: [(label: String, seconds: TimeInterval)] = [
+        ("Any length", 0),
+        ("5 seconds", 5),
+        ("10 seconds", 10),
+        ("15 seconds", 15),
+        ("30 seconds", 30),
+        ("1 minute", 60)
+    ]
+
+    public init(
+        kind: AlertKind,
+        store: PreferencesStore,
+        coordinator: MetricsCoordinator,
+        hasBattery: Bool = true,
+        showTargetPicker: Bool = true
+    ) {
+        self.kind = kind
+        self.store = store
+        self.coordinator = coordinator
+        self.hasBattery = hasBattery
+        self.showTargetPicker = showTargetPicker
+    }
+
+    private var rule: AlertRule {
+        store.alertRule(for: kind)
+    }
+
+    private var category: MetricCategory { kind.category }
+    private var title: String { kind.title }
+
+    private var glossaryTerm: MetricTerm {
+        switch kind {
+        case .cpu: return .cpuUsage
+        case .memory: return .memoryPressure
+        case .temperature: return .thermalState
+        case .disk: return .diskSpace
+        case .batteryLow, .batteryFull: return .batteryCharge
+        }
+    }
+
+    private var badgeSymbol: String {
+        switch kind {
+        case .cpu, .memory, .temperature, .disk:
+            return category.identity.symbol(hasBattery: hasBattery)
+        case .batteryLow:
+            return category.identity.liveSymbol(LiveSymbolState(batteryChargePercent: 25), hasBattery: hasBattery)
+        case .batteryFull:
+            return category.identity.liveSymbol(LiveSymbolState(batteryChargePercent: 100, isCharging: true), hasBattery: hasBattery)
+        }
+    }
 
     private var sustainChoices: [(label: String, seconds: TimeInterval)] {
         var choices = Self.sustainOptions
         if !choices.contains(where: { $0.seconds == rule.sustainSeconds }) {
-            choices.append(("for at least \(Int(rule.sustainSeconds)) s", rule.sustainSeconds))
-            choices.sort { $0.seconds < $1.seconds }
-        }
-        return choices
-    }
-
-    private var cooldownChoices: [(label: String, seconds: TimeInterval)] {
-        var choices = Self.cooldownOptions
-        if !choices.contains(where: { $0.seconds == rule.cooldownSeconds }) {
-            let secs = Int(rule.cooldownSeconds)
-            let label = secs < 60 ? "\(secs) seconds" : "\(secs / 60) minutes"
-            choices.append((label, rule.cooldownSeconds))
+            choices.append(("\(Int(rule.sustainSeconds)) seconds", rule.sustainSeconds))
             choices.sort { $0.seconds < $1.seconds }
         }
         return choices
@@ -143,9 +148,7 @@ public struct AlertRuleEditorRow: View {
             get: { rule.enabled },
             set: { newValue in
                 store.updateAlertRule(kind) { $0.enabled = newValue }
-                if newValue && notificationManager.authorizationStatus == .notDetermined {
-                    Task { await notificationManager.requestAuthorization() }
-                }
+                if newValue { NotificationManager.shared.requestAuthorizationIfNeeded() }
             }
         )
     }
@@ -218,11 +221,7 @@ public struct AlertRuleEditorRow: View {
                             .font(.body.weight(.medium))
                         InfoButton(term: glossaryTerm)
                     }
-                    if let liveContextText {
-                        Text(liveContextText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    AlertLiveCaption(kind: kind, store: store, coordinator: coordinator)
                 }
 
                 Spacer()
@@ -255,7 +254,7 @@ public struct AlertRuleEditorRow: View {
                     }
 
                     if showTargetPicker && kind == .disk {
-                        diskVolumePicker
+                        DiskVolumePicker(store: store, coordinator: coordinator)
                     }
 
                     if showTargetPicker && kind == .temperature {
@@ -263,19 +262,19 @@ public struct AlertRuleEditorRow: View {
                     }
 
                     HStack(spacing: Instrument.Space.l) {
-                        Picker("Sustained", selection: sustainBinding) {
+                        Picker("Lasting", selection: sustainBinding) {
                             ForEach(sustainChoices, id: \.seconds) { option in
                                 Text(option.label).tag(option.seconds)
                             }
                         }
                         .accessibilityLabel("\(title) sustain duration")
 
-                        Picker("Cooldown", selection: cooldownBinding) {
-                            ForEach(cooldownChoices, id: \.seconds) { option in
+                        Picker("Repeat after", selection: cooldownBinding) {
+                            ForEach(AlertCooldownChoices.including(rule.cooldownSeconds), id: \.seconds) { option in
                                 Text(option.label).tag(option.seconds)
                             }
                         }
-                        .accessibilityLabel("\(title) cooldown")
+                        .accessibilityLabel("\(title) repeat delay")
                     }
                 }
                 .padding(.leading, 38)
@@ -300,12 +299,32 @@ public struct AlertRuleEditorRow: View {
         .padding(.vertical, 2)
     }
 
-    private var diskVolumePicker: some View {
+    private var thermalSourcePicker: some View {
+        let sources = MetricSource.allCases.filter { $0 != .battery || hasBattery }
+        return Picker("Sensor source", selection: Binding<String?>(
+            get: { rule.target },
+            set: { newTarget in store.updateAlertRule(.temperature) { $0.target = newTarget } }
+        )) {
+            Text("Peak System").tag(String?.none)
+            ForEach(sources.filter { $0 != .peak }) { source in
+                Text(source.displayName).tag(Optional(source.rawValue))
+            }
+        }
+        .accessibilityLabel("Temperature alert sensor source")
+    }
+}
+
+/// Follows the readings, so a drive that is plugged in appears in the list.
+private struct DiskVolumePicker: View {
+    @ObservedObject var store: PreferencesStore
+    @ObservedObject var coordinator: MetricsCoordinator
+
+    var body: some View {
         let volumes = coordinator.latestDisk?.value.volumes ?? []
-        let savedTarget = rule.target
+        let savedTarget = store.alertRule(for: .disk).target
 
         return Picker("Target volume", selection: Binding<String?>(
-            get: { rule.target },
+            get: { store.alertRule(for: .disk).target },
             set: { newTarget in store.updateAlertRule(.disk) { $0.target = newTarget } }
         )) {
             Text("Primary (/)").tag(String?.none)
@@ -321,20 +340,6 @@ public struct AlertRuleEditorRow: View {
             }
         }
         .accessibilityLabel("Disk alert volume")
-    }
-
-    private var thermalSourcePicker: some View {
-        let sources = MetricSource.allCases.filter { $0 != .battery || hasBattery }
-        return Picker("Sensor source", selection: Binding<String?>(
-            get: { rule.target },
-            set: { newTarget in store.updateAlertRule(.temperature) { $0.target = newTarget } }
-        )) {
-            Text("Peak System").tag(String?.none)
-            ForEach(sources.filter { $0 != .peak }) { source in
-                Text(source.displayName).tag(Optional(source.rawValue))
-            }
-        }
-        .accessibilityLabel("Temperature alert sensor source")
     }
 }
 

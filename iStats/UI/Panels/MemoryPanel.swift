@@ -132,9 +132,11 @@ public struct MemoryPanel: View {
                 hasBattery: coordinator.latestPower?.value.hasBattery ?? true,
                 refreshInterval: preferences.refreshInterval,
                 enabledCategories: preferences.enabledCategories,
+                alerts: coordinator.alertLog.visible,
                 onTogglePause: {
                     coordinator.toggleSamplingPaused()
                 },
+                onDismissAlert: { coordinator.dismissAlert($0) },
                 onPinToggle: {
                     PanelController.shared.togglePin(for: .memory)
                 }

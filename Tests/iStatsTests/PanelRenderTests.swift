@@ -43,6 +43,49 @@ final class PanelRenderTests: XCTestCase {
         }
     }
 
+    /// One, two and many alerts, in the panels and in Settings.
+    func testAlertsRender() throws {
+        let now = Date()
+        func raise(_ kinds: [AlertKind], on coordinator: MetricsCoordinator, _ preferences: PreferencesStore) {
+            for (index, kind) in kinds.enumerated() {
+                coordinator.activateAlert(
+                    kind, since: now.addingTimeInterval(Double(index - 4) * 200), isNewAlert: true,
+                    condition: preferences.alertRule(for: kind).conditionText(),
+                    detail: "Measured value when it was raised (threshold: 90%)."
+                )
+            }
+        }
+        for (name, kinds, appearance) in [
+            ("one", [AlertKind.disk], NSAppearance.Name.darkAqua),
+            ("two", [.cpu, .batteryFull], .aqua),
+            ("many", [.cpu, .memory, .temperature, .disk], .darkAqua),
+        ] {
+            let (preferences, coordinator) = makeContext(Variant(name: "alerts"))
+            raise(kinds, on: coordinator, preferences)
+            for destination in [PanelDestination.overview] + kinds.map({ .category($0.category) }) {
+                let view = PanelFactory.makePanelView(
+                    destination: destination, initialTab: .overview, coordinator: coordinator, preferences: preferences
+                )
+                .environmentObject(preferences)
+                .environmentObject(coordinator)
+                .background(Color(nsColor: .windowBackgroundColor))
+                _ = try render(view, appearance: appearance, name: "alerts-\(name)-\(destination.renderName)")
+            }
+        }
+
+        let (preferences, coordinator) = makeContext(Variant(name: "alerts-settings"))
+        preferences.notificationsEnabled = true
+        preferences.updateAlertRule(.cpu) { $0.enabled = true; $0.cooldownSeconds = 900 }
+        raise([.temperature, .cpu], on: coordinator, preferences)
+        coordinator.endAlert(.temperature, at: now)
+        let navigation = SettingsNavigationModel(store: preferences)
+        navigation.select(.notifications)
+        let view = SettingsView(store: preferences, coordinator: coordinator, navigation: navigation)
+            .frame(width: 920, height: 1_300)
+            .background(Color(nsColor: .windowBackgroundColor))
+        _ = try render(view, appearance: .darkAqua, name: "alerts-settings")
+    }
+
     /// The Battery panel in every charging state, dark and light.
     func testEveryBatteryStateRenders() throws {
         let states: [(name: String, sample: PowerSample, variant: PowerStateVariant)] = [
