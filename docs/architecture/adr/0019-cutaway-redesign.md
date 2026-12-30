@@ -1,6 +1,6 @@
 # ADR 0019 — Cutaway Redesign
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-30
 **Amends:** [ADR 0009](0009-instrument-design-language-and-glass-panels.md) (glass, type), [ADR 0011](0011-native-premium-redesign.md) (native-first Settings, header strip and footer, panel width, tabs), [ADR 0016](0016-signature-visuals.md) (signature visuals, reading apps only while a panel is open).
 **Preserves:** ADRs [0002](0002-threading-and-scheduling-model.md), [0004](0004-privilege-and-fan-control.md), [0006](0006-telemetry-privacy-no-persistence.md), [0017](0017-production-behavior.md) and [0018](0018-live-alerts.md).
