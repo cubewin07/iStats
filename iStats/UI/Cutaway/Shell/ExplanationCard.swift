@@ -22,7 +22,7 @@ struct ExplainButton: View {
     var body: some View {
         let title = MetricGlossary.entry(for: term).title
         Button { explain(term) } label: {
-            Image(systemName: "info.circle").font(Cutaway.Typography.infoIcon.font).foregroundStyle(color).opacity(0.62)
+            PartIcon.info.view(.info).foregroundStyle(color).opacity(0.62)
                 .frame(width: 18, height: 18).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -48,7 +48,7 @@ struct ExplanationCard: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: close) {
-                Image(systemName: "xmark").font(Cutaway.Typography.infoIcon.font).foregroundStyle(white)
+                PartIcon.cross.view(.header).foregroundStyle(white)
                     .frame(width: 24, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -97,7 +97,7 @@ struct PanelHelp: View {
                 PillButton(title: "Done", fill: colors.button, text: colors.buttonText, action: close)
             }
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(Cutaway.Typography.infoIcon.font).accessibilityHidden(true)
+                PartIcon.search.view(.search)
                 TextField("Search all explanations", text: $query)
                     .textFieldStyle(.plain).font(Cutaway.Typography.body.font).focused($isSearching)
                     .accessibilityLabel("Search all explanations")
