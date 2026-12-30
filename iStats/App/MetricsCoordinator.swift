@@ -80,6 +80,10 @@ public final class MetricsCoordinator: ObservableObject {
     public var fanCurve: FanCurve { fanCurveFeed.curve }
     private var fanCurveFeed = FanCurveFeed()
 
+    /// The highest download speed since iStats started, for `ConnectionFitness` (in-memory only; ADR 0006).
+    /// Not published: it changes only together with `latestNetwork`.
+    public private(set) var fastestDownload = FastestDownload()
+
     /// Which Mac this is. Read once at launch; nil until then.
     /// Not published: it is there long before a panel opens, and closed panels publish nothing extra.
     public private(set) var machine: Machine?
@@ -516,7 +520,11 @@ public final class MetricsCoordinator: ObservableObject {
         case .memory:
             self.latestMemory = store.latestMemory()
         case .network:
-            self.latestNetwork = store.latestNetwork()
+            let network = store.latestNetwork()
+            if let network, network.availability.isAvailable {
+                fastestDownload.record(network.value, at: network.timestamp)
+            }
+            self.latestNetwork = network
         case .disk:
             self.latestDisk = store.latestDisk()
         case .power:

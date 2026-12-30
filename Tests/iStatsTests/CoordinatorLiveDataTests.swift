@@ -81,4 +81,46 @@ final class CoordinatorLiveDataTests: XCTestCase {
         blind.handleReadings([.thermal(Sample(value: ThermalSample(pressure: .nominal), timestamp: time(0))), fan([2_000], at: 0)])
         XCTAssertEqual(blind.fanCurve, FanCurve())
     }
+
+    // MARK: - Download
+
+    private func network(_ total: UInt64, at seconds: TimeInterval) -> MetricReading {
+        .network(Sample(value: NetworkSample(interfaces: [
+            InterfaceThroughput(interfaceName: "en0", bytesInPerSec: 0, bytesOutPerSec: 0, totalBytesIn: total, totalBytesOut: 0)
+        ], primaryInterface: "en0"), timestamp: time(seconds)))
+    }
+
+    func testFastestDownloadReachesTheConnectionVerdict() throws {
+        let coordinator = try makeCoordinator()
+        func video() -> ConnectionFitness.Verdict {
+            ConnectionFitness(latencyMs: 10, lossPercent: 0, jitterMs: 1,
+                              fastestDownload: coordinator.fastestDownload.bytesPerSecond).video4K
+        }
+        coordinator.handleReadings([network(0, at: 0)])
+        XCTAssertEqual(video(), .notSeenYet)
+        coordinator.handleReadings([network(9_000_000_000, at: 3_600)])
+        XCTAssertEqual(video(), .notSeenYet, "the first reading after sleep does not count")
+        coordinator.handleReadings([network(9_008_000_000, at: 3_602)])
+        coordinator.handleReadings([network(9_008_000_000, at: 3_604)])
+        XCTAssertEqual(coordinator.fastestDownload.bytesPerSecond, 4_000_000)
+        XCTAssertEqual(video(), .good)
+    }
+
+    // MARK: - Cost
+
+    /// Every view that watches the coordinator updates once per change, so there may be no more than before.
+    func testNothingExtraIsPublished() throws {
+        let coordinator = try makeCoordinator()
+        func round(_ seconds: TimeInterval) -> [MetricReading] {
+            [power(-5, at: seconds), thermal(60, at: seconds), fan([2_000], at: seconds), network(UInt64(seconds) * 1_000, at: seconds)]
+        }
+        coordinator.handleReadings(round(0))
+        var changes = 0
+        let watcher = coordinator.objectWillChange.sink { changes += 1 }
+        coordinator.handleReadings(round(6))
+        XCTAssertEqual(changes, 4, "one for each latest reading")
+        withExtendedLifetime(watcher) {}
+        XCTAssertNotNil(coordinator.fastestDownload.bytesPerSecond)
+        XCTAssertNotNil(coordinator.fanCurve.seenRange)
+    }
 }
