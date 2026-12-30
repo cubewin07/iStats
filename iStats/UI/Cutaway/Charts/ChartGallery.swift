@@ -33,13 +33,19 @@ struct ChartGalleryCase: Identifiable {
         }
     }
 
-    static var all: [ChartGalleryCase] { minuteAreas + others }
+    static var all: [ChartGalleryCase] { minuteAreas + others + histories }
 
     /// On the card and the light of its panel.
     func view(_ readings: Readings = .all, scrub: ChartScrub = ChartScrub()) -> some View {
         ZStack(alignment: .topLeading) {
             Cutaway.colors(for: destination).base
-            CardGround(destination: destination, radius: 24).padding(-24)
+            // History brings its own cards, and lies on the light of its panel.
+            if size.width == Cutaway.Size.panelWidth, let board {
+                LayeredPicture(art: PanelLightArt(destination: destination), size: PanelLightArt.size, ground: .clear) { EmptyView() }
+                    .offset(y: -board.origin.y)
+            } else {
+                CardGround(destination: destination, radius: 24).padding(-24)
+            }
             chart(readings, scrub)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -217,6 +223,83 @@ extension ChartGalleryCase {
                         + (readings == .one ? [.init(name: "Used", value: 24.9, ink: .accent)] : []),
                     format: { "\($0) GB" }).padding(6))
             },
+        ]
+    }
+}
+
+extension ChartGalleryCase {
+    /// The History boards, on 15 minutes (`hist` in `lib.js` and its calls in `part1.js` to `part4.js`).
+    static var histories: [ChartGalleryCase] {
+        typealias Line = (name: String, ink: ChartInk, seed: Int, base: Double, amplitude: Double, end: Double, maximum: Double, factor: Double, unit: HistoryUnit)
+        func item(_ category: MetricCategory, _ board: String, y: CGFloat, height: CGFloat = 408, _ layout: HistoryReading.Layout, _ first: Line, _ second: Line? = nil) -> ChartGalleryCase {
+            let destination = PanelDestination.category(category)
+            func channel(_ line: Line, isSecond: Bool) -> (Readings) -> HistoryReading.Channel {
+                let values = isSecond
+                    ? ChartReadings.series(line.seed + 60, 60, line.base, line.amplitude, line.end)
+                    : ChartReadings.series(line.seed + 14, 60, line.base * 0.94, line.amplitude * 1.24, line.end)
+                let points = ChartReadings.points(values.map { min(line.maximum * 0.97, $0) * line.factor }, seconds: 900)
+                return { .init(name: line.name, ink: line.ink, points: $0(points), breaks: [], maximum: line.maximum * line.factor, unit: line.unit) }
+            }
+            let channels = [channel(first, isSecond: false)] + (second.map { [channel($0, isSecond: true)] } ?? [])
+            return ChartGalleryCase(
+                name: "History-\(category.rawValue)", destination: destination, size: CGSize(width: 420, height: height),
+                board: (board + "-History", CGPoint(x: 0, y: y))
+            ) { readings, scrub in
+                let reading = HistoryReading(
+                    layout: layout, channels: channels.map { $0(readings) }, range: .fifteenMinutes, end: ChartReadings.end, longestGap: 90)
+                return AnyView(VStack(spacing: 10) {
+                    HistoryRangePicker(destination: destination, selected: .fifteenMinutes, select: { _ in })
+                    HistoryCard(destination: destination, reading: reading, scrub: scrub)
+                }
+                .padding(EdgeInsets(top: 10, leading: 14, bottom: 0, trailing: 14)))
+            }
+        }
+        /// Without a board: readings that jump, as real ones do, with a pause and a late start.
+        func live(_ name: String, pointer: TimeInterval? = nil, isPaused: Bool = false) -> ChartGalleryCase {
+            let destination = PanelDestination.category(.cpu)
+            return ChartGalleryCase(name: "History-" + name, destination: destination, size: CGSize(width: 420, height: 408), board: nil) { readings, scrub in
+                func channel(_ name: String, _ ink: ChartInk, _ seed: Int, _ base: Double) -> HistoryReading.Channel {
+                    let next = ChartReadings.random(seed)
+                    let points = readings((0...800).map { second in
+                        ChartPoint(
+                            timestamp: ChartReadings.end - 800 + Double(second),
+                            value: min(100, base * (0.5 + next()) + (next() > 0.97 ? base * 2.5 : 0)))
+                    }.filter { !(300..<420).contains($0.timestamp - ChartReadings.end + 800) })
+                    return .init(name: name, ink: ink, points: points, breaks: HistorySeries.breaks(in: points, interval: 1), maximum: 100, unit: .percent)
+                }
+                let reading = HistoryReading(
+                    layout: .together, channels: [channel("Apps", .accent, 5, 24), channel("macOS", .second, 6, 9)], range: .fifteenMinutes,
+                    end: ChartReadings.end, longestGap: 90)
+                if let pointer { scrub.change { $0.point(at: ChartReadings.end - pointer, on: "history", points: reading.points(0), longestGap: 90) } }
+                return AnyView(VStack(spacing: 10) {
+                    HistoryRangePicker(destination: destination, selected: .fifteenMinutes, select: { _ in })
+                    HistoryCard(destination: destination, reading: reading, scrub: scrub)
+                }
+                .padding(EdgeInsets(top: 10, leading: 14, bottom: 0, trailing: 14))
+                .environment(\.isChartPaused, isPaused))
+            }
+        }
+        let gigabyte = 1_073_741_824.0, megabyte = 1e6
+        return [
+            live("live-pointer", pointer: 240), live("live-paused", isPaused: true),
+            item(.cpu, "A-CPU", y: 160, .together, ("Apps", .accent, 11, 36, 26, 24, 100, 1, .percent), ("macOS", .second, 11, 11, 8, 10, 100, 1, .percent)),
+            item(.memory, "A-Memory", y: 160, .together, ("In use", .accent, 23, 22, 5, 23.4, 36, gigabyte, .memory)),
+            item(.gpu, "A-GPU", y: 160, .together, ("GPU", .accent, 31, 20, 26, 22, 100, 1, .percent)),
+            item(
+                .thermal, "A-Temperature", y: 160, .together, ("CPU", .accent, 41, 54, 14, 58, 105, 1, .temperature(.celsius)),
+                ("GPU", .second, 41, 47, 10, 51, 105, 1, .temperature(.celsius))),
+            item(
+                .fan, "A-Fans", y: 160, height: 436, .split, ("Fans", .accent, 51, 2400, 520, 2490, 6000, 1, .speed),
+                ("CPU heat", .second, 51, 54, 12, 58, 105, 1, .temperature(.celsius))),
+            item(
+                .network, "A-Network", y: 168, .mirrored, ("Down", .accent, 61, 8, 9, 12.4, 30, megabyte, .traffic(arrow: "↓", .bytesPerSecond, .si)),
+                ("Up", .upload, 61, 1.6, 2, 1.8, 10, megabyte, .traffic(arrow: "↑", .bytesPerSecond, .si))),
+            item(
+                .disk, "A-Disk", y: 210, .mirrored, ("Read", .accent, 71, 50, 70, 84, 260, megabyte, .drive(.si)),
+                ("Write", .second, 71, 24, 36, 22, 260, megabyte, .drive(.si))),
+            item(
+                .power, "A-Battery", y: 160, height: 436, .split, ("Power", .accent, 81, 14.2, 9, 14.2, 45, 1, .watts),
+                ("Charge", .second, 81, 82, 2, 78, 100, 1, .percent)),
         ]
     }
 }

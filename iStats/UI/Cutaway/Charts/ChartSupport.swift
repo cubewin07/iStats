@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import iStatsCore
 
@@ -130,7 +131,8 @@ extension Painter {
                 if !box.isNull {
                     self.fill(
                         all, [(0, color.withAlpha(fill)), (1, color.withAlpha(bottom))],
-                        from: CGPoint(x: 0, y: plot.isUpsideDown ? box.maxY : box.minY), to: CGPoint(x: 0, y: plot.base))
+                        // Below a middle line it is strongest at that line, as on the boards.
+                        from: CGPoint(x: 0, y: box.minY), to: CGPoint(x: 0, y: plot.isUpsideDown ? box.maxY : plot.base))
                 }
             }
             for run in curve.runs {
@@ -197,61 +199,55 @@ struct ChartPointer: View {
     let destination: PanelDestination
     let size: CGSize
     let plot: ChartPlot
-    /// What the pointer snaps to, oldest first.
-    let points: [ChartPoint]
+    /// What the pointer snaps to, oldest first: the readings on the chart.
+    private let reachable: [ChartPoint]
     let longestGap: TimeInterval
     /// Such as "CPU over the last minute, from 12% to 40%".
     let summary: String
     /// The reading at a moment, or now.
     let spoken: (TimeInterval?) -> String
-    var lineStrength = 0.5
+    let lineStrength: Double
+    /// The moment to show without a pointer. Left out, there is then no line.
+    let resting: TimeInterval?
     let dots: (TimeInterval) -> [Dot]
-    @ObservedObject var scrub: ChartScrub
+    /// Not observed: only the `ChartPointerView` follows it.
+    let scrub: ChartScrub
     @Environment(\.isChartPaused) private var isPaused
+    @Environment(\.colorScheme) private var colorScheme
 
-    private var reachable: [ChartPoint] { points.filter { plot.contains($0.timestamp) } }
+    init(
+        chart: String, destination: PanelDestination, size: CGSize, plot: ChartPlot, points: [ChartPoint], longestGap: TimeInterval, summary: String,
+        spoken: @escaping (TimeInterval?) -> String, lineStrength: Double = 0.5, resting: TimeInterval? = nil,
+        dots: @escaping (TimeInterval) -> [Dot], scrub: ChartScrub
+    ) {
+        self.chart = chart
+        self.destination = destination
+        self.size = size
+        self.plot = plot
+        // Here and not in `body`, which runs at every move of the pointer.
+        reachable = points.filter { plot.contains($0.timestamp) && $0.value.isFinite }
+        self.longestGap = longestGap
+        self.summary = summary
+        self.spoken = spoken
+        self.lineStrength = lineStrength
+        self.resting = resting
+        self.dots = dots
+        self.scrub = scrub
+    }
 
     var body: some View {
-        let moment = scrub.model.moment.flatMap { plot.contains($0) ? $0 : nil }
-        ZStack(alignment: .topLeading) {
-            if let moment {
-                let x = plot.x(moment)
-                Rectangle().fill(ChartInk.text.color(for: destination, isPaused: false).opacity(lineStrength))
-                    .frame(width: 1, height: size.height).offset(x: x - 0.5)
-                ForEach(Array(dots(moment).enumerated()), id: \.offset) { _, dot in
-                    ScrubDot(
-                        color: dot.ink.color(for: destination, isPaused: isPaused), edge: ChartInk.card.color(for: destination, isPaused: false),
-                        radius: 4)
-                        .position(x: x, y: dot.y)
-                }
-            }
-            ChartPointerSurface(chart: chart, plot: plot, points: reachable, longestGap: longestGap, scrub: scrub)
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
-        .accessibilityValue(spoken(moment))
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: scrub.change { $0.step(by: 1, on: chart, points: reachable) }
-            case .decrement: scrub.change { $0.step(by: -1, on: chart, points: reachable) }
-            @unknown default: break
-            }
-        }
+        ChartPointerSurface(target: .init(
+            chart: chart, plot: plot, points: reachable, longestGap: longestGap, resting: resting, scrub: scrub, destination: destination,
+            isPaused: isPaused, isDark: colorScheme == .dark, lineStrength: lineStrength, dots: dots, summary: summary, spoken: spoken))
+            .frame(width: size.width, height: size.height)
     }
 }
 
 private struct ChartPointerSurface: NSViewRepresentable {
-    let chart: String
-    let plot: ChartPlot
-    let points: [ChartPoint]
-    let longestGap: TimeInterval
-    let scrub: ChartScrub
+    let target: ChartPointerView.Target
 
     func makeNSView(context: Context) -> ChartPointerView { ChartPointerView() }
-    func updateNSView(_ view: ChartPointerView, context: Context) {
-        view.target = .init(chart: chart, plot: plot, points: points, longestGap: longestGap, scrub: scrub)
-    }
+    func updateNSView(_ view: ChartPointerView, context: Context) { view.target = target }
     static func dismantleNSView(_ view: ChartPointerView, coordinator: ()) { view.leave() }
 }
 
@@ -263,14 +259,112 @@ final class ChartPointerView: NSView {
         let plot: ChartPlot
         let points: [ChartPoint]
         let longestGap: TimeInterval
+        var resting: TimeInterval?
         let scrub: ChartScrub
+        var destination = PanelDestination.overview
+        var isPaused = false
+        var isDark = false
+        var lineStrength = 0.5
+        var dots: (TimeInterval) -> [ChartPointer.Dot] = { _ in [] }
+        var summary = ""
+        var spoken: (TimeInterval?) -> String = { _ in "" }
+
+        /// The moment to show, if it is on this chart.
+        func moment(_ model: ScrubModel) -> TimeInterval? { (model.moment ?? resting).flatMap { plot.contains($0) ? $0 : nil } }
+
+        /// Goes on from the moment on show.
+        @MainActor
+        func step(by count: Int) {
+            scrub.change {
+                if $0.isNow, let resting { $0.point(at: resting, on: chart, points: points, longestGap: longestGap) }
+                $0.step(by: count, on: chart, points: points)
+            }
+        }
     }
 
-    var target: Target?
+    var target: Target? {
+        didSet {
+            if target?.scrub !== oldValue?.scrub {
+                following = target?.scrub.$model.dropFirst().sink { [weak self] model in
+                    MainActor.assumeIsolated { self?.place(model) }
+                }
+            }
+            if let target { place(target.scrub.model) }
+        }
+    }
+    private var following: AnyCancellable?
+    private let line = CALayer()
+    private var dots: [CALayer] = []
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
-    override func isAccessibilityElement() -> Bool { false }
+
+    // MARK: Line and dots
+
+    // Layers, placed at once: SwiftUI, and a call for `layout`, would measure the whole panel again at every move.
+    override func layout() {
+        super.layout()
+        if let target { place(target.scrub.model) }
+    }
+
+    /// - Parameter model: The new one, which is announced before it is stored.
+    private func place(_ model: ScrubModel) {
+        guard let layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let moment = target?.moment(model), shown = target.flatMap { target in moment.map(target.dots) } ?? []
+        while dots.count < shown.count {
+            let dot = CALayer()
+            layer.addSublayer(dot)
+            dots.append(dot)
+        }
+        for (index, dot) in dots.enumerated() { dot.isHidden = index >= shown.count }
+        line.isHidden = moment == nil
+        guard let target, let moment else { return }
+        if line.superlayer == nil { layer.insertSublayer(line, at: 0) }
+        func color(_ ink: ChartInk, isPaused: Bool = false) -> CGColor { ink.color(for: target.destination, dark: target.isDark, isPaused: isPaused).cgColor }
+        let x = target.plot.x(moment)
+        line.frame = CGRect(x: x - 0.5, y: 0, width: 1, height: bounds.height)
+        line.backgroundColor = color(.text).copy(alpha: target.lineStrength)
+        for (dot, value) in zip(dots, shown) {
+            // As `ScrubDot`: the edge lies half outside.
+            dot.bounds = CGRect(x: 0, y: 0, width: 10, height: 10)
+            dot.position = CGPoint(x: x, y: value.y)
+            dot.cornerRadius = 5
+            dot.borderWidth = 2
+            dot.borderColor = color(.card)
+            dot.backgroundColor = color(value.ink, isPaused: target.isPaused)
+        }
+    }
+
+    // MARK: VoiceOver
+
+    // Asked only when something reads the screen, so a move of the pointer writes no sentence.
+    override func isAccessibilityElement() -> Bool { target?.summary.isEmpty == false }
+    override func accessibilityRole() -> NSAccessibility.Role? { .slider }
+    override func accessibilityLabel() -> String? { target?.summary }
+    override func accessibilityValue() -> Any? { target.map { $0.spoken($0.moment($0.scrub.model)) } }
+    override func accessibilityPerformIncrement() -> Bool { speakAfterStep(1) }
+    override func accessibilityPerformDecrement() -> Bool { speakAfterStep(-1) }
+
+    private func speakAfterStep(_ count: Int) -> Bool {
+        guard let target else { return false }
+        target.step(by: count)
+        NSAccessibility.post(element: self, notification: .valueChanged)
+        return true
+    }
+
+    // MARK: Pointer and keys
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -293,9 +387,8 @@ final class ChartPointerView: NSView {
 
     func point(atX x: CGFloat) {
         guard let target else { return }
-        target.scrub.change {
-            $0.point(at: target.plot.time(atX: x), on: target.chart, points: target.points, longestGap: target.longestGap)
-        }
+        let time = target.plot.time(atX: x), near = HistorySeries.near(time, in: target.points)
+        target.scrub.change { $0.point(at: time, on: target.chart, points: near, longestGap: target.longestGap) }
     }
 
     func leave() {
@@ -312,7 +405,8 @@ final class ChartPointerView: NSView {
         default: return super.keyDown(with: event)
         }
         guard let target, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return super.keyDown(with: event) }
-        target.scrub.change { $0.step(by: steps, on: target.chart, points: target.points) }
+        target.step(by: steps)
+        NSAccessibility.post(element: self, notification: .valueChanged)
     }
 
     override func resignFirstResponder() -> Bool {
@@ -335,12 +429,22 @@ struct ChartCaption: View {
     var now = "Now"
     /// Charts whose number line says the moment keep their caption as it is.
     var followsPointer = true
-    @ObservedObject var scrub: ChartScrub
+    let scrub: ChartScrub
 
     var body: some View {
+        // Watching costs the whole panel an update at every move, so only those that follow do.
+        if followsPointer { Following(caption: self, scrub: scrub) } else { line(nil) }
+    }
+
+    private struct Following: View {
+        let caption: ChartCaption
+        @ObservedObject var scrub: ChartScrub
+        var body: some View { caption.line(scrub.model.moment.flatMap { caption.plot.contains($0) ? $0 : nil }) }
+    }
+
+    private func line(_ moment: TimeInterval?) -> some View {
         let colors = Cutaway.colors(for: destination)
-        let moment = followsPointer ? scrub.model.moment.flatMap { plot.contains($0) ? $0 : nil } : nil
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             Text(start).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
             Spacer(minLength: 8)
             Text(moment.map { ChartText.ago(plot.end - $0) } ?? now)
@@ -352,16 +456,114 @@ struct ChartCaption: View {
     }
 }
 
+/// Numbers that follow the pointer, side by side on one baseline.
+///
+/// AppKit draws them, because each change of a SwiftUI view updates the whole panel: with 60 moves a second that alone took more than 10% of a core.
+/// VoiceOver does not find them, so their chart must say the same.
+struct ChartNumbers: NSViewRepresentable {
+    struct Part: Equatable {
+        let text: String
+        let style: Cutaway.Typography.Style
+        let isQuiet: Bool
+
+        static func == (one: Part, other: Part) -> Bool {
+            one.text == other.text && one.isQuiet == other.isQuiet && one.style.size == other.style.size && one.style.weight == other.style.weight
+        }
+    }
+
+    let destination: PanelDestination
+    let spacing: CGFloat
+    /// For the moment under the pointer, or nil without one.
+    let parts: (TimeInterval?) -> [Part]
+    let scrub: ChartScrub
+
+    func makeNSView(context: Context) -> ChartNumbersView { ChartNumbersView() }
+    func updateNSView(_ view: ChartNumbersView, context: Context) {
+        let skin = CutawayPalette.Skin(for: destination, dark: context.environment.colorScheme == .dark)
+        view.follow(scrub, spacing: spacing, text: skin.text, quiet: skin.secondTextOnCard, parts: parts)
+    }
+}
+
+final class ChartNumbersView: NSView {
+    private var parts: [ChartNumbers.Part] = []
+    private var makeParts: (TimeInterval?) -> [ChartNumbers.Part] = { _ in [] }
+    private var colors: [iStatsCore.RGBColor] = []
+    private var spacing: CGFloat = 0
+    private weak var scrub: ChartScrub?
+    private var following: AnyCancellable?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+    var text: String { parts.map(\.text).joined(separator: " ") }
+
+    func follow(
+        _ scrub: ChartScrub, spacing: CGFloat, text: iStatsCore.RGBColor, quiet: iStatsCore.RGBColor, parts: @escaping (TimeInterval?) -> [ChartNumbers.Part]
+    ) {
+        makeParts = parts
+        self.spacing = spacing
+        if colors != [text, quiet] {
+            colors = [text, quiet]
+            needsDisplay = true
+        }
+        if scrub !== self.scrub {
+            self.scrub = scrub
+            following = scrub.$model.dropFirst().sink { [weak self] model in MainActor.assumeIsolated { self?.show(model) } }
+        }
+        show(scrub.model)
+    }
+
+    private func show(_ model: ScrubModel) {
+        let next = makeParts(model.moment)
+        guard next != parts else { return }
+        parts = next
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard colors.count == 2, let context = NSGraphicsContext.current?.cgContext else { return }
+        let words = parts.map { part in
+            NSAttributedString(string: part.text, attributes: [
+                .font: part.style.nsFont, .kern: part.style.tracking,
+                .foregroundColor: NSColor(cgColor: colors[part.isQuiet ? 1 : 0].cgColor) ?? .labelColor,
+            ])
+        }
+        let widths = words.map { $0.size().width }
+        let width = widths.reduce(0, +) + spacing * CGFloat(max(0, words.count - 1))
+        // Long readings shrink together.
+        let scale = width > bounds.width ? bounds.width / width : 1
+        context.saveGState()
+        context.scaleBy(x: scale, y: scale)
+        let first = parts.first?.style.nsFont ?? .systemFont(ofSize: 0)
+        let baseline = bounds.height / scale / 2 + (first.ascender + first.descender) / 2
+        var x: CGFloat = 0
+        for (index, word) in words.enumerated() {
+            word.draw(at: CGPoint(x: x, y: baseline - parts[index].style.nsFont.ascender))
+            x += widths[index] + spacing
+        }
+        context.restoreGState()
+    }
+}
+
 // MARK: - Words
 
 enum ChartText {
-    /// "35 s ago", "4 min ago", "3 h 10 min ago".
+    /// "35 s ago", "4 min ago", "3 h 10 m ago".
     static func ago(_ seconds: TimeInterval) -> String {
         let seconds = Int(max(0, seconds).rounded())
         if seconds < 60 { return "\(seconds) s ago" }
         let minutes = Int((Double(seconds) / 60).rounded())
         if minutes < 60 { return "\(minutes) min ago" }
-        return minutes % 60 == 0 ? "\(minutes / 60) h ago" : "\(minutes / 60) h \(minutes % 60) min ago"
+        return minutes % 60 == 0 ? "\(minutes / 60) h ago" : "\(minutes / 60) h \(minutes % 60) m ago"
     }
 
     /// The whole chart in one sentence.
@@ -378,5 +580,15 @@ enum ChartText {
         if let moment { model.point(at: moment, on: "", points: points, longestGap: longestGap) }
         let value = model.reading(in: points, longestGap: longestGap).map { format($0.value) } ?? "nothing recorded"
         return moment.map { "\(ago(end - $0)), \(value)" } ?? "now \(value)"
+    }
+}
+
+private extension Cutaway.Typography.Style {
+    /// The same font for text that AppKit draws.
+    var nsFont: NSFont {
+        let weight: NSFont.Weight = self.weight == .regular ? .regular : self.weight == .medium ? .medium : .semibold
+        let font = isTabular ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
+        guard design == .rounded, let rounded = font.fontDescriptor.withDesign(.rounded) else { return font }
+        return NSFont(descriptor: rounded, size: size) ?? font
     }
 }
