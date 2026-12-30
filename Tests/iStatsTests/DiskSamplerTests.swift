@@ -3,6 +3,14 @@ import Darwin
 @testable import iStatsCore
 @testable import iStats
 
+/// Collects what `MissingReadingLog` would write.
+final class LogLines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+    var all: [String] { lock.withLock { lines } }
+    func add(_ line: String) { lock.withLock { lines.append(line) } }
+}
+
 final class DiskSamplerTests: XCTestCase {
 
     // MARK: - Mocks
@@ -287,5 +295,138 @@ final class DiskSamplerTests: XCTestCase {
         XCTAssertEqual(name(after: 0), "Backup 1")
         XCTAssertEqual(name(after: 59), "Backup 1")
         XCTAssertEqual(name(after: 61), "Backup 2")
+    }
+
+    // MARK: - Purgeable space (Task 10.7)
+
+    private final class PurgeableProvider: DiskInfoProvider, @unchecked Sendable {
+        private let lock = NSLock()
+        private var _lookUps = 0
+        var lookUps: Int { lock.withLock { _lookUps } }
+        let bytes: UInt64?
+
+        init(bytes: UInt64?) { self.bytes = bytes }
+
+        func mountedVolumes() throws -> [VolumeCapacity] {
+            [VolumeCapacity(name: "Macintosh HD", mountPoint: "/", total: 1_000, used: 700, free: 300),
+             VolumeCapacity(name: "Server", mountPoint: "/Volumes/Server", total: 1_000, used: 400, free: 600)]
+        }
+        func diskIOCounters() throws -> RawDiskIOCounters? { nil }
+        func mountPointsWithPurgeableSpace() -> Set<String> { ["/"] }
+        func purgeableBytes(mountPoint: String) -> UInt64? {
+            lock.withLock { _lookUps += 1 }
+            return bytes
+        }
+    }
+
+    private func refresh(_ cache: PurgeableSpaceCache, at date: Date) {
+        let done = expectation(description: "read")
+        cache.refresh(at: date) { done.fulfill() }
+        wait(for: [done], timeout: 5)
+    }
+
+    func testUsedPurgeableAndFreeAddUpToTheTotal() {
+        let volume = VolumeCapacity(name: "A", mountPoint: "/", total: 1_000, used: 700, free: 300, purgeable: 50)
+        XCTAssertEqual(volume.usedWithoutPurgeable, 650)
+        XCTAssertEqual(volume.usedWithoutPurgeable + volume.purgeable! + volume.free, volume.total)
+        XCTAssertEqual(volume.used, 700, "alerts and the menu bar keep today's meaning")
+
+        let tooMuch = volume.with(purgeable: 9_000)
+        XCTAssertEqual(tooMuch.usedWithoutPurgeable + tooMuch.purgeable! + tooMuch.free, tooMuch.total)
+
+        let unknown = volume.with(purgeable: nil)
+        XCTAssertNil(unknown.purgeable)
+        XCTAssertEqual(unknown.usedWithoutPurgeable, 700)
+    }
+
+    func testPurgeableBytesFromTheTwoAvailableFigures() {
+        XCTAssertEqual(HostDiskInfoProvider.purgeableBytes(important: 120, available: 100), 20)
+        XCTAssertEqual(HostDiskInfoProvider.purgeableBytes(important: 90, available: 100), 0, "never below zero")
+        XCTAssertEqual(HostDiskInfoProvider.purgeableBytes(important: 0, available: 0), 0, "a full drive")
+        XCTAssertNil(HostDiskInfoProvider.purgeableBytes(important: 0, available: 100), "not reported, as on other formats")
+    }
+
+    func testPurgeableSpaceIsReadOnlyWhileWantedAndOnceAMinute() {
+        let provider = PurgeableProvider(bytes: 50)
+        let cache = PurgeableSpaceCache(provider: provider, log: MissingReadingLog { _ in })
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+
+        cache.refresh(at: start)
+        XCTAssertEqual(provider.lookUps, 0)
+        XCTAssertTrue(cache.bytes(at: start).isEmpty)
+
+        cache.setWanted(true)
+        refresh(cache, at: start)
+        XCTAssertEqual(cache.bytes(at: start), ["/": 50])
+
+        // Closing and opening the panel again does not start a new lookup.
+        cache.setWanted(false)
+        XCTAssertTrue(cache.bytes(at: start).isEmpty)
+        cache.setWanted(true)
+        let tooEarly = expectation(description: "not read")
+        tooEarly.isInverted = true
+        cache.refresh(at: start.addingTimeInterval(59)) { tooEarly.fulfill() }
+        wait(for: [tooEarly], timeout: 0.3)
+        XCTAssertEqual(provider.lookUps, 1)
+
+        refresh(cache, at: start.addingTimeInterval(60))
+        XCTAssertEqual(provider.lookUps, 2)
+        XCTAssertTrue(cache.bytes(at: start.addingTimeInterval(200)).isEmpty, "too old to show")
+    }
+
+    func testMissingPurgeableSpaceIsNilWithAReasonInTheLog() throws {
+        let lines = LogLines()
+        let cache = PurgeableSpaceCache(provider: PurgeableProvider(bytes: nil), log: MissingReadingLog { lines.add($0) })
+        cache.setWanted(true)
+        let start = Date()
+        refresh(cache, at: start)
+        refresh(cache, at: start.addingTimeInterval(60))
+        XCTAssertTrue(cache.bytes(at: start).isEmpty)
+        XCTAssertEqual(lines.all, ["No purgeable space of the startup volume: macOS does not report it"], "said once")
+    }
+
+    func testSamplerAddsPurgeableSpaceOnlyToVolumesThatHaveIt() throws {
+        let provider = PurgeableProvider(bytes: 50)
+        let sampler = DiskSampler(provider: provider)
+        XCTAssertTrue(try sampler.sample().volumes.allSatisfy { $0.purgeable == nil })
+        XCTAssertEqual(provider.lookUps, 0)
+
+        sampler.setReadsPurgeableSpace(true)
+        let done = expectation(description: "read")
+        sampler.refreshPurgeableSpace { done.fulfill() }
+        wait(for: [done], timeout: 5)
+        XCTAssertEqual(try sampler.sample().volumes.map(\.purgeable), [50, nil])
+        XCTAssertEqual(provider.lookUps, 1)
+    }
+
+    @MainActor
+    func testPurgeableSpaceReachesTheCoordinatorOnlyWhileAPanelAsks() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "purgeable-\(UUID().uuidString)"))
+        let coordinator = MetricsCoordinator(preferencesStore: PreferencesStore(userDefaults: defaults))
+        func root() -> VolumeCapacity? { coordinator.latestDisk?.value.volumes.first { $0.mountPoint == "/" } }
+        func wait(until condition: () -> Bool) async throws {
+            for _ in 0..<100 where !condition() { try await Task.sleep(nanoseconds: 100_000_000) }
+        }
+
+        coordinator.start()
+        defer { coordinator.stop() }
+        try await wait { root() != nil && coordinator.machine != nil }
+        XCTAssertNotNil(coordinator.machine)
+        XCTAssertNotNil(root())
+        XCTAssertNil(root()?.purgeable)
+
+        guard HostDiskInfoProvider().purgeableBytes(mountPoint: "/") != nil else {
+            throw XCTSkip("This volume does not report purgeable space")
+        }
+        coordinator.startPurgeableDemand()
+        try await wait { root()?.purgeable != nil }
+        let volume = try XCTUnwrap(root())
+        XCTAssertNotNil(volume.purgeable)
+        XCTAssertEqual(volume.usedWithoutPurgeable + (volume.purgeable ?? 0) + volume.free, volume.total)
+
+        coordinator.stopPurgeableDemand()
+        coordinator.triggerImmediateSample(for: .disk)
+        try await wait { root()?.purgeable == nil }
+        XCTAssertNil(root()?.purgeable)
     }
 }

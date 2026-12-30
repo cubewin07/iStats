@@ -61,6 +61,8 @@ public struct RawSmartBatteryData: Sendable, Equatable {
     public let amperageMilliAmps: Double?
     public let designCycleCount: Int?
     public let adapterName: String?
+    /// Nil when no charger is connected.
+    public let charger: ChargerReading?
 
     public init(
         cycleCount: Int? = nil,
@@ -72,7 +74,8 @@ public struct RawSmartBatteryData: Sendable, Equatable {
         voltageVolts: Double? = nil,
         amperageMilliAmps: Double? = nil,
         designCycleCount: Int? = nil,
-        adapterName: String? = nil
+        adapterName: String? = nil,
+        charger: ChargerReading? = nil
     ) {
         self.cycleCount = cycleCount
         self.condition = condition
@@ -84,6 +87,7 @@ public struct RawSmartBatteryData: Sendable, Equatable {
         self.amperageMilliAmps = amperageMilliAmps
         self.designCycleCount = designCycleCount
         self.adapterName = adapterName
+        self.charger = charger
     }
 }
 
@@ -98,12 +102,15 @@ public protocol PowerInfoProvider: Sendable {
     func systemPowerWatts() -> Double?
     /// Connected accessories that report a battery level.
     func accessoryBatteries() -> [AccessoryBattery]
+    /// The charger's own description, for when `smartBatteryData` cannot be read. Nil without a charger.
+    func externalAdapter() -> ChargerReading?
 }
 
 public extension PowerInfoProvider {
     func smartBatteryData() throws -> RawSmartBatteryData? { nil }
     func systemPowerWatts() -> Double? { nil }
     func accessoryBatteries() -> [AccessoryBattery] { [] }
+    func externalAdapter() -> ChargerReading? { nil }
 }
 
 /// Darwin `IOPowerSources` and `AppleSmartBattery` implementation of `PowerInfoProvider`.
@@ -134,6 +141,11 @@ public struct HostPowerInfoProvider: PowerInfoProvider {
             found[name] = percent
         }
         return found.map { AccessoryBattery(name: $0.key, percent: $0.value) }.sorted { $0.name < $1.name }
+    }
+
+    public func externalAdapter() -> ChargerReading? {
+        guard let details = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] else { return nil }
+        return ChargerReading(adapter: details)
     }
 
     public func powerSourceSnapshot() throws -> RawPowerSourceSnapshot {
@@ -325,7 +337,8 @@ public struct HostPowerInfoProvider: PowerInfoProvider {
             voltageVolts: voltageVolts,
             amperageMilliAmps: amperageMilliAmps,
             designCycleCount: designCycleCount,
-            adapterName: adapterName
+            adapterName: adapterName,
+            charger: ChargerReading(smartBattery: props)
         )
     }
 }
@@ -338,22 +351,45 @@ public final class PowerSampler: Sampler, @unchecked Sendable {
     public let category: MetricCategory = .power
 
     private let provider: any PowerInfoProvider
+    private let missingLog: MissingReadingLog
 
-    public init(provider: any PowerInfoProvider = HostPowerInfoProvider()) {
+    public convenience init(provider: any PowerInfoProvider = HostPowerInfoProvider()) {
+        self.init(provider: provider, missingLog: .shared)
+    }
+
+    init(provider: any PowerInfoProvider, missingLog: MissingReadingLog) {
         self.provider = provider
+        self.missingLog = missingLog
     }
 
     /// Samples battery and power metrics. Runs off the main thread.
     public func sample() throws -> PowerSample {
         let powerSource = try provider.powerSourceSnapshot()
         let smartBattery = try? provider.smartBatteryData()
+        // The App Store sandbox may refuse the battery's own data but still describe the charger.
+        let charger = smartBattery == nil && powerSource.hasBattery ? provider.externalAdapter() : smartBattery?.charger
+        reportMissingValues(of: charger, hasBattery: powerSource.hasBattery, canReadBattery: smartBattery != nil)
 
         return Self.calculateSample(
             powerSource: powerSource,
             smartBattery: smartBattery,
             systemWatts: provider.systemPowerWatts(),
-            accessories: provider.accessoryBatteries()
+            accessories: provider.accessoryBatteries(),
+            charger: charger
         )
+    }
+
+    private func reportMissingValues(of charger: ChargerReading?, hasBattery: Bool, canReadBattery: Bool) {
+        let reason: String?
+        if let charger {
+            let missing = charger.missingValues
+            reason = missing.isEmpty ? nil : "not reported by this charger or Mac: " + missing.joined(separator: ", ")
+        } else if !hasBattery {
+            reason = "this Mac has no battery"
+        } else {
+            reason = canReadBattery ? "none is connected" : "AppleSmartBattery cannot be read, and macOS describes no charger"
+        }
+        missingLog.report("charger details", missing: reason)
     }
 
     /// Pure calculation function deriving `PowerSample` from raw power source and smart battery data.
@@ -361,7 +397,8 @@ public final class PowerSampler: Sampler, @unchecked Sendable {
         powerSource: RawPowerSourceSnapshot,
         smartBattery: RawSmartBatteryData? = nil,
         systemWatts: Double? = nil,
-        accessories: [AccessoryBattery] = []
+        accessories: [AccessoryBattery] = [],
+        charger: ChargerReading? = nil
     ) -> PowerSample {
         guard powerSource.hasBattery && powerSource.isPresent else {
             return PowerSample(
@@ -380,7 +417,8 @@ public final class PowerSampler: Sampler, @unchecked Sendable {
                 designCycleCount: nil,
                 adapterName: smartBattery?.adapterName,
                 systemWatts: systemWatts,
-                accessories: accessories
+                accessories: accessories,
+                charger: charger
             )
         }
 
@@ -448,7 +486,8 @@ public final class PowerSampler: Sampler, @unchecked Sendable {
             designCycleCount: smartBattery?.designCycleCount,
             adapterName: smartBattery?.adapterName,
             systemWatts: systemWatts,
-            accessories: accessories
+            accessories: accessories,
+            charger: charger
         )
     }
 }
