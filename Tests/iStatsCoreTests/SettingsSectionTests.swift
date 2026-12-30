@@ -152,6 +152,15 @@ final class DiagnosticsReportTests: XCTestCase {
         }
     }
 
+    /// App names stay in memory: the report has these lines and no others.
+    func testReportHasNoRoomForAppNames() {
+        let lines = DiagnosticsReport.current(availability: [.cpu: .available]).render().split(separator: "\n")
+        let expected = ["iStats Diagnostics", "App: ", "Mac: ", "macOS: ", "Samplers:"]
+            + MetricCategory.allCases.map { "  \($0.rawValue): " }
+        XCTAssertEqual(lines.count, expected.count)
+        for (line, start) in zip(lines, expected) { XCTAssertTrue(line.hasPrefix(start), String(line)) }
+    }
+
     func testCurrentReportReadsHardwareModelWithoutCrashing() {
         let current = DiagnosticsReport.current(availability: [:])
         XCTAssertFalse(current.hardwareModel.isEmpty)
