@@ -117,6 +117,12 @@ final class CutawayHistoryTests: XCTestCase {
                 PictureCostTests.pause(0.01)
             }
             XCTAssertEqual(counts(), before, "\(category)")
+            // The numbers are those of the moment under the pointer.
+            let feed = HistoryFeed(category: category, coordinator: driver.coordinator, preferences: driver.preferences)
+            let reading = try XCTUnwrap(feed.reading), moment = try XCTUnwrap(pointer.target?.scrub.model.moment)
+            XCTAssertEqual(
+                DrawingGallery.views(ChartNumbersView.self, in: window.contentView).first?.text,
+                HistoryCard.numbers(reading, at: moment).map(\.text).joined(separator: " "))
             XCTAssertNotEqual(try CutawayChartTests.data(DrawingGallery.image(of: window, scale: 1)), still, "The pointer shows")
         }
     }

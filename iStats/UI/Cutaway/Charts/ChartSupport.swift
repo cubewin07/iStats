@@ -487,7 +487,9 @@ struct ChartNumbers: NSViewRepresentable {
 final class ChartNumbersView: NSView {
     private var parts: [ChartNumbers.Part] = []
     private var makeParts: (TimeInterval?) -> [ChartNumbers.Part] = { _ in [] }
+    private var fonts: [NSFont] = []
     private var colors: [iStatsCore.RGBColor] = []
+    private static let color = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
     private var spacing: CGFloat = 0
     private weak var scrub: ChartScrub?
     private var following: AnyCancellable?
@@ -525,30 +527,34 @@ final class ChartNumbersView: NSView {
     private func show(_ model: ScrubModel) {
         let next = makeParts(model.moment)
         guard next != parts else { return }
+        // The sizes stay the same while the pointer moves, and making a font takes longer than drawing with it.
+        if next.map(\.style.size) != parts.map(\.style.size) { fonts = next.map(\.style.nsFont) }
         parts = next
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard colors.count == 2, let context = NSGraphicsContext.current?.cgContext else { return }
-        let words = parts.map { part in
-            NSAttributedString(string: part.text, attributes: [
-                .font: part.style.nsFont, .kern: part.style.tracking,
-                .foregroundColor: NSColor(cgColor: colors[part.isQuiet ? 1 : 0].cgColor) ?? .labelColor,
-            ])
+        // Each text is laid out once, and once drawn it is only the glyphs.
+        let words = zip(parts, fonts).map { part, font in
+            CTLineCreateWithAttributedString(NSAttributedString(string: part.text, attributes: [
+                .font: font, .kern: part.style.tracking, Self.color: colors[part.isQuiet ? 1 : 0].cgColor,
+            ]))
         }
-        let widths = words.map { $0.size().width }
+        let widths = words.map { CGFloat(CTLineGetTypographicBounds($0, nil, nil, nil)) }
         let width = widths.reduce(0, +) + spacing * CGFloat(max(0, words.count - 1))
         // Long readings shrink together.
         let scale = width > bounds.width ? bounds.width / width : 1
+        let ascent = (fonts.first?.ascender ?? 0) + (fonts.first?.descender ?? 0)
         context.saveGState()
-        context.scaleBy(x: scale, y: scale)
-        let first = parts.first?.style.nsFont ?? .systemFont(ofSize: 0)
-        let baseline = bounds.height / scale / 2 + (first.ascender + first.descender) / 2
+        context.translateBy(x: 0, y: bounds.height / 2 + ascent * scale / 2)
+        context.scaleBy(x: scale, y: -scale)
+        context.textMatrix = .identity
         var x: CGFloat = 0
-        for (index, word) in words.enumerated() {
-            word.draw(at: CGPoint(x: x, y: baseline - parts[index].style.nsFont.ascender))
-            x += widths[index] + spacing
+        for (word, width) in zip(words, widths) {
+            context.textPosition = CGPoint(x: x, y: 0)
+            CTLineDraw(word, context)
+            x += width + spacing
         }
         context.restoreGState()
     }
