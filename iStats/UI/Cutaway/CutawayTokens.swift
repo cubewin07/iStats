@@ -184,6 +184,26 @@ extension Cutaway.Typography {
     ]
 }
 
+// MARK: - The opened Mac (10.3d)
+
+/// Sizes of `tag` in `part2.js` and the labels in `machine.js`.
+extension Cutaway.Typography {
+    /// Name of a part on the Mac, also in a low pill.
+    static let partName = Style(12, .medium)
+    static let partNameSmall = Style(11.5, .medium)
+    /// A name in a narrow part, such as the mini's storage.
+    static let partNameNarrow = Style(12, .medium, tightness: 0.03)
+    /// Temperature of a part, largest first: as large as fits.
+    static let partNumbers = [24, 21, 17, 14].map { Style($0, .semibold, design: .rounded, tabular: true, tightness: 0.02) }
+    static let partNumberSmall = Style(13.5, .semibold, design: .rounded, tabular: true, tightness: 0.02)
+    static let batteryNumber = Style(14, .semibold, tabular: true)
+    /// A part without a sensor, and the line above the Mac.
+    static let machineLabel = Style(11, tightness: 0.018)
+    static let machineCaption = Style(11)
+
+    static let ofTheMac = [partName, partNameSmall, partNameNarrow, partNumberSmall, batteryNumber, machineLabel, machineCaption] + partNumbers
+}
+
 /// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.
 struct CutawayPlaceholder: View {
     static let size = CGSize(width: Cutaway.Size.panelWidth, height: 160)

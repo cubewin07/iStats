@@ -18,6 +18,7 @@ struct GalleryPart: Identifiable {
         .battery,
         .network,
         .disk,
+        .temperature,
     ]
 
     /// Used in file names, such as "memory".
@@ -59,6 +60,8 @@ struct GalleryText {
     let color: KeyPath<CutawayPalette.Skin, iStatsCore.RGBColor>
     /// Large numbers need 3 to 1, other text 4.5 to 1.
     var isLarge = false
+    /// For text that does not take its colour from the skin. The argument is dark mode.
+    var ownColor: ((Bool) -> iStatsCore.RGBColor)?
 }
 
 /// A live layer that counts how often it was drawn. Tests watch it.
@@ -125,6 +128,11 @@ enum DrawingGallery {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         try await Task.sleep(nanoseconds: 150_000_000)
+        // The heat is calculated in the background.
+        while views(HeatImageView.self, in: window.contentView).contains(where: \.isWaiting) {
+            guard Date() < end else { throw Problem(errorDescription: "The heat was not drawn within 10 seconds") }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
     }
 
     static func image(of window: NSWindow, scale: CGFloat) throws -> CGImage {

@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import SwiftUI
 import iStatsCore
@@ -390,5 +391,88 @@ extension Painter {
         func snap(_ value: CGFloat) -> CGFloat { (value * scale + 1e-6).rounded() / scale }
         let x = snap(rect.minX), y = snap(rect.minY)
         return CGRect(x: x, y: y, width: snap(rect.maxX) - x, height: snap(rect.maxY) - y)
+    }
+}
+
+// MARK: - The opened Mac (10.3d)
+
+extension Painter {
+    /// A blurred shape in one colour (`feGaussianBlur` in `machine.js`). `sigma` is in the units of the shape.
+    func softShape(_ path: CGPath, color: iStatsCore.RGBColor, sigma: CGFloat) {
+        let box = path.boundingBoxOfPath
+        guard !box.isNull, color.alpha > 0 else { return }
+        // Only the shadow is seen: the shape itself lies far outside. Shadows ignore the scale of the context.
+        let pixels = abs(context.ctm.a), away = size.width * scale / pixels + box.width + 200
+        context.saveGState()
+        context.setShadow(offset: CGSize(width: away * pixels, height: 0), blur: 2 * sigma * pixels, color: color.cgColor)
+        var place = CGAffineTransform(translationX: -away, y: 0)
+        context.addPath(path.copy(using: &place) ?? path)
+        context.setFillColor(color.withAlpha(1).cgColor)
+        context.fillPath()
+        context.restoreGState()
+    }
+
+    /// A gradient whose ends are shares of the shape's own box, stretched with it as in SVG.
+    func fill(_ path: CGPath, _ stops: [Stop], across box: CGRect, from start: CGPoint, to end: CGPoint) {
+        guard !box.isEmpty, let gradient = Self.gradient(stops.map { ($0.position, $0.color) }) else { return }
+        within(path) {
+            context.translateBy(x: box.minX, y: box.minY)
+            context.scaleBy(x: box.width, y: box.height)
+            context.drawLinearGradient(gradient, start: start, end: end, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+    }
+
+    /// A pane with a fine line on its inner edge.
+    func pane(_ rect: CGRect, radius: CGFloat, fill color: iStatsCore.RGBColor, edge: iStatsCore.RGBColor, edgeWidth: CGFloat = 0.8) {
+        let outline = Self.rounded(rect, radius)
+        fill(outline, color)
+        ring(outline, inside: Self.rounded(rect.insetBy(dx: edgeWidth, dy: edgeWidth), radius - edgeWidth), color: edge)
+    }
+
+    /// The selected part, raised above the others.
+    func raisedPane(_ rect: CGRect, radius: CGFloat, fill color: iStatsCore.RGBColor, shadow: iStatsCore.RGBColor) {
+        self.shadow(under: rect, radius: radius, drop: 8, blur: 20, inset: 8, color: shadow)
+        fill(Self.rounded(rect, radius), color)
+    }
+
+    /// The marker on the temperature scale.
+    func marker(at center: CGPoint, radius: CGFloat) {
+        let rect = CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
+        shadow(under: rect, radius: radius, drop: 3, blur: 8, inset: 0, color: CutawayPalette.heatMarkerShadow)
+        ring(Self.rounded(rect.insetBy(dx: -0.5, dy: -0.5), radius + 0.5), inside: Self.rounded(rect, radius), color: CutawayPalette.heatMarkerEdge)
+        fill(Self.rounded(rect, radius), CutawayPalette.heatMarker)
+    }
+
+    /// Softens an opaque picture of one pixel per point by 6 points, like the drawing. Three passes of a moving
+    /// average come close to a Gaussian. It runs once per change of the heat and never on the main thread.
+    static func softened(_ image: CGImage) -> CGImage? {
+        guard let space = image.colorSpace, let data = image.dataProvider?.data as Data? else { return nil }
+        let height = image.height, rowBytes = image.bytesPerRow
+        var source = [UInt8](data), target = [UInt8](repeating: 0, count: source.count)
+        for width in [13, 13, 9] as [UInt32] {
+            let error = source.withUnsafeMutableBytes { from in
+                target.withUnsafeMutableBytes { to in
+                    var input = vImage_Buffer(data: from.baseAddress, height: UInt(height), width: UInt(image.width), rowBytes: rowBytes)
+                    var output = vImage_Buffer(data: to.baseAddress, height: UInt(height), width: UInt(image.width), rowBytes: rowBytes)
+                    return vImageBoxConvolve_ARGB8888(&input, &output, nil, 0, 0, width, width, nil, vImage_Flags(kvImageEdgeExtend))
+                }
+            }
+            guard error == kvImageNoError else { return nil }
+            swap(&source, &target)
+        }
+        guard let provider = CGDataProvider(data: Data(source) as CFData) else { return nil }
+        return CGImage(
+            width: image.width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: rowBytes, space: space,
+            bitmapInfo: image.bitmapInfo, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /// An image the right way up in a picture that is drawn from the top.
+    func draw(_ image: CGImage, in rect: CGRect) {
+        context.saveGState()
+        context.interpolationQuality = .high
+        context.translateBy(x: rect.minX, y: rect.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: CGRect(origin: .zero, size: rect.size))
+        context.restoreGState()
     }
 }

@@ -72,6 +72,90 @@ extension Painter {
     }
 }
 
+// MARK: - Shared by Battery, Network and Disk
+
+extension PictureStage {
+    /// Whether there are readings to draw, old ones included.
+    var showsReading: Bool { moment == .live || moment == .paused }
+}
+
+extension Cutaway.Typography.Style {
+    /// Roughly how wide a text is, for the drawing around it.
+    func width(of text: String) -> CGFloat {
+        let weight: NSFont.Weight = self.weight == .regular ? .regular : self.weight == .medium ? .medium : .semibold
+        var font = isTabular ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
+        if design == .rounded, let rounded = font.fontDescriptor.withDesign(.rounded) { font = NSFont(descriptor: rounded, size: size) ?? font }
+        return ((text as NSString).size(withAttributes: [.font: font]).width + tracking * CGFloat(text.count)).rounded(.up)
+    }
+}
+
+/// The dot on a line at the moment pointed at.
+struct ScrubDot: View {
+    let color: Color
+    let edge: Color
+    let radius: CGFloat
+
+    var body: some View {
+        Circle().fill(color).overlay(Circle().stroke(edge, lineWidth: 2)).frame(width: 2 * radius, height: 2 * radius)
+    }
+}
+
+/// The line icons of the boards (`lib.js`, `part4.js`), in a square of 24.
+enum PartIcon {
+    case plug, mac, down, up, cross
+
+    func path(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        func line(_ points: (CGFloat, CGFloat)...) { path.addLines(between: points.map { CGPoint(x: $0.0, y: $0.1) }) }
+        switch self {
+        case .plug:
+            line((9, 3), (9, 8))
+            line((15, 3), (15, 8))
+            path.move(to: CGPoint(x: 6.5, y: 11.5))
+            path.addLine(to: CGPoint(x: 6.5, y: 8))
+            path.addLine(to: CGPoint(x: 17.5, y: 8))
+            path.addLine(to: CGPoint(x: 17.5, y: 11.5))
+            path.addArc(center: CGPoint(x: 12, y: 11.5), radius: 5.5, startAngle: 0, endAngle: .pi, clockwise: false)
+            path.closeSubpath()
+            line((12, 17), (12, 21))
+        case .mac:
+            path.addPath(Painter.rounded(CGRect(x: 4.5, y: 5, width: 15, height: 10.5), 2))
+            line((2.5, 18.8), (21.5, 18.8))
+        case .down:
+            line((12, 5), (12, 19))
+            line((6, 13), (12, 19), (18, 13))
+        case .up:
+            line((12, 19), (12, 5))
+            line((6, 11), (12, 5), (18, 11))
+        case .cross:
+            line((6.5, 6.5), (17.5, 17.5))
+            line((17.5, 6.5), (6.5, 17.5))
+        }
+        var place = CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 24, y: rect.height / 24)
+        return path.copy(using: &place) ?? path
+    }
+
+    func view(size: CGFloat, lineWidth: CGFloat) -> some View {
+        Path(path(in: CGRect(x: 0, y: 0, width: size, height: size)))
+            .stroke(style: StrokeStyle(lineWidth: lineWidth * size / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+extension CGMutablePath {
+    /// The one curve of every chart, through points whose x rises.
+    func addCurve(through points: [CGPoint]) {
+        guard let first = points.first else { return }
+        move(to: first)
+        for segment in SmoothCurve.segments(points.map { .init(x: $0.x, y: $0.y) }) {
+            addCurve(
+                to: CGPoint(x: segment.end.x, y: segment.end.y), control1: CGPoint(x: segment.control1.x, y: segment.control1.y),
+                control2: CGPoint(x: segment.control2.x, y: segment.control2.y))
+        }
+    }
+}
+
 // MARK: - Gallery
 
 #if DEBUG
@@ -113,6 +197,47 @@ extension GalleryText {
             .init(name: "first sentence", rect: sentences, color: \.text),
             .init(name: "second sentence", rect: sentences.offsetBy(dx: 0, dy: 19), color: \.secondTextOnLight),
         ]
+    }
+}
+
+// Shared by Battery, Network and Disk
+
+extension GalleryText {
+    /// A text where the picture puts it, as wide as it is.
+    static func written(
+        _ name: String, _ text: String?, _ style: Cutaway.Typography.Style, in rect: CGRect, _ alignment: HorizontalAlignment = .leading,
+        color: KeyPath<CutawayPalette.Skin, iStatsCore.RGBColor> = \.text, isLarge: Bool = false
+    ) -> GalleryText? {
+        guard let text, !text.isEmpty else { return nil }
+        let width = min(rect.width, style.width(of: text) + 3)
+        let x = alignment == .leading ? rect.minX - 1 : alignment == .trailing ? rect.maxX - width + 1 : rect.midX - width / 2
+        return GalleryText(name: name, rect: CGRect(x: x, y: rect.minY, width: width, height: rect.height), color: color, isLarge: isLarge)
+    }
+}
+
+extension View {
+    /// Behind a low picture, which does not fill the gallery. In the panel the frame draws this light.
+    @ViewBuilder
+    func onPanelLight(_ stage: PictureStage, cache: PictureCache) -> some View {
+        if stage.scale < 1 {
+            LayeredPicture(art: PanelLightArt(destination: stage.destination), size: PanelLightArt.size, ground: .clear, cache: cache) {
+                self.frame(width: PanelLightArt.size.width, height: PanelLightArt.size.height, alignment: .topLeading)
+            }
+        } else { self }
+    }
+}
+
+/// The readings of the boards, at 14:32. All of them are invented.
+enum BoardMoment {
+    static let zone = TimeZone(secondsFromGMT: 0) ?? .current
+    static let now = Date(timeIntervalSince1970: 1_798_588_800 + 14 * 3600 + 32 * 60)
+    static func hour(_ hour: Double) -> Date { now.addingTimeInterval((hour - 14 - 32.0 / 60) * 3600) }
+
+    /// A half screen, as low as the frame makes a picture.
+    @MainActor static func low(_ destination: PanelDestination, scale: CGFloat = StageLayout.smallScale) -> PictureStage {
+        let full = PictureStage.full(destination)
+        return PictureStage(
+            destination: destination, height: (full.headline + (full.height - full.headline) * scale).rounded(), headline: full.headline, scale: scale)
     }
 }
 #endif

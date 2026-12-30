@@ -50,19 +50,10 @@ final class TokenLintTests: XCTestCase {
         #"(?i)gradient\s*\(|\bgradient\s*[:=]\s*(CG|NS|CA)|\.(linear|radial|angular|elliptical|conic)Gradient\b|(CG|NS|CA)Gradient|\.shadow\s*\(|setShadow|NSShadow|shadow(Color|Radius|Opacity|Offset|Path)|\.blur\s*\("#
 
     func testGradientsAndShadowsStayInTheFinish() throws {
-        let files = try swiftFiles(under: "iStats/UI/Cutaway/Drawing", excluding: ["Finish.swift", "ChipPart.swift"])
+        let files = try swiftFiles(under: "iStats/UI/Cutaway/Drawing", excluding: ["Finish.swift"])
         XCTAssertTrue(files.contains { $0.name == "LayeredPicture.swift" })
         let hits = offenders(files, matching: Self.gradientOrShadow)
         XCTAssertTrue(hits.isEmpty, "Draw gradients and shadows with a function of Finish.swift: \(hits)")
-    }
-
-    /// Open: the live layer of the CPU picture (10.2) makes its own gradient. When it no longer does, this test fails:
-    /// then delete it and the exception above.
-    func testTheProcessorPictureStillMakesItsOwnGradient() throws {
-        let chip = try swiftFiles(under: "iStats/UI/Cutaway/Drawing/Parts").filter { $0.name == "ChipPart.swift" }
-        XCTAssertEqual(chip.count, 1)
-        XCTExpectFailure("ChipPart.swift makes a gradient outside Finish.swift")
-        XCTAssertEqual(offenders(chip, matching: Self.gradientOrShadow), [])
     }
 
     func testTheGradientLintFindsWhatItShould() {

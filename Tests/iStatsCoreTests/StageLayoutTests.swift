@@ -98,6 +98,17 @@ final class StageLayoutTests: XCTestCase {
         }
     }
 
+    /// Its charge would cover the chart on anything lower. A Mac without a battery has another picture there.
+    func testTheBatteryStaysReadableOnALowScreen() throws {
+        let power = PanelDestination.category(.power)
+        XCTAssertEqual(StageLayout.Picture.of(power).smallScale, 0.6)
+        XCTAssertEqual(StageLayout.Picture.of(power, hasBattery: false).smallScale, StageLayout.smallScale)
+        for height in stride(from: CGFloat(788), through: 400, by: -1) {
+            guard let scale = try fit(power, height).pictureScale else { continue }
+            XCTAssertGreaterThanOrEqual(scale, 0.598, "at \(height)") // the picture has a whole height
+        }
+    }
+
     func testOtherMacs() throws {
         let fanless = try XCTUnwrap(StageLayout(for: .category(.fan), tab: .history, availableHeight: 788, hasFans: false))
         XCTAssertEqual(fanless.picture, 424)
