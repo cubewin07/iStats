@@ -425,6 +425,9 @@ private struct CoreCell: View, Equatable {
     let isSelected: Bool
     let select: () -> Void
 
+    private static let nameColor = Color(nsColor: Cutaway.dynamic(
+        light: CutawayPalette.cpuCoreName(dark: false), dark: CutawayPalette.cpuCoreName(dark: true)))
+
     nonisolated static func == (a: CoreCell, b: CoreCell) -> Bool {
         a.name == b.name && a.fullName == b.fullName && a.percent == b.percent && a.isTall == b.isTall && a.isSelected == b.isSelected
     }
@@ -434,7 +437,7 @@ private struct CoreCell: View, Equatable {
         Button(action: select) {
             HStack(alignment: .top, spacing: 0) {
                 if let name {
-                    Text(name).cutaway(Cutaway.Typography.smallest).foregroundStyle(colors.secondTextOnLight).frame(height: 16)
+                    Text(name).cutaway(Cutaway.Typography.smallest).foregroundStyle(Self.nameColor).frame(height: 16)
                     Spacer(minLength: 0)
                     Text(percent)
                         .cutaway(isTall ? Cutaway.Typography.coreNumber : Cutaway.Typography.coreNumberSmall)
