@@ -579,3 +579,39 @@ extension RGBColor {
         )
     }
 }
+
+// MARK: - App table and app card (task 10.11)
+
+extension CutawayPalette {
+    /// The share of the largest app behind the number an app table is sorted by (`v.rows` in `part0.js`).
+    public static func appShare(for destination: PanelDestination, dark: Bool) -> RGBColor {
+        dark ? PaletteContrast.white.withAlpha(0.13) : light(for: destination, dark: false).accent.withAlpha(Double(0x2E) / 255)
+    }
+
+    /// The tile of a process that has no icon, from the top to the bottom (`ICO.macOS` in `appdata.js`).
+    public static let plainAppIcon: [Stop] = [(0, RGBColor(rgb: 0x8895A1)), (1, RGBColor(rgb: 0x56626E))]
+
+    /// Over the panel while an app card is open (`inspector` in `part0.js`).
+    public static let scrim = RGBColor(rgb: 0x080B0E).withAlpha(0.45)
+    public static let sheetShadow = PaletteContrast.black.withAlpha(0.35)
+}
+
+// MARK: - Charts (task 10.10)
+
+extension CutawayPalette {
+    /// A stretch of a line that needs attention, such as tight memory (`W1` in `pressure` of `part0.js`).
+    public static func chartWarning(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xF2B24E : 0xD98A1F) }
+    /// A slow answer on the response time (`part3.js`).
+    public static func slowAnswer(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFC061 : 0xE08A12) }
+    /// What is left of the colour of a card while iStats is paused (`pauseInit` in `part5.js`).
+    public static let pausedCardSaturation = 0.3
+}
+
+extension RGBColor {
+    /// `saturate()` of the drawings: 1 changes nothing, 0 is grey.
+    public func saturated(by amount: Double) -> RGBColor {
+        let grey = 0.213 * red + 0.715 * green + 0.072 * blue
+        func channel(_ value: Double) -> Double { grey + (value - grey) * amount }
+        return RGBColor(red: channel(red), green: channel(green), blue: channel(blue), alpha: alpha)
+    }
+}

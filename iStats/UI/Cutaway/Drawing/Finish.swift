@@ -476,3 +476,12 @@ extension Painter {
         context.restoreGState()
     }
 }
+
+// MARK: - App card (task 10.11)
+
+extension Painter {
+    /// The shadow above a card that slides over the panel (`inspector` in `part0.js`). Nothing inside `rect`.
+    func sheetShadow(above rect: CGRect, radius: CGFloat) {
+        shadow(under: rect, radius: radius, drop: -12, blur: 40, inset: 0, color: CutawayPalette.sheetShadow)
+    }
+}

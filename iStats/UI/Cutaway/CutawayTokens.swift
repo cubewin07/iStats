@@ -204,6 +204,24 @@ extension Cutaway.Typography {
     static let ofTheMac = [partName, partNameSmall, partNameNarrow, partNumberSmall, batteryNumber, machineLabel, machineCaption] + partNumbers
 }
 
+// MARK: - App card (10.11)
+
+extension Cutaway.Typography {
+    /// The name on the app card and the sentence below it (`inspector` in `part0.js`).
+    static let appName = Style(21, .semibold, tightness: 0.02)
+    static let appVerdict = Style(14, .semibold)
+    /// A reading on the app card, and its three buttons.
+    static let appValue = Style(13, .semibold, tabular: true)
+    static let appPartValue = Style(13, tabular: true)
+
+    static let ofAppCard = [appName, appVerdict, appValue, appPartValue]
+}
+
+extension Cutaway.Radius {
+    /// The upper corners of a card that slides over the panel.
+    static let sheet: CGFloat = 28
+}
+
 /// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.
 struct CutawayPlaceholder: View {
     static let size = CGSize(width: Cutaway.Size.panelWidth, height: 160)

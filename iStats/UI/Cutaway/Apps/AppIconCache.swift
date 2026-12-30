@@ -94,6 +94,11 @@ final class AppIconCache {
         loading = [:]
     }
 
+    /// One large icon for the app card. Not kept here: it goes when the card does.
+    static func largeIcon(for appPath: String, pixels: Int) async -> CGImage? {
+        await IconLoader.shared.load(appPath, side: pixels)
+    }
+
     private func store(_ image: CGImage, for appPath: String) {
         if entries.count >= limit, let oldest = entries.min(by: { $0.value.lastUse < $1.value.lastUse })?.key {
             entries[oldest] = nil
@@ -108,9 +113,8 @@ private actor IconLoader {
     static let shared = IconLoader()
 
     /// Drawn at once at the size needed: the `NSImage` from macOS keeps every size up to 1,024 pixels.
-    func load(_ appPath: String) -> CGImage? {
+    func load(_ appPath: String, side: Int = AppIconCache.pixelSize) -> CGImage? {
         autoreleasepool {
-            let side = AppIconCache.pixelSize
             let icon = NSWorkspace.shared.icon(forFile: appPath)
             var area = NSRect(x: 0, y: 0, width: side, height: side)
             guard let image = icon.cgImage(forProposedRect: &area, context: nil, hints: nil),
