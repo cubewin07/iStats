@@ -1,0 +1,377 @@
+import Foundation
+
+/// The sentences of the Cutaway panels. `PanelHeadline` has the short labels of the older panels.
+///
+/// A sentence is nil when the reading it needs is missing. Estimates say "about", and things that happened
+/// together "around the same time".
+public enum PanelSentences {
+
+    // MARK: - Overview
+
+    /// The latest readings of the parts being watched. Leave out a reading that failed.
+    public struct Readings: Sendable {
+        public var cpu: CPUSample?
+        public var memory: MemorySample?
+        public var thermal: ThermalSample?
+        public var fan: FanSample?
+        public var gpu: GPUSample?
+        public var network: NetworkSample?
+        public var disk: DiskSample?
+        public var power: PowerSample?
+
+        public init(
+            cpu: CPUSample? = nil, memory: MemorySample? = nil, thermal: ThermalSample? = nil, fan: FanSample? = nil,
+            gpu: GPUSample? = nil, network: NetworkSample? = nil, disk: DiskSample? = nil, power: PowerSample? = nil
+        ) {
+            self.cpu = cpu
+            self.memory = memory
+            self.thermal = thermal
+            self.fan = fan
+            self.gpu = gpu
+            self.network = network
+            self.disk = disk
+            self.power = power
+        }
+
+        func has(_ category: MetricCategory) -> Bool {
+            switch category {
+            case .cpu: return cpu != nil
+            case .memory: return memory != nil
+            case .thermal: return thermal.map { !$0.sensors.isEmpty || $0.pressure != nil } ?? false
+            case .fan: return fan != nil
+            case .gpu: return gpu?.utilization != nil
+            case .network: return network != nil
+            case .disk: return disk.map { !$0.volumes.isEmpty } ?? false
+            case .power: return power.map { !$0.hasBattery || $0.charge != nil } ?? false
+            }
+        }
+    }
+
+    public struct Overview: Sendable, Equatable {
+        public let text: String
+        /// The panel that explains the problem, and the words in `text` that link to it.
+        public let category: MetricCategory?
+        public let link: String?
+        public let level: StatusLevel
+    }
+
+    private struct Problem {
+        let category: MetricCategory
+        let level: StatusLevel
+        /// The words that link to the panel. They begin the sentence.
+        let subject: String
+        let rest: String
+        /// A nearly full drive slows nothing down, so everything else can still run well.
+        var isAboutSpace = false
+    }
+
+    /// The most serious problem, or that all is well. Never "well" while a reading is missing.
+    public static func overview(_ readings: Readings, watching: Set<MetricCategory>, isPaused: Bool = false) -> Overview {
+        func plain(_ text: String) -> Overview { Overview(text: text, category: nil, link: nil, level: .fine) }
+        if isPaused { return plain("Paused. These are the last readings.") }
+        guard !watching.isEmpty else { return plain("Nothing is being watched.") }
+
+        let watched = MetricCategory.allCases.filter(watching.contains)
+        let missing = watched.filter { !readings.has($0) }
+        guard missing.count < watched.count else { return plain("Taking the first reading.") }
+
+        // Swift's sort does not promise to keep the order of equals, so the place decides.
+        let problems = watched.flatMap { Self.problems(in: $0, readings) }.enumerated()
+            .sorted { ($1.element.level, $0.offset) < ($0.element.level, $1.offset) }.map(\.element)
+        guard let worst = problems.first else {
+            guard let first = missing.first else { return plain("All running well.") }
+            return plain(missing.count == 1
+                ? "No problems seen, but there is no reading for \(first.displayName)."
+                : "No problems seen, but \(missing.count) readings are missing.")
+        }
+
+        var text = "\(worst.subject) \(worst.rest)."
+        if worst.isAboutSpace, worst.level < .critical, missing.isEmpty, problems.count == 1 {
+            text = "All running well. " + text
+        } else if problems.count > 1 {
+            text += problems.count == 2 ? " One more thing needs a look." : " \(problems.count - 1) more things need a look."
+        }
+        return Overview(text: text, category: worst.category, link: worst.subject, level: worst.level)
+    }
+
+    /// Only what deserves attention: warm, busy or half full is normal.
+    private static func problems(in category: MetricCategory, _ readings: Readings) -> [Problem] {
+        var found: [Problem] = []
+        func add(_ level: StatusLevel, _ subject: String, _ rest: String, isAboutSpace: Bool = false) {
+            guard level >= .warning else { return }
+            found.append(Problem(category: category, level: level, subject: subject, rest: rest, isAboutSpace: isAboutSpace))
+        }
+        switch category {
+        case .cpu:
+            if let cpu = readings.cpu {
+                add(StatusThresholds.cpuPanel(
+                    usagePercent: cpu.totalUsage, loadOneMinute: cpu.loadAverage?.oneMinute, coreCount: cpu.perCore.count
+                ), "The processor", "is working flat out")
+            }
+        case .memory:
+            if let memory = readings.memory {
+                add(StatusThresholds.memory(sample: memory), "Memory",
+                    memory.pressure == .critical ? "is very tight" : "is tight")
+            }
+        case .thermal:
+            if let thermal = readings.thermal {
+                let heat = StatusThresholds.temperaturePanel(sample: thermal, hasBattery: readings.power?.hasBattery ?? true)
+                let part = heat.hotPart.flatMap { $0.source == .peak ? nil : $0.source.displayName }
+                add(heat.level, part.map { $0 == "CPU" || $0 == "GPU" ? "The \($0)" : $0 } ?? "Your Mac",
+                    heat.level == .critical ? "is very hot" : "is hot")
+            }
+        case .fan:
+            if let fan = readings.fan { add(StatusThresholds.fan(sample: fan), "The fans", "are close to their limit") }
+        case .gpu:
+            if let usage = readings.gpu?.utilization {
+                add(StatusThresholds.gpuPanel(utilizationPercent: usage), "The graphics chip", "is working flat out")
+            }
+        case .network:
+            if readings.network?.connectionHealth?.status == .disconnected {
+                add(.critical, "The internet", "is not reachable")
+            }
+        case .disk:
+            for volume in readings.disk?.volumes ?? [] where volume.total > 0 {
+                let level = StatusThresholds.disk(usedPercent: Double(volume.used) / Double(volume.total) * 100)
+                add(level, "Your \(volume.name)", level == .critical ? "is almost full" : "is nearly full", isAboutSpace: true)
+            }
+            if readings.disk?.health?.needsAttention == true { add(.critical, "Your drive", "reports a problem") }
+        case .power:
+            if let power = readings.power, power.hasBattery, power.state == .discharging, let charge = power.charge {
+                let level = StatusThresholds.battery(chargePercent: charge, isCharging: false)
+                add(level, "The battery", "is down to \(Int(charge.rounded()))%")
+            }
+        }
+        return found
+    }
+
+    // MARK: - One app
+
+    /// An app is busier than usual above one and a half times its usual use, and by at least a fifth of a core.
+    static let busyFactor = 1.5
+    static let busyMinimumPercent = 20.0
+    /// Fewer minutes than this do not show what is usual.
+    static let usualMinutes = 10
+
+    /// The verdict on an app card.
+    /// - Parameter history: What the app used in the last hour.
+    public static func app(
+        _ app: AppUsage, history: AppHistory.App?, keepsAwake: Bool = false, isTopGraphics: Bool = false, at date: Date
+    ) -> String {
+        let points = history?.minutePoints(at: date) ?? []
+        if let minutes = busyMinutes(points, at: date) {
+            return minutes == 1
+                ? "Busier than usual for the last minute."
+                : "Busier than usual for the last \(minutes) minutes."
+        }
+        if let growth = MemoryGrowth(points: points, at: date) {
+            return "Memory is up \(gigabytes(growth.bytes)) \(during(growth.seconds))."
+        }
+        if keepsAwake { return "Keeps your Mac awake." }
+        if isTopGraphics, app.gpuPercent > 0 { return "Uses the graphics chip more than any other app." }
+        guard points.count >= usualMinutes else { return "Not watched long enough to compare." }
+        return points.count >= 55 ? "About the same as the last hour." : "About the same as the last \(points.count) minutes."
+    }
+
+    /// For how many minutes up to now the app has been busier than usual. Nil if it is not, or if nobody can tell.
+    static func busyMinutes(_ points: [AppHistory.Point], at date: Date) -> Int? {
+        guard points.count >= usualMinutes, let last = points.last,
+              date.timeIntervalSince1970 - last.timestamp <= MemoryGrowth.longestSilence else { return nil }
+        // The middle value, because a long burst of work would lift an average.
+        let sorted = points.map { Double($0.cpuPercent) }.sorted()
+        let usual = sorted[sorted.count / 2]
+        let limit = max(usual * busyFactor, usual + busyMinimumPercent)
+        var minutes = 0
+        var next = last.timestamp
+        for point in points.reversed() {
+            // A missing minute ends the run.
+            guard Double(point.cpuPercent) >= limit, next - point.timestamp <= 90 else { break }
+            minutes += 1
+            next = point.timestamp
+        }
+        return minutes > 0 ? minutes : nil
+    }
+
+    /// The badge on a memory block, such as "+0.8".
+    public static func growthBadge(_ growth: MemoryGrowth) -> String {
+        String(format: "+%.1f", growth.bytes / 1_000_000_000)
+    }
+
+    /// Such as "Safari grew by 0.8 GB in the last hour."
+    public static func growth(of name: String, _ growth: MemoryGrowth) -> String {
+        "\(name) grew by \(gigabytes(growth.bytes)) \(during(growth.seconds))."
+    }
+
+    // MARK: - Panels
+
+    /// - Parameter busiest: The app that uses the most now; 100 is one core.
+    public static func cpu(_ sample: CPUSample?, busiest: (name: String, cpuPercent: Double)? = nil) -> String? {
+        guard let sample, sample.totalUsage.isFinite else { return nil }
+        guard sample.totalUsage >= 10 else { return "Mostly idle." }
+        let total = sample.totalUsage * Double(sample.perCore.count)
+        var text: String
+        if let busiest, total > 0, busiest.cpuPercent > 0 {
+            text = busiest.cpuPercent >= total / 2
+                ? "\(busiest.name) does most of the work."
+                : "\(busiest.name) is the busiest of several apps."
+        } else {
+            text = workload(sample.totalUsage) + "."
+        }
+        if let efficiency = sample.efficiencyUsage, let performance = sample.performanceUsage {
+            let small = efficiency * Double(sample.efficiencyCoreCount ?? 0)
+            let large = performance * Double(sample.performanceCoreCount ?? 0)
+            if small + large > 0 {
+                let share = small / (small + large)
+                if share >= 0.6 { text += " Efficiency cores carry most of it." }
+                if share <= 0.4 { text += " Performance cores carry most of it." }
+            }
+        }
+        return text
+    }
+
+    public static func memory(_ sample: MemorySample?) -> String? {
+        guard let sample, sample.total > 0 else { return nil }
+        // Memory is sold in units of 1024.
+        let total = Units.formatBytes(sample.total, standard: .iec, fractionDigits: 0).replacingOccurrences(of: "iB", with: "B")
+        let pressure: String
+        switch sample.pressure {
+        case .normal: pressure = "Pressure is normal."
+        case .warning: pressure = "Memory is tight."
+        case .critical: pressure = "Memory is very tight."
+        }
+        return "\(pressure) In use, out of \(total)."
+    }
+
+    public static func gpu(_ sample: GPUSample?) -> String? {
+        guard let usage = sample?.utilization, usage.isFinite else { return nil }
+        let work = usage < 5 ? "Almost idle" : workload(usage)
+        guard let watts = sample?.powerWatts, watts.isFinite, watts >= 0 else { return work + "." }
+        return String(format: "%@, drawing %.1f W.", work, watts)
+    }
+
+    /// What got busy when the heat rose.
+    public static func warmedUp(
+        _ timeline: HeatTimeline?, part: String = "CPU", unit: Units.TemperatureUnit = .celsius
+    ) -> String? {
+        guard let timeline else { return nil }
+        guard let rise = timeline.rise else {
+            let watched = timeline.celsius.count - (timeline.celsius.firstIndex { $0 != nil } ?? 0)
+            guard watched >= usualMinutes else { return "Not watched long enough to see what warms it up." }
+            return "\(part) heat has not risen much in the last \(watched) minutes."
+        }
+        if let app = rise.app { return "\(part) heat began to rise around the same time as \(app.name) got busy." }
+        let degrees = unit == .fahrenheit ? rise.celsius * 1.8 : rise.celsius
+        return "\(part) heat rose by \(Int(degrees.rounded()))°. No app was seen getting busy around the same time."
+    }
+
+    /// - Parameter usual: The learned speed at this heat (`FanCurve.speed`).
+    public static func fans(_ sample: FanSample?, usual: FanCurve.Speed? = nil) -> String? {
+        guard let sample else { return nil }
+        guard let fan = sample.fans.max(by: { $0.rpm < $1.rpm }) else { return "This Mac cools itself without fans." }
+        guard let zone = FanNoiseZone(rpm: Double(fan.rpm), minRPM: fan.minRPM, maxRPM: fan.maxRPM) else { return nil }
+        if fan.rpm == 0 { return sample.fans.count == 1 ? "The fan stands still." : "The fans stand still." }
+        let sound = zone == .audible && sample.fans.count == 1 ? "You can hear it" : zone.title
+        guard let usual else { return "\(sound). Learning how your fans react." }
+        guard !usual.isGuess else { return "\(sound). Not seen often enough at this heat to compare." }
+        // A fan follows the heat with a delay, so small differences mean nothing.
+        let tolerance = max(300, usual.rpm * 0.15)
+        if Double(fan.rpm) > usual.rpm + tolerance { return "\(sound), and faster than usual at this heat." }
+        if Double(fan.rpm) < usual.rpm - tolerance { return "\(sound), and slower than usual at this heat." }
+        return "\(sound), and normal at this heat."
+    }
+
+    public static func network(_ health: NetworkConnectionHealth?, _ fitness: ConnectionFitness) -> String? {
+        guard let health else { return nil }
+        if health.status == .disconnected { return "The internet is not reachable." }
+        if health.isProbing { return "Checking the connection." }
+        switch (fitness.videoCalls, fitness.onlineGames) {
+        case (.good, .good): return "Good enough for video calls and online games."
+        case (.good, _): return "Good enough for video calls."
+        case (.notGood(let problem), _): return "Not good enough for video calls: \(words(for: problem))."
+        case (.unknown, _), (.notSeenYet, _): return "Connected. How good it is has not been measured."
+        }
+    }
+
+    /// The small line under "Video calls", "Online games" or "4K video".
+    public static func fitness(_ verdict: ConnectionFitness.Verdict) -> String {
+        switch verdict {
+        case .good: return "Good enough"
+        case .notGood(let problem): return words(for: problem)
+        case .notSeenYet: return "Not seen yet"
+        case .unknown: return "Not measured"
+        }
+    }
+
+    public static func disk(_ volume: VolumeCapacity?, health: DiskHealth? = nil) -> String? {
+        guard let volume, volume.total > 0 else { return nil }
+        let share = Int((Double(volume.used) / Double(volume.total) * 100).rounded())
+        let used = "\(share)% of \(Units.formatBytes(volume.total, standard: .si, fractionDigits: 0)) is used."
+        guard let health else { return used }
+        return (health.needsAttention ? "The drive reports a problem. " : "Drive health is good. ") + used
+    }
+
+    /// - Parameters:
+    ///   - without: Names of the apps already taken out of the forecast.
+    ///   - clock: How the interface writes a time.
+    public static func battery(_ forecast: BatteryForecast?, without: [String] = [], clock: (Date) -> String) -> String? {
+        guard let forecast else { return nil }
+        let end = clock(forecast.emptyDate)
+        guard !without.isEmpty else { return "The battery lasts until about \(end)." }
+        return "Without \(list(without)), it lasts until about \(end)."
+    }
+
+    /// Such as "+2 h 9 m". Nil if it is not worth quitting an app for, below 5 minutes.
+    public static func timeGained(_ seconds: TimeInterval?) -> String? {
+        guard let seconds, seconds >= 5 * 60 else { return nil }
+        return duration(seconds).map { "+" + $0 }
+    }
+
+    /// Such as "4 h 58 m".
+    public static func duration(_ seconds: TimeInterval) -> String? {
+        guard seconds.isFinite, seconds >= 0, seconds < 1e9 else { return nil }
+        let minutes = Int((seconds / 60).rounded())
+        if minutes < 60 { return "\(minutes) m" }
+        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) m"
+    }
+
+    public static func alert(_ replay: AlertReplay?) -> String? {
+        guard let replay else { return nil }
+        guard replay.hasEnoughReadings else { return "Not enough readings yet to try this limit." }
+        let about = replay.isGuess ? "about " : ""
+        // Readings do not always go back a whole hour.
+        let time = during(replay.measuredSeconds)
+        switch replay.firings.count {
+        case 0: return "Would have stayed quiet \(time)."
+        case 1: return "Would have told you \(about)once \(time)."
+        default: return "Would have told you \(about)\(replay.firings.count) times \(time)."
+        }
+    }
+
+    // MARK: - Words
+
+    private static func workload(_ percent: Double) -> String {
+        percent < 40 ? "Light work" : (percent < 80 ? "Busy" : "Working hard")
+    }
+
+    private static func words(for problem: ConnectionFitness.Problem) -> String {
+        switch problem {
+        case .offline: return "offline"
+        case .delay(let ms): return "\(Int(ms.rounded())) ms delay"
+        case .loss(let percent): return percent < 1 ? "under 1% lost" : "\(Int(percent.rounded()))% lost"
+        case .unevenDelay(let ms): return "delay varies by \(Int(ms.rounded())) ms"
+        }
+    }
+
+    private static func gigabytes(_ bytes: Double) -> String { String(format: "%.1f GB", bytes / 1_000_000_000) }
+
+    /// "In the last hour" only if it was close to an hour.
+    private static func during(_ seconds: TimeInterval) -> String {
+        let minutes = Int((seconds / 60).rounded())
+        return minutes >= 55 ? "in the last hour" : "in the last \(minutes) minutes"
+    }
+
+    private static func list(_ names: [String]) -> String {
+        guard names.count > 1, let last = names.last else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " and " + last
+    }
+}
