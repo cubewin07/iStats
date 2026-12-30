@@ -202,8 +202,10 @@ Text, lines and fills of a panel are mixed from its accent, so each panel stays 
 | Card | white at 62% | white at 7.5% |
 | Solid card, for sheets that slide over | base mixed 72% to white | base mixed 12% to white |
 | Track | accent at 13% | white at 13% |
-| Selected tab | white | white at 8% |
-| Selected time range | white | white at 8% |
+| Time range control and "Find an app" field | the track | the card, with its lit edge on the time range control |
+| Selected tab | white | white at 8%, with the lit edge |
+| Selected time range | white | white at 6%, with the lit edge |
+| Lit edge | none | a line inside the top, white at 14%, and a 1 pt ring, white at 5% |
 | Hairline | text colour at 12% | white at 12% |
 | App tones 1, 2, 3 | accent, then 44% and 70% to white | white, then dark accent mixed 24% and 50% to the base |
 | Fan curve and heat | `STOPS` and `SCALE` in `art.js` | the same |
@@ -212,9 +214,9 @@ Tiles in Overview and the Settings map use brighter hues in light mode (`BR` in 
 
 An app keeps its tone while a panel is open, even when the ranking changes. Because the tones are close, every series is also named in the rows below its chart. Text uses text colours, never a series colour. Warnings always carry an icon or word as well as colour.
 
-**Contrast is measured on the drawn pixels,** because text sits on a changing light. Text needs 4.5 to 1 and large numbers 3 to 1, on every tab and with every time range selected, except what is dimmed behind an open app card. The first check only covered the first tab of each board; on the others the picture is small and text lies on the brightest part of the light, where dark mode failed. The owner approved the corrected dark values above on 2026-12-30 (measurements: [`10-10.8-contrast-findings.md`](../../handoffs/10-10.8-contrast-findings.md)). White text on a fill needs a deep fill: dark mode uses darker fills than the accents for this reason.
+**Contrast is measured on the drawn pixels,** because text sits on a changing light. Text needs 4.5 to 1 and large numbers 3 to 1, on every tab, with every time range selected, and with an alert or a pause strip above the tabs (never both at once), except what is dimmed behind an open app card. The first check only covered the first tab of each board; on the others the picture is small and text lies on the brightest part of the light, where dark mode failed. The owner approved the corrected dark values above on 2026-12-30 (measurements: [`10-10.8-contrast-findings.md`](../../handoffs/10-10.8-contrast-findings.md)). White text on a fill needs a deep fill: dark mode uses darker fills than the accents for this reason.
 
-**Marks** such as lines and fills need 3 to 1 on a card. App tones 2 and 3, and accent marks in dark mode, are exempt where a label or row names them: they are steps of one colour, and the name and number carry the information. A mark without a label is not exempt.
+**Marks** such as lines and fills need 3 to 1 on a card. App tones 2 and 3, and accent marks in dark mode, are exempt where a label or row names them: they are steps of one colour, and the name and number carry the information. A mark without a label is not exempt. One more accepted exception: the light CPU accent directly on its light is 2.97 on the brightest spot.
 
 ## 8. Panels
 

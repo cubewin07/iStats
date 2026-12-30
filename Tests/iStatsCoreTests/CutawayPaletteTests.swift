@@ -9,6 +9,9 @@ private typealias RGBColor = iStatsCore.RGBColor
 final class CutawayPaletteTests: XCTestCase {
     private static let textMinimum = 4.5
     private static let markMinimum = 3.0
+    /// Small labels are judged like the drawings (`reference/source/check.py`): the worst 8% of the pixels under a
+    /// label do not count, because its box also holds empty corners.
+    private static let labelTolerance = 0.08
 
     private let destinations = PanelDestination.strip(categories: MetricCategory.allCases)
     private let modes = [false, true]
@@ -47,24 +50,43 @@ final class CutawayPaletteTests: XCTestCase {
         }
     }
 
+    /// Strips that can lie above the tabs and push everything below them down, onto the brightest spot:
+    /// none, "Monitoring is paused" (36 pt) or an alert (50 pt with its margins). Never both: dark Memory would fall to 4.43.
+    private let strips: [Double] = [0, 36, 50]
+
     private func tabLabels(for category: MetricCategory) -> [Area] {
         let layout = layout(for: category)
-        return labels(count: layout.tabs, halfWidth: 24, y: (layout.picture + 17)...(layout.picture + 33))
+        return strips.flatMap { strip in
+            let top = layout.picture + strip + 17
+            return labels(count: layout.tabs, halfWidth: 24, y: top...(top + 16))
+        }
     }
 
     private func rangeLabels(for category: MetricCategory) -> [Area] {
-        let top = layout(for: category).picture + 63
-        return labels(count: 5, halfWidth: 26, y: top...(top + 16))
+        strips.flatMap { strip in
+            let top = layout(for: category).picture + strip + 63
+            return labels(count: 5, halfWidth: 26, y: top...(top + 16))
+        }
+    }
+
+    /// The text of the "Find an app" field, which lies where the time ranges do on the other tabs.
+    private func findField(for category: MetricCategory) -> [Area] {
+        strips.map { strip in
+            let top = layout(for: category).picture + strip + 63
+            return Area(x: 50...130, y: top...(top + 16))
+        }
     }
 
     /// Lowest contrast of `color` anywhere in the areas, with `layers` lying over the light.
+    /// `ignoring` leaves out that share of the worst points of each area.
     private func lowestContrast(
         of color: RGBColor, on destination: PanelDestination, dark: Bool, wide: Bool = false,
-        in areas: [Area], through layers: [RGBColor] = []
+        in areas: [Area], through layers: [RGBColor] = [], ignoring share: Double = 0
     ) -> Double {
         let steps = 40
         var lowest = Double.infinity
         for area in areas {
+            var ratios: [Double] = []
             for column in 0...steps {
                 for row in 0...steps {
                     let x = area.x.lowerBound + (area.x.upperBound - area.x.lowerBound) * Double(column) / Double(steps)
@@ -72,9 +94,11 @@ final class CutawayPaletteTests: XCTestCase {
                     let light = CutawayPalette.lightColor(
                         for: destination, dark: dark, wide: wide, x: x / Self.panel.width, y: y / Self.panel.height)
                     let background = layers.reduce(light) { $1.composited(over: $0) }
-                    lowest = min(lowest, color.contrastRatio(with: background))
+                    ratios.append(color.contrastRatio(with: background))
                 }
             }
+            ratios.sort()
+            lowest = min(lowest, ratios[Int(Double(ratios.count) * share)])
         }
         return lowest
     }
@@ -144,10 +168,10 @@ final class CutawayPaletteTests: XCTestCase {
                 let skin = CutawayPalette.Skin(for: destination, dark: dark)
                 let areas = tabLabels(for: category)
                 assertContrast(
-                    lowestContrast(of: skin.text, on: destination, dark: dark, in: areas, through: [skin.card, skin.selectedTab]),
+                    lowestContrast(of: skin.text, on: destination, dark: dark, in: areas, through: [skin.card, skin.selectedTab], ignoring: Self.labelTolerance),
                     "selected tab", destination, dark: dark)
                 assertContrast(
-                    lowestContrast(of: skin.secondTextOnCard, on: destination, dark: dark, in: areas, through: [skin.card]),
+                    lowestContrast(of: skin.secondTextOnCard, on: destination, dark: dark, in: areas, through: [skin.card], ignoring: Self.labelTolerance),
                     "other tab", destination, dark: dark)
             }
         }
@@ -161,11 +185,26 @@ final class CutawayPaletteTests: XCTestCase {
                 let skin = CutawayPalette.Skin(for: destination, dark: dark)
                 let areas = rangeLabels(for: category)
                 assertContrast(
-                    lowestContrast(of: skin.text, on: destination, dark: dark, in: areas, through: [skin.track, skin.selectedRange]),
+                    lowestContrast(of: skin.text, on: destination, dark: dark, in: areas, through: [skin.controlFill, skin.selectedRange],
+                        ignoring: Self.labelTolerance),
                     "selected range", destination, dark: dark)
                 assertContrast(
-                    lowestContrast(of: skin.secondTextOnCard, on: destination, dark: dark, in: areas, through: [skin.track]),
+                    lowestContrast(of: skin.secondTextOnCard, on: destination, dark: dark, in: areas, through: [skin.controlFill], ignoring: Self.labelTolerance),
                     "other range", destination, dark: dark)
+            }
+        }
+    }
+
+    func testFindFieldText() {
+        for dark in modes {
+            for category in MetricCategory.allCases {
+                let destination = PanelDestination.category(category)
+                let skin = CutawayPalette.Skin(for: destination, dark: dark)
+                assertContrast(
+                    lowestContrast(
+                        of: skin.secondTextOnCard, on: destination, dark: dark, in: findField(for: category),
+                        through: [skin.controlFill], ignoring: Self.labelTolerance),
+                    "Find an app", destination, dark: dark)
             }
         }
     }
@@ -206,11 +245,11 @@ final class CutawayPaletteTests: XCTestCase {
     }
 
     /// Light mode only; dark accent marks are exempt, see `testMarksOnACard`.
+    /// Accepted exception (owner, 2026-12-30): the light CPU accent is 2.97 on the brightest spot of its light.
     func testAccentMarksOnTheLight() {
         for destination in destinations {
             let accent = CutawayPalette.Skin(for: destination, dark: false).accent
             let ratio = lowestContrast(of: accent, on: destination, dark: false, in: [onLight])
-            // The CPU accent is 2.97 on the very brightest spot of its light. Reported in the 10.8 summary.
             let minimum = destination == .category(.cpu) ? 2.95 : Self.markMinimum
             assertContrast(ratio, atLeast: minimum, "accent on the light", destination, dark: false)
         }

@@ -64,9 +64,16 @@ public enum CutawayPalette {
         public let card: RGBColor
         /// Opaque, for sheets that slide over a panel.
         public let solidCard: RGBColor
+        /// Behind bars and meters.
         public let track: RGBColor
+        /// The time range control and the "Find an app" field.
+        public let controlFill: RGBColor
         public let selectedTab: RGBColor
         public let selectedRange: RGBColor
+        /// Lit edge of the control and of the selected tab and range: a 1 pt line along the top inside a 1 pt ring.
+        /// Clear in light mode.
+        public let controlEdgeTop: RGBColor
+        public let controlEdgeRing: RGBColor
         public let hairline: RGBColor
         /// The three largest apps of a chart, largest first.
         public let appTones: [RGBColor]
@@ -92,8 +99,11 @@ public enum CutawayPalette {
                 card = white.withAlpha(0.075)
                 solidCard = light.base.mixed(with: white, by: 0.12)
                 track = white.withAlpha(0.13)
+                controlFill = card
                 selectedTab = white.withAlpha(0.08)
-                selectedRange = white.withAlpha(0.08)
+                selectedRange = white.withAlpha(0.06)
+                controlEdgeTop = white.withAlpha(0.14)
+                controlEdgeRing = white.withAlpha(0.05)
                 hairline = white.withAlpha(0.12)
                 appTones = [white, accent.mixed(with: light.base, by: 0.24), accent.mixed(with: light.base, by: 0.5)]
                 quietTone = accent.mixed(with: light.base, by: 0.6)
@@ -108,8 +118,11 @@ public enum CutawayPalette {
                 card = white.withAlpha(0.62)
                 solidCard = light.base.mixed(with: white, by: 0.72)
                 track = accent.withAlpha(0.13)
+                controlFill = track
                 selectedTab = white
                 selectedRange = white
+                controlEdgeTop = white.withAlpha(0)
+                controlEdgeRing = white.withAlpha(0)
                 hairline = text.withAlpha(0.12)
                 appTones = [accent, accent.mixed(with: white, by: 0.44), accent.mixed(with: white, by: 0.7)]
                 quietTone = accent.mixed(with: RGBColor(rgb: 0x8E8E9E), by: 0.66).mixed(with: white, by: 0.42)
