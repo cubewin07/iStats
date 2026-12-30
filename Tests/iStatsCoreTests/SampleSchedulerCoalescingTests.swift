@@ -300,6 +300,18 @@ final class SampleSchedulerCoalescingTests: XCTestCase {
         await scheduler.stop()
         streamTask.cancel()
     }
+
+    /// With no pause in between, or the first reading after `start()` could be sent before anybody listens.
+    func testAStreamListensAsSoonAsItIsMade() async {
+        let scheduler = SampleScheduler()
+        let stream = scheduler.stream, batches = scheduler.batchStream
+        XCTAssertEqual(scheduler.listenerCount, 2)
+        for task in [Task { for await _ in stream {} }, Task { for await _ in batches {} }] {
+            task.cancel()
+            await task.value
+        }
+        XCTAssertEqual(scheduler.listenerCount, 0, "Nobody listens any more")
+    }
 }
 
 // Thread-safe wrapper for test state assertions

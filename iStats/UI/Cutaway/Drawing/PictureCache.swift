@@ -48,6 +48,8 @@ final class PictureCache {
     /// How often fixed layers were drawn. Tests watch it.
     private(set) var drawCount = 0
     private(set) var lastDrawingSeconds = 0.0
+    /// Whether something is still being drawn. Tests wait for it.
+    var isDrawing: Bool { entries.values.contains { $0.drawing != nil } }
     var keptCount: Int { entries.values.filter { $0.pictures != nil }.count }
 
     init(keepSeconds: Double = 30) {
