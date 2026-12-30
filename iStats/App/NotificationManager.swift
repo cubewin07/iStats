@@ -184,12 +184,19 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
         completionHandler([.banner, .sound, .list])
     }
 
+    /// Set by `AppDelegate`: opens whatever the clicked notification is about, given its identifier.
+    public var onNotificationClicked: ((String) -> Void)?
+
     /// Handles user interaction when clicking or responding to a delivered notification.
     public nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            let identifier = response.notification.request.identifier
+            Task { @MainActor [weak self] in self?.onNotificationClicked?(identifier) }
+        }
         completionHandler()
     }
 }

@@ -85,7 +85,7 @@ public struct HostMemoryInfoProvider: MemoryInfoProvider {
         var vmStats = vm_statistics64()
         let result = withUnsafeMutablePointer(to: &vmStats) { ptr in
             ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
-                host_statistics64(mach_host_self(), HOST_VM_INFO64, intPtr, &count)
+                host_statistics64(HostPort.shared, HOST_VM_INFO64, intPtr, &count)
             }
         }
 
@@ -94,7 +94,7 @@ public struct HostMemoryInfoProvider: MemoryInfoProvider {
         }
 
         var pageSize: vm_size_t = 0
-        let pageResult = host_page_size(mach_host_self(), &pageSize)
+        let pageResult = host_page_size(HostPort.shared, &pageSize)
         guard pageResult == KERN_SUCCESS, pageSize > 0 else {
             throw SamplerError.systemCallFailed("host_page_size failed with kern_return_t: \(pageResult)")
         }

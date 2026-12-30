@@ -6,6 +6,7 @@ import iStatsCore
 final class Phase5ValidationTests: XCTestCase {
 
     func testLiveValidationThermalFanGPU() throws {
+        try XCTSkipIf(AppleSMCClient.shared.connection() == nil, "Needs a real Mac: virtual machines have no SMC.")
         print("\n=======================================================")
         print("PHASE 5 LIVE METRIC VALIDATION (Thermal, Fan, GPU)")
         print("=======================================================")

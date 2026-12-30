@@ -1,0 +1,25 @@
+name: Bug report
+description: Something is wrong, missing or slow
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In iStats, open Settings, then About, and click Copy Diagnostics. It lists your Mac model, macOS version and which sensors work. It holds no readings.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash report
+      description: Only if iStats quit by itself. Open Console, choose Crash Reports, and paste the newest iStats entry. This report is public, so remove anything you do not want to share.
+      render: text

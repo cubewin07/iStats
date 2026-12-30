@@ -54,6 +54,8 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         public static let lastUpdateETag = "iStats.lastUpdateETag"
         public static let lastCachedReleaseData = "iStats.lastCachedReleaseData"
         public static let skippedUpdateVersion = "iStats.skippedUpdateVersion"
+        public static let lastAnnouncedUpdateVersion = "iStats.lastAnnouncedUpdateVersion"
+        public static let hidesMoveToApplicationsHint = "iStats.hidesMoveToApplicationsHint"
     }
 
     // MARK: - Singleton
@@ -277,7 +279,7 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
 
     // MARK: - Self-Updater (ADR 0012)
 
-    /// Whether iStats checks GitHub Releases automatically at launch (throttled to every 24h).
+    /// Whether iStats checks GitHub Releases automatically (at launch and while running, at most every 24h).
     @Published public var automaticallyChecksForUpdates: Bool {
         didSet { userDefaults.set(automaticallyChecksForUpdates, forKey: Keys.automaticallyChecksForUpdates) }
     }
@@ -300,6 +302,16 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
     /// SemVer string skipped by the user (e.g., `"0.2.0"`).
     @Published public var skippedUpdateVersion: String? {
         didSet { Self.setOptionalString(skippedUpdateVersion, forKey: Keys.skippedUpdateVersion, in: userDefaults) }
+    }
+
+    /// The version a notification was last posted for, so each update is announced once.
+    @Published public var lastAnnouncedUpdateVersion: String? {
+        didSet { Self.setOptionalString(lastAnnouncedUpdateVersion, forKey: Keys.lastAnnouncedUpdateVersion, in: userDefaults) }
+    }
+
+    /// Whether the user asked not to see the "Move iStats to Applications" hint again.
+    @Published public var hidesMoveToApplicationsHint: Bool {
+        didSet { userDefaults.set(hidesMoveToApplicationsHint, forKey: Keys.hidesMoveToApplicationsHint) }
     }
 
     // MARK: - Alert Rule Helpers
@@ -442,6 +454,8 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.lastUpdateETag = userDefaults.string(forKey: Keys.lastUpdateETag)
         self.lastCachedReleaseData = userDefaults.data(forKey: Keys.lastCachedReleaseData)
         self.skippedUpdateVersion = userDefaults.string(forKey: Keys.skippedUpdateVersion)
+        self.lastAnnouncedUpdateVersion = userDefaults.string(forKey: Keys.lastAnnouncedUpdateVersion)
+        self.hidesMoveToApplicationsHint = userDefaults.bool(forKey: Keys.hidesMoveToApplicationsHint)
     }
 
     // MARK: - Helpers
@@ -665,6 +679,8 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.lastUpdateETag = nil
         self.lastCachedReleaseData = nil
         self.skippedUpdateVersion = nil
+        self.lastAnnouncedUpdateVersion = nil
+        self.hidesMoveToApplicationsHint = false
     }
 }
 

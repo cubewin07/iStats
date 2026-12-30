@@ -14,6 +14,40 @@ final class CategoryVisualTests: XCTestCase {
         XCTAssertEqual(interval(.cpu, 2, false), 2)
     }
 
+    func testReadingsSlowDownWhileNobodyIsLooking() async throws {
+        func interval(_ refresh: TimeInterval) -> TimeInterval {
+            MetricsCoordinator.interval(for: .cpu, refresh: refresh, isPanelOpen: true, isUnattended: true)
+        }
+        XCTAssertEqual(interval(2), 30)
+        XCTAssertEqual(interval(60), 60, "Never faster than the refresh setting")
+
+        let suite = "test.istats.unattended.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let scheduler = SampleScheduler()
+        let coordinator = MetricsCoordinator(
+            scheduler: scheduler, store: MetricsStore(), preferencesStore: PreferencesStore(userDefaults: defaults)
+        )
+        coordinator.start()
+        defer { coordinator.stop() }
+
+        func waitForInterval(_ expected: TimeInterval) async throws {
+            for _ in 0..<100 {
+                if await scheduler.interval(for: .cpu) == expected { return }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            XCTFail("CPU interval never became \(expected)")
+        }
+        try await waitForInterval(2)
+        coordinator.setUnattended(.displayAsleep, active: true)
+        coordinator.setUnattended(.sessionInactive, active: true)
+        try await waitForInterval(30)
+        coordinator.setUnattended(.displayAsleep, active: false)
+        XCTAssertEqual(coordinator.unattendedReasons, [.sessionInactive], "Still in the background")
+        coordinator.setUnattended(.sessionInactive, active: false)
+        try await waitForInterval(2)
+    }
+
     func testOpeningAPanelRestoresTheRefreshRate() async throws {
         let suite = "test.istats.cadence.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

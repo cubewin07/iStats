@@ -106,6 +106,7 @@ final class FanSamplerTests: XCTestCase {
     // MARK: - Live Hardware Telemetry
 
     func testLiveHostFanInfoProviderAndSampler() throws {
+        try XCTSkipIf(AppleSMCClient.shared.connection() == nil, "Needs a real Mac: virtual machines have no SMC.")
         let provider = HostFanInfoProvider()
         let count = try provider.fanCount()
         let fans = try provider.fans()

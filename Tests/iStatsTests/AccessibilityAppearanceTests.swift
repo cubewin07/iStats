@@ -284,8 +284,10 @@ final class AccessibilityAppearanceTests: XCTestCase {
         let singlePoints = (0..<20).map { i in
             ChartPoint(timestamp: now - Double(19 - i), value: 25.0 + Double(i) * 2.0)
         }
-        let dualPoints = (0..<20).map { i in
-            DualChartPoint(timestamp: now - Double(19 - i), primary: 20.0 + Double(i), secondary: 10.0 + Double(i % 5))
+        let dualPoints = (0..<20).map { (i: Int) -> DualChartPoint in
+            let timestamp: TimeInterval = now - Double(19 - i)
+            let secondary: Double = 10.0 + Double(i % 5)
+            return DualChartPoint(timestamp: timestamp, primary: 20.0 + Double(i), secondary: secondary)
         }
         let buckets = (0..<20).map { i in
             let mean = 35.0 + Double(i)

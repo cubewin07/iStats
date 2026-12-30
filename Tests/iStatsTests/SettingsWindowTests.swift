@@ -53,6 +53,32 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(controller.currentSection, .category(.cpu), "showPreferences() preserves the current section")
     }
 
+    /// A closed Settings window that stays alive gains memory on every reading (issue #30).
+    func testClosingReleasesTheWindowAndReopeningKeepsThePage() async throws {
+        let (defaults, prefs, coord, center, suiteName) = makeContext()
+        let controller = PreferencesWindowController(
+            store: prefs, coordinator: coord, notificationCenter: center, frameAutosaveName: nil
+        )
+        defer { cleanup(controller: controller, defaults: defaults, suiteName: suiteName) }
+
+        weak var content: NSViewController?
+        autoreleasepool {
+            controller.show(section: .category(.cpu))
+            content = controller.window?.contentViewController
+            XCTAssertNotNil(content)
+            controller.close()
+        }
+        XCTAssertNil(controller.window)
+        for _ in 0..<40 where content != nil {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertNil(content, "The SwiftUI tree must go away with the window")
+
+        controller.showPreferences()
+        XCTAssertNotNil(controller.window)
+        XCTAssertEqual(controller.currentSection, .category(.cpu))
+    }
+
     // MARK: - Persistence & Stale Key Fallback
 
     func testLastSectionPersistsAcrossControllerInstances() {

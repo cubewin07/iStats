@@ -826,4 +826,38 @@ final class MenuBarControllerInteractionTests: XCTestCase {
         XCTAssertTrue(prefs.menuBarItems.contains(memItem))
         XCTAssertNil(controller.statusItems[cpuItem.id])
     }
+
+    func testContextMenuOffersAPendingUpdate() throws {
+        let suiteName = "test.istats.updatemenu.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let prefs = PreferencesStore(userDefaults: defaults)
+        let item = MenuBarItemConfig(category: .cpu, style: .text)
+        prefs.menuBarItems = [item]
+        let controller = MenuBarController(preferences: prefs, coordinator: MetricsCoordinator(preferencesStore: prefs))
+        let button = try XCTUnwrap(controller.statusItems[item.id]?.button)
+        let url = try XCTUnwrap(URL(string: "https://example.com/a"))
+        let asset = GitHubReleaseAsset(name: "a", browserDownloadURL: url, size: 1)
+        controller.pendingUpdateProvider = {
+            AvailableUpdate(
+                version: AppVersion(major: 1, minor: 2, patch: 0), tagName: "v1.2.0", releaseName: "", releaseNotes: "",
+                releaseURL: url, publishedAt: nil,
+                assets: SelectedReleaseAssets(archive: asset, checksum: asset, signature: asset)
+            )
+        }
+        XCTAssertEqual(controller.makeContextMenu(for: button).items.first?.title, "Update to iStats 1.2.0…")
+
+        // A clicked alert opens its panel, even for a category without a widget.
+        controller.revealPanel(for: .disk)
+        XCTAssertEqual(PanelController.shared.currentDestination, .category(.disk))
+        controller.hidePanel()
+    }
+
+    func testAlertNotificationsLeadToTheirCategory() {
+        for type in AlertCoordinator.AlertType.allCases {
+            XCTAssertNotNil(AlertCoordinator.AlertType.category(forNotification: type.notificationIdentifier), type.rawValue)
+        }
+        XCTAssertEqual(AlertCoordinator.AlertType.category(forNotification: "iStats.alert.diskLow"), .disk)
+        XCTAssertNil(AlertCoordinator.AlertType.category(forNotification: "iStats.alert.test"))
+    }
 }

@@ -394,12 +394,8 @@ public struct HostGPUInfoProvider: GPUInfoProvider {
         var iter: io_iterator_t = 0
         if IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOMobileFramebuffer"), &iter) == KERN_SUCCESS {
             defer { IOObjectRelease(iter) }
-            var service = IOIteratorNext(iter)
-            while service != 0 {
-                defer {
-                    IOObjectRelease(service)
-                    service = IOIteratorNext(iter)
-                }
+            while case let service = IOIteratorNext(iter), service != 0 {
+                defer { IOObjectRelease(service) }
                 var propsRef: Unmanaged<CFMutableDictionary>?
                 if IORegistryEntryCreateCFProperties(service, &propsRef, kCFAllocatorDefault, 0) == KERN_SUCCESS,
                    let dict = propsRef?.takeRetainedValue() as? [String: Any],

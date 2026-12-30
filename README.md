@@ -14,7 +14,19 @@
 
 iStats shows how your Mac is doing: processor, memory, graphics, temperature, fans, network, disk and battery. Put the readings you care about in the menu bar and click one for the details.
 
-It is a learning project, written in Swift 6 with AppKit and SwiftUI and no third-party packages. There is no published release yet, so for now you [build it yourself](#build-and-run).
+It is a learning project, written in Swift 6 with AppKit and SwiftUI and no third-party packages. It runs on macOS 13 and later, on Apple silicon and Intel.
+
+## Install
+
+There is no published release yet, so for now you [build it yourself](#build-and-run). Once there is one:
+
+1. Download `iStats-v….zip` from [Releases](https://github.com/cubewin07/iStats/releases) and open it.
+2. Drag iStats to your Applications folder, then open it from there.
+3. If macOS says it cannot check the app, open System Settings → Privacy & Security, scroll down and click **Open Anyway**. This happens because releases are not notarized by Apple yet. You only do it once.
+
+iStats checks for updates by itself. When there is one, the ⋯ button in the panels shows a dot, and you choose when to install it.
+
+To remove iStats, turn off **Open at login** in Settings, quit it, and move it to the Trash.
 
 ## What it does
 
@@ -62,7 +74,7 @@ What appears depends on your Mac. Some readings, including temperatures, fan spe
 ### Alerts and settings
 
 - **Alerts** for high CPU, memory, temperature or disk use, and for a low or full battery. They are off until you turn them on. You choose how long a condition must last before you hear about it, and the threshold where one applies.
-- **Refresh rate** from 0.5 to 60 seconds (2 by default). With every panel closed, temperature, fans and power are read at most every 6 seconds to save energy.
+- **Refresh rate** from 0.5 to 60 seconds (2 by default). With every panel closed, temperature, fans and power are read at most every 6 seconds to save energy. With the display asleep, everything is read at most every 30 seconds.
 - **Pause** monitoring by hand, or automatically in Low Power Mode.
 - **Units** for temperature, network rates and storage sizes.
 - **Open at login**, and an optional Dock icon.
@@ -105,7 +117,21 @@ xcodebuild test -project iStats.xcodeproj -scheme iStatsApp -destination 'platfo
 
 Keep `--scratch-path`: building inside the project folder can fail with disk I/O errors.
 
+### Release
+
+Pushing a tag such as `v0.2.0` runs [`release.yml`](./.github/workflows/release.yml), which tests, builds, signs and publishes the app. It needs the `UPDATE_SIGNING_PRIVATE_KEY` secret.
+
+To have Apple notarize releases, so that they open without a warning, join the Apple Developer Program and add these secrets:
+
+| Secret | Value |
+| :--- | :--- |
+| `DEVELOPER_ID_CERTIFICATE` | Developer ID Application certificate, exported as `.p12` and base64 encoded |
+| `DEVELOPER_ID_CERTIFICATE_PASSWORD` | Password of the `.p12` file |
+| `NOTARY_KEY` | Contents of an App Store Connect API key (`.p8`) |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | The key's ID and issuer ID |
+
 ### App icon
+
 The icon is drawn in code by [`scripts/make-app-icon.swift`](./scripts/make-app-icon.swift). Edit the colors or shapes there instead of the PNG files, then rebuild the app:
 
 ```bash
@@ -167,4 +193,4 @@ docs/                   Specs, decisions, phase plans and reports
 
 ## License
 
-MIT. The license file has not been added to the repository yet.
+[MIT](./LICENSE)

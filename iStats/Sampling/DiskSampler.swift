@@ -33,6 +33,30 @@ public extension DiskInfoProvider {
     func health() -> DiskHealth? { nil }
 }
 
+/// Remembers volume names for a minute. Looking one up is slow and allocates, and names rarely change.
+final class VolumeNameCache: @unchecked Sendable {
+    static let shared = VolumeNameCache()
+
+    private let lifetime: TimeInterval
+    private let lock = NSLock()
+    private var names: [String: (name: String, readAt: Date)] = [:]
+
+    init(lifetime: TimeInterval = 60) {
+        self.lifetime = lifetime
+    }
+
+    func name(for mountPoint: String, now: Date = Date(), lookUp: () -> String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        // Expired entries go too, so ejected volumes are not kept.
+        names = names.filter { abs(now.timeIntervalSince($0.value.readAt)) < lifetime }
+        if let known = names[mountPoint] { return known.name }
+        let name = lookUp()
+        names[mountPoint] = (name, now)
+        return name
+    }
+}
+
 /// Darwin `getfsstat` and IOKit `IOBlockStorageDriver` implementation of `DiskInfoProvider`.
 public struct HostDiskInfoProvider: DiskInfoProvider {
     public init() {}
@@ -78,19 +102,7 @@ public struct HostDiskInfoProvider: DiskInfoProvider {
             // Ignore 0-byte pseudo/virtual mounts
             guard totalBytes > 0 else { continue }
 
-            let url = URL(fileURLWithPath: mountPoint)
-            let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeLocalizedNameKey]
-            let resValues = try? url.resourceValues(forKeys: keys)
-            let rawName = resValues?.volumeLocalizedName ?? resValues?.volumeName ?? FileManager.default.displayName(atPath: mountPoint)
-
-            let name: String
-            if !rawName.isEmpty {
-                name = rawName
-            } else if mountPoint == "/" {
-                name = "Macintosh HD"
-            } else {
-                name = url.lastPathComponent.isEmpty ? mountPoint : url.lastPathComponent
-            }
+            let name = VolumeNameCache.shared.name(for: mountPoint) { Self.lookUpName(mountPoint: mountPoint) }
 
             volumes.append(
                 VolumeCapacity(
@@ -109,6 +121,15 @@ public struct HostDiskInfoProvider: DiskInfoProvider {
             if v2.mountPoint == "/" { return false }
             return v1.mountPoint < v2.mountPoint
         }
+    }
+
+    private static func lookUpName(mountPoint: String) -> String {
+        let url = URL(fileURLWithPath: mountPoint)
+        let values = try? url.resourceValues(forKeys: [.volumeNameKey, .volumeLocalizedNameKey])
+        let name = values?.volumeLocalizedName ?? values?.volumeName ?? FileManager.default.displayName(atPath: mountPoint)
+        if !name.isEmpty { return name }
+        if mountPoint == "/" { return "Macintosh HD" }
+        return url.lastPathComponent.isEmpty ? mountPoint : url.lastPathComponent
     }
 
     /// Queries IOKit registry for all `IOBlockStorageDriver` services and sums their statistics.

@@ -590,4 +590,16 @@ final class MenuBarDirtyCheckingTests: XCTestCase {
         )
         XCTAssertFalse(img1 === img2, "drawSingleLineThroughput must not return stale cached image when colors differ")
     }
+
+    func testGraphImagesStayOutOfTheReusableCache() throws {
+        let (defaults, prefs, coord, _, suiteName) = makeContext()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        MenuBarIconRenderer.clearImageCache()
+
+        coord.handleReading(MetricReading.wrap(category: .gpu, value: GPUSample(utilization: 30)))
+        let config = MenuBarItemConfig(category: .gpu, style: .sparkline)
+        let key = try XCTUnwrap(MenuBarIconRenderer.render(config: config, coordinator: coord, preferences: prefs).visualKey)
+        XCTAssertNil(MenuBarIconRenderer.imageCache.object(forKey: key as NSString))
+        XCTAssertNotNil(MenuBarIconRenderer.graphCache.object(forKey: key as NSString))
+    }
 }

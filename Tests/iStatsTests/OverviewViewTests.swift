@@ -118,10 +118,15 @@ final class OverviewViewTests: XCTestCase {
         let (defaults, prefs, coord, suite) = makeContext()
         defer { cleanup(defaults, suite: suite) }
 
+        // Separate typed values: older Swift 6 compilers give up on the sum of literals.
+        let days: TimeInterval = 3 * 86400
+        let hours: TimeInterval = 14 * 3600
+        let minutes: TimeInterval = 22 * 60
+        let uptime = days + hours + minutes
         let view = OverviewView(
             coordinator: coord,
             preferences: prefs,
-            uptimeProvider: { 3 * 86400 + 14 * 3600 + 22 * 60 }
+            uptimeProvider: { uptime }
         )
         XCTAssertEqual(view.uptimeSummaryText, "Uptime 3d 14h 22m")
 

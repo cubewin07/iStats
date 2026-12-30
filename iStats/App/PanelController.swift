@@ -412,11 +412,7 @@ public final class PanelController: NSObject, ObservableObject {
             var frame = panel.frame
             frame.origin = clampedPinnedOrigin(savedOrigin, for: frame.size)
             if shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && NSAnimationContext.current.duration > 0 {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.28
-                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1.0)
-                    panel.animator().setFrame(frame, display: true)
-                }
+                animate(panel, to: frame, duration: 0.28)
             } else {
                 panel.setFrame(frame, display: true, animate: false)
             }
@@ -540,14 +536,35 @@ public final class PanelController: NSObject, ObservableObject {
 
         let shouldAnimate = animated && shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && NSAnimationContext.current.duration > 0
         if shouldAnimate {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.32
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1.0)
-                panel.animator().setFrame(targetFrame, display: true)
-            }
+            animate(panel, to: targetFrame, duration: 0.32)
         } else {
             panel.setFrame(targetFrame, display: true)
         }
+    }
+
+    private func animate(_ panel: MetricPanel, to frame: NSRect, duration: TimeInterval) {
+        panel.frameAnimationCount &+= 1
+        let count = panel.frameAnimationCount
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1.0)
+            panel.animator().setFrame(frame, display: true)
+        }, completionHandler: { [weak self, weak panel] in
+            MainActor.assumeIsolated {
+                guard let panel, panel.frameAnimationCount == count else { return }
+                self?.settleHeight(of: panel)
+            }
+        })
+    }
+
+    /// Snaps a panel to the height it was heading for. AppKit can drop a frame animation part way, and the
+    /// content will not report its height again once it has settled (issue #29).
+    func settleHeight(of panel: MetricPanel) {
+        guard panel.isVisible, let height = panel.targetHeight, abs(panel.frame.height - height) >= 1.0 else { return }
+        var frame = panel.frame
+        frame.origin.y = frame.maxY - height
+        frame.size.height = height
+        panel.setFrame(frame, display: true)
     }
 
     private func measureHeight<V: View>(of view: V) -> CGFloat {
@@ -578,11 +595,7 @@ public final class PanelController: NSObject, ObservableObject {
 
         let shouldAnimate = animated && shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && NSAnimationContext.current.duration > 0
         if shouldAnimate {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.30
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1.0)
-                panel.animator().setFrame(targetFrame, display: true)
-            }
+            animate(panel, to: targetFrame, duration: 0.30)
         } else {
             panel.setFrame(targetFrame, display: true)
         }

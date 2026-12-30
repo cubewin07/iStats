@@ -125,7 +125,14 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
 
     // MARK: - NSWindowDelegate
 
+    /// Drops the window and its SwiftUI tree. A closed window that stays alive keeps observing the
+    /// coordinator and gains memory on every reading (issue #30).
     public func windowWillClose(_ notification: Notification) {
-        // Keep window reference retained so it can be re-shown rapidly.
+        guard let closing = window, notification.object as? NSWindow === closing else { return }
+        window = nil
+        closing.delegate = nil
+        // Free the autosave name so the next window can claim it. The frame is already saved.
+        closing.setFrameAutosaveName("")
+        closing.contentViewController = nil
     }
 }

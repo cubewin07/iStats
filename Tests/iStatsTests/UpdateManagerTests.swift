@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SwiftUI
 import XCTest
 @testable import iStats
 @testable import iStatsCore
@@ -208,6 +209,79 @@ final class UpdateManagerTests: XCTestCase {
         manager.checkForUpdatesInBackgroundIfDue()
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(fetcher.receivedETags.isEmpty, "Should not fetch when auto-check is disabled")
+    }
+
+    private func makeManager(_ results: [FeedFetchResult], current: AppVersion = AppVersion(major: 0, minor: 1, patch: 0)) -> UpdateManager {
+        UpdateManager(
+            preferencesStore: preferencesStore,
+            currentVersionProvider: { current },
+            targetAppURLProvider: { self.tempRoot.appendingPathComponent("iStats.app") },
+            feedFetcher: MockFeedFetcher(results: results),
+            downloader: MockDownloader(),
+            verifier: MockVerifier(stagedURL: tempRoot.appendingPathComponent("Staged/iStats.app")),
+            installer: MockInstaller(writable: true),
+            nowProvider: { Date(timeIntervalSince1970: 1_700_000_000) },
+            stagingRoot: tempRoot
+        )
+    }
+
+    func testAutomaticCheckAnnouncesEachVersionOnce() async {
+        let manager = makeManager([
+            .updated(makeRelease(tag: "v0.2.0"), etag: "a"),
+            .updated(makeRelease(tag: "v0.2.0"), etag: "a"),
+            .updated(makeRelease(tag: "v0.3.0"), etag: "b")
+        ])
+        var announced: [String] = []
+        manager.onUpdateFound = { announced.append($0.tagName) }
+        for _ in 0..<3 { await manager.checkForUpdates(isAutomatic: true) }
+        XCTAssertEqual(announced, ["v0.2.0", "v0.3.0"])
+        XCTAssertEqual(manager.pendingUpdate?.tagName, "v0.3.0")
+    }
+
+    func testPanelHeaderMarksAPendingUpdate() async throws {
+        func image(_ manager: UpdateManager) throws -> Data {
+            let strip = PanelHeaderStrip(
+                destination: .overview, enabledCategories: Set(MetricCategory.allCases), hasBattery: true,
+                isPinned: false, isPaused: false, onSelectDestination: { _ in }, onTogglePin: {}, onClose: {},
+                onOpenSettings: {}, onQuit: {}, updateManager: manager
+            )
+            let host = NSHostingView(rootView: strip.padding(12).frame(width: Instrument.Size.panelWidth)
+                .background(Color(nsColor: .windowBackgroundColor)))
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        }
+        let manager = makeManager([.updated(makeRelease(), etag: "a")])
+        let before = try image(manager)
+        await manager.checkForUpdates(isAutomatic: true)
+        let after = try image(manager)
+        if let folder = ProcessInfo.processInfo.environment["ISTATS_RENDER_DIR"] {
+            try after.write(to: URL(fileURLWithPath: folder).appendingPathComponent("update-dot.png"))
+        }
+        XCTAssertNotEqual(before, after)
+    }
+
+    func testAutomaticCheckKeepsADownloadedUpdate() async {
+        let manager = makeManager([.updated(makeRelease(tag: "v0.3.0"), etag: "b")])
+        await manager.downloadAndStage(makeUpdate())
+        guard case .readyToInstall = manager.state else { return XCTFail("Expected .readyToInstall, got \(manager.state)") }
+        await manager.checkForUpdates(isAutomatic: true)
+        XCTAssertEqual(manager.pendingUpdate?.tagName, "v0.2.0", "The download must survive a background check")
+        guard case .readyToInstall = manager.state else { return XCTFail("Expected .readyToInstall, got \(manager.state)") }
+    }
+
+    func testFailedAutomaticCheckKeepsAKnownUpdate() async {
+        // An empty 304 with no cached release makes the check fail.
+        let manager = makeManager([.updated(makeRelease(tag: "v0.2.0"), etag: "a"), .notModified, .notModified])
+        await manager.checkForUpdates(isAutomatic: true)
+        preferencesStore.lastCachedReleaseData = nil
+        await manager.checkForUpdates(isAutomatic: true)
+        XCTAssertEqual(manager.pendingUpdate?.tagName, "v0.2.0")
     }
 
     func testInstallTransitionsToNeedsManualInstallWhenNotWritable() async {

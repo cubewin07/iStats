@@ -28,3 +28,4 @@ Each ADR uses this structure:
 | [0011](0011-native-premium-redesign.md) | Native-premium redesign: category identity, navigable popover, per-category Settings | Accepted |
 | [0012](0012-github-self-updater.md) | GitHub self-updater, embedded relaunch helper, and release contract | Accepted |
 | [0016](0016-signature-visuals.md) | One signature visual per category, and slower background reading of slow sensors | Accepted |
+| [0017](0017-production-behavior.md) | Behavior on other people's Macs: memory, sleep, login item, updates, signing | Accepted |

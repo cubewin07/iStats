@@ -289,12 +289,10 @@ final class SwiftUIViewsTests: XCTestCase {
         let singlePoints = (0..<30).map { i in
             ChartPoint(timestamp: base + Double(i), value: 20.0 + Double(i % 15))
         }
-        let dualPoints = (0..<30).map { i in
-            DualChartPoint(
-                timestamp: base + Double(i),
-                primary: 15.0 + Double(i % 10),
-                secondary: 5.0 + Double(i % 8)
-            )
+        let dualPoints = (0..<30).map { (i: Int) -> DualChartPoint in
+            let primary: Double = 15.0 + Double(i % 10)
+            let secondary: Double = 5.0 + Double(i % 8)
+            return DualChartPoint(timestamp: base + Double(i), primary: primary, secondary: secondary)
         }
         let mirroredDualPoints = (0..<30).map { i in
             DualChartPoint(

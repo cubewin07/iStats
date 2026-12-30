@@ -115,6 +115,11 @@ struct GeneralSettingsPage: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { launchManager.refreshStatus() }
+        // The user may be coming back from approving the login item in System Settings.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            launchManager.refreshStatus()
+        }
         .confirmationDialog(
             "Reset all settings to their defaults?",
             isPresented: $isShowingResetConfirmation,
@@ -134,7 +139,7 @@ struct GeneralSettingsPage: View {
         if coordinator.isLowPowerModeActive && store.autoPauseOnLowPowerMode {
             return "Low Power Mode is on, so monitoring is paused until it turns off."
         }
-        return "A shorter interval shows changes sooner and uses more energy. While every panel is closed, temperature, fans and battery refresh every 6 seconds or slower."
+        return "A shorter interval shows changes sooner and uses more energy. While every panel is closed, temperature, fans and battery refresh every 6 seconds or slower. While the display is asleep, everything refreshes every 30 seconds or slower."
     }
 
     private func resetAll() {

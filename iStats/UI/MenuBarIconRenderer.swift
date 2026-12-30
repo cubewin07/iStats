@@ -17,22 +17,31 @@ public struct MenuBarIconRenderer {
         return cache
     }()
 
-    /// Clears the rendered image cache (useful on low memory or theme change).
+    /// Graphs change with every reading, so an old one is never drawn again. Kept apart and small,
+    /// so they neither hold memory nor push out the reusable images.
+    static let graphCache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 12
+        return cache
+    }()
+
+    /// Clears the rendered image caches (useful on low memory or theme change).
     public static func clearImageCache() {
         imageCache.removeAllObjects()
+        graphCache.removeAllObjects()
     }
 
     internal static func hasCachedImage(forKey key: String) -> Bool {
-        imageCache.object(forKey: key as NSString) != nil
+        imageCache.object(forKey: key as NSString) != nil || graphCache.object(forKey: key as NSString) != nil
     }
 
     /// Returns the cached image for `key`, drawing and caching it on a miss.
-    private static func cachedOrDraw(key: String, draw: () -> NSImage) -> NSImage {
-        if let cached = imageCache.object(forKey: key as NSString) {
+    private static func cachedOrDraw(key: String, in cache: NSCache<NSString, NSImage>, draw: () -> NSImage) -> NSImage {
+        if let cached = cache.object(forKey: key as NSString) {
             return cached
         }
         let image = draw()
-        imageCache.setObject(image, forKey: key as NSString)
+        cache.setObject(image, forKey: key as NSString)
         return image
     }
 
@@ -131,7 +140,7 @@ public struct MenuBarIconRenderer {
 
     /// Draws (or fetches from cache) the image for a model.
     public static func image(for model: WidgetModel) -> NSImage {
-        cachedOrDraw(key: model.visualKey) { WidgetRenderers.draw(model) }
+        cachedOrDraw(key: model.visualKey, in: model.series == nil ? imageCache : graphCache) { WidgetRenderers.draw(model) }
     }
 
     /// Primary entry point: image, title, tooltip and accessibility label for a menu bar item configuration.

@@ -49,6 +49,8 @@ public final class MetricPanel: NSPanel {
     internal let backgroundContainer = PanelBackgroundView()
     internal let hostingView = NSHostingView(rootView: AnyView(EmptyView()))
     internal var targetHeight: CGFloat?
+    /// Counts frame animations, so a finished one can tell whether a newer one has replaced it.
+    internal var frameAnimationCount: UInt64 = 0
 
     public init(contentRect: NSRect = NSRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 400)) {
         super.init(
