@@ -220,19 +220,13 @@ struct CoreMinutes: NSViewRepresentable {
         for (index, core) in reading.cores.enumerated() {
             let strength = Finish.coreStrength(percent: core.percent) * (isPaused ? pausedStrength(isDark: painter.isDark) : 1)
             guard let cell = layout.cell(ofCore: index),
-                  let area = area(core.minute, in: cell, showsLabels: layout.showsLabels),
-                  let gradient = Painter.gradient(stops.map { ($0.position, $0.color.withAlpha($0.color.alpha * strength)) })
+                  let area = area(core.minute, in: cell, showsLabels: layout.showsLabels)
             else { continue }
-            let shape = area.cgPath.intersection(Painter.rounded(cell.rect, radius))
-            // A core at 0% leaves nothing. An empty clip would let the gradient fill the whole pane.
-            guard !shape.isEmpty else { continue }
-            context.saveGState()
-            context.addPath(shape)
-            context.clip()
-            context.drawLinearGradient(
-                gradient, start: CGPoint(x: 0, y: cell.y + gradientTop), end: CGPoint(x: 0, y: cell.maxY),
-                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            context.restoreGState()
+            // A core at 0% leaves an empty shape, for which `cells` draws nothing.
+            painter.cells(
+                area.cgPath.intersection(Painter.rounded(cell.rect, radius)),
+                stops: stops.map { (position: $0.position, color: $0.color.withAlpha($0.color.alpha * strength)) },
+                top: cell.y + gradientTop, bottom: cell.maxY)
         }
         if let chosen {
             // 1.25 pt inside the cell, as on the board.

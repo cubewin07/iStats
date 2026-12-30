@@ -33,7 +33,7 @@ public struct StageLayout: Sendable, Equatable {
             case .category(.fan): return Picture(full: hasFans ? 380 : 424, headline: 116)
             case .category(.network): return Picture(full: 372, headline: 124)
             case .category(.disk): return Picture(full: 330, headline: 116)
-            case .category(.power): return Picture(full: hasBattery ? 377 : 372, headline: 116)
+            case .category(.power): return Picture(full: hasBattery ? 377 : 372, headline: 116, smallScale: hasBattery ? 0.6 : StageLayout.smallScale)
             }
         }
 
@@ -49,7 +49,7 @@ public struct StageLayout: Sendable, Equatable {
 
     // Product choices, not technical limits. No board shows a panel this low.
     /// The small size of a picture below its headline, unless the picture has its own. The CPU needs more: two rows
-    /// of cells with a name, a number and a curve.
+    /// of cells with a name, a number and a curve. So does the battery: its charge would cover the chart.
     public static let smallScale: CGFloat = 0.5
     /// The heading and the chart of the first card. With less, there is nothing to read before scrolling.
     public static let minimumCards: CGFloat = 110
