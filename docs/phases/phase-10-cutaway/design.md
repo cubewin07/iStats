@@ -274,16 +274,17 @@ Window 1000 × 740 pt. Left: search, The basics, Menu bar, Alerts, the opened Ma
 - **Menu bar:** a preview on a light or dark desktop, chips to remove and reorder, the presets Minimal, Everyday and Everything, colour, and a gallery whose cards say "Add" or "In your menu bar". "Everyday" is the existing `balanced` preset with a new title.
 - **Alerts:** each rule is a sentence. CPU, memory and temperature show the last hour against the limit and "Would have told you once in the last hour". Disk and battery show where things stand now.
 - The map is never the only way to a category: each part is a labelled button in reading order, and search finds every page.
-- The map has the outline of the Mac you own. On a Mac mini and a Mac Studio, Power takes the battery's place, and rules about the battery are left out.
+- The map has the outline of the Mac you own. On a Mac mini, a Mac Studio and an iMac, Power takes the battery's place, and rules about the battery are left out. A MacBook Air has no fan part and no fan settings; its other parts are larger instead.
 
 ## 10. Other Macs and other moments
 
-Approved boards: `Main-Air`, `Main-Mini`, `Main-Studio`, `A-Temperature-*`, `A-Fans-None`, `A-Power`, `A-CPU-Many`, `A-Battery-Weak`, `*-Missing`, `*-First`, `*-Paused`, `A-Settings-Mini`, `A-Settings-Studio`. There is no board for Intel without clusters, missing charger details, a gap in a range, or Increase Contrast; the text below decides.
+Approved boards: `Main-Air`, `Main-Mini`, `Main-Studio`, `A-Temperature-*`, `A-Fans-None`, `A-Power`, `A-CPU-Many`, `A-Battery-Weak`, `*-Missing`, `*-First`, `*-Paused`, `A-Settings-Mini`, `A-Settings-Studio`. Drawn, but waiting for the owner at Gate 2: `Main-iMac`, `A-Settings-Air`, `A-Settings-iMac`. There is no board for Intel without clusters, missing charger details, a gap in a range, or Increase Contrast; the text below decides.
 
 | Case | What changes |
 |---|---|
 | No fans | Overview is drawn without fans, and the space goes to the chip. The Fans panel says this Mac cools itself without fans and links to Temperature |
-| One fan | One fan, centred |
+| One fan | Centred in the mini's picture. A Mac with fewer fans than its picture (some MacBook Pro and iMac models have one) shows the fan it has in its place and leaves the other place empty |
+| A fan that the picture does not show | An Intel MacBook Air has one. The picture stays without it; the Fans panel still lists it |
 | No battery | Overview shows power by part in the battery's place, in the outline of this Mac. The panel is called Power: whole-system watts by part, no charge, no time gained. The bottom bar has no battery item and none for Power, so nothing is selected there while this panel is open; it opens from Overview |
 | More than 16 cores | Smaller cells without percentages; pointing at a core shows it |
 | No cluster information (Intel) | One group called Cores |

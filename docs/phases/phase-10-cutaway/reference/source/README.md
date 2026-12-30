@@ -1,6 +1,6 @@
 # Source of the boards
 
-Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: the 40 approved boards. Task 10.1 added 34 for other Macs and other moments, in the rows that start with "New"; the first 40 since got only what the owner decided on 2026-12-30: in dark mode the contrast fix and the glass time ranges, in light mode darker labels on the time ranges and the app search field, in both the frosted pause bar and the corrected Mac mini.
+Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: the 40 approved boards. Task 10.1 added 40 for other Macs and other moments, in the rows that start with "New"; the first 40 since got only what the owner decided on 2026-12-30: in dark mode the contrast fix and the glass time ranges, in light mode darker labels on the time ranges and the app search field, in both the frosted pause bar and the corrected Mac mini.
 
 | Command | Does |
 |---|---|
@@ -19,7 +19,7 @@ In every picture the fans and power dots stand still, so two pictures of the sam
 | `lib.js`, `appdata.js` | Icons, curves and page format; the sample apps |
 | `part0.js` to `part4.js` | Frame and shared pieces, then the panels. `build.sh` joins them into one program |
 | `part5.js` | Other Macs and other moments: Overview for each Mac (`GEO`), Power, no fans, many cores, a weak charger, no reading, paused, first seconds |
-| `nset.js`, `variants.js`, `canvas.js` | Settings, also with the map of a mini and a Studio; the app table and app card; the place of each board on the canvas |
+| `nset.js`, `variants.js`, `canvas.js` | Settings, also with the map of a mini, a Studio, an iMac and an Air; the app table and app card; the place of each board on the canvas |
 
 A new board needs its panel code, an entry through `emit`, and a place in `canvas.js`.
 
