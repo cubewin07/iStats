@@ -168,7 +168,7 @@ extension Painter {
         context.saveGState()
         context.translateBy(x: fan.center.x, y: fan.center.y)
         fill(circle(radius), ring?.well ?? machine.fanWell)
-        let blade = Self.blade(radius: radius, count: count, gap: ring == nil ? 3 : 1.5)
+        let blade = Self.blade(radius: radius, count: count, rim: ring == nil ? 3 : 1.5)
         for _ in 0..<count {
             fill(blade, ring?.blade ?? machine.blade, across: blade.boundingBoxOfPath, from: .zero, to: CGPoint(x: 1, y: 1))
             context.rotate(by: 2 * .pi / CGFloat(count))
@@ -180,11 +180,12 @@ extension Painter {
     }
 
     /// `fan` in `machine.js`: from the hub outwards along one curve and back along another.
-    private static func blade(radius: CGFloat, count: Int, gap: CGFloat) -> CGPath {
+    /// - Parameter rim: From the tips to the edge of the well.
+    static func blade(radius: CGFloat, count: Int, rim: CGFloat = 3) -> CGPath {
         let hub = radius * 0.3
         var front: [CGPoint] = [], back: [CGPoint] = []
         for step in 0...14 {
-            let share = CGFloat(step) / 14, distance = hub + (radius - gap - hub) * share
+            let share = CGFloat(step) / 14, distance = hub + (radius - rim - hub) * share
             let angle = 1.05 * pow(share, 1.15) - .pi / 2
             let width = 2 * .pi / CGFloat(count) * 0.8 * (1 - 0.25 * share)
             front.append(CGPoint(x: distance * cos(angle), y: distance * sin(angle)))

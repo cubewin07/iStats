@@ -8,7 +8,8 @@ final class MachineLayoutTests: XCTestCase {
         ("Overview MacBook Pro", .overviewMacBookPro), ("Overview MacBook Air", .overviewMacBookAir),
         ("Overview Mac mini", .overviewMacMini), ("Overview Mac Studio", .overviewMacStudio),
         ("Settings MacBook Pro", .settingsMacBookPro), ("Settings Mac mini", .settingsMacMini),
-        ("Settings Mac Studio", .settingsMacStudio)
+        ("Settings Mac Studio", .settingsMacStudio), ("Overview iMac", .overviewIMac),
+        ("Settings MacBook Air", .settingsMacBookAir), ("Settings iMac", .settingsIMac)
     ]
 
     private struct Item {
@@ -214,19 +215,31 @@ final class MachineLayoutTests: XCTestCase {
                 for map in [
                     MachineMap.overview(family, hasBattery: hasBattery), .settings(family, hasBattery: hasBattery)
                 ] {
-                    if let map { XCTAssertEqual(map.fans.count, fans, "\(family)") }
+                    XCTAssertEqual(map.fans.count, fans, "\(family)")
                 }
             }
         }
     }
 
-    /// These boards were never drawn. Whoever adds one replaces the nil.
-    func testMissingDrawings() {
-        XCTAssertNil(MachineMap.overview(.iMac, hasBattery: false))
-        XCTAssertNil(MachineMap.settings(.iMac, hasBattery: false))
-        XCTAssertNil(MachineMap.settings(.macBookAir, hasBattery: true))
-        for family in MachineFamily.allCases where family != .iMac {
-            XCTAssertNotNil(MachineMap.overview(family, hasBattery: false), "\(family)")
+    func testEveryFamilyHasItsOwnMaps() {
+        for (family, overview, settings) in [
+            (MachineFamily.macBookPro, MachineMap.overviewMacBookPro, MachineMap.settingsMacBookPro),
+            (.macBookAir, .overviewMacBookAir, .settingsMacBookAir), (.iMac, .overviewIMac, .settingsIMac),
+            (.macMini, .overviewMacMini, .settingsMacMini), (.macStudio, .overviewMacStudio, .settingsMacStudio)
+        ] {
+            let hasBattery = family == .macBookPro || family == .macBookAir
+            XCTAssertEqual(MachineMap.overview(family, hasBattery: hasBattery), overview, "\(family)")
+            XCTAssertEqual(MachineMap.settings(family, hasBattery: hasBattery), settings, "\(family)")
+        }
+        XCTAssertEqual(MachineMap.overview(.macPro, hasBattery: false), .overviewMacStudio)
+        XCTAssertEqual(MachineMap.settings(.unknown, hasBattery: true), .settingsMacBookPro)
+    }
+
+    func testOnlyTheIMacHasAStandAndACamera() throws {
+        for (name, map) in maps {
+            XCTAssertEqual(map.stand != nil, name.hasSuffix("iMac"), name)
+            XCTAssertEqual(map.camera != nil, name.hasSuffix("iMac"), name)
+            if let camera = map.camera { XCTAssertTrue(map.outline.frame.contains(camera), name) }
         }
     }
 }

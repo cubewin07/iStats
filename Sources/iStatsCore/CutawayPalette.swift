@@ -679,3 +679,125 @@ extension CutawayPalette {
     /// The other layers while one is selected.
     public static let quietPowerLayer = 0.18
 }
+
+// MARK: - Overview and the Settings map (10.3f)
+
+/// Exact copies from `part4.js`, `part5.js`, `nset.js` and the fan in `art.js`.
+extension CutawayPalette {
+    /// A part of the opened Mac in its category's colour.
+    public struct OpenedPart: Sendable {
+        /// The colour everything on the part is made from (`BR`).
+        public let tile: RGBColor
+        /// Names and numbers on it in Overview (`tx`), and in the Settings map.
+        public let text: RGBColor
+        public let mapText: RGBColor
+        /// The last minute of CPU and GPU, and of the network.
+        public let wave: [Stop]
+        public let traffic: [Stop]
+        /// How full Memory and Disk are, with the light on the upper edge.
+        public let level: [Stop]
+        public let levelEdge: RGBColor
+        /// Watts by part on a Mac without a battery: CPU, GPU, the rest.
+        public let watts: [RGBColor]
+        public let wattsEdge: RGBColor
+
+        /// - Parameters:
+        ///   - isFront: The iMac. Its Memory and Power lie on brighter light, so their dark fills are weaker.
+        ///   - isFaint: The same for every part whose fill lies behind small text, as on a low screen.
+        public init(_ category: MetricCategory, dark: Bool, isFront: Bool = false, isFaint: Bool = false) {
+            let isFront = isFront || isFaint
+            let white = PaletteContrast.white, skin = Skin(for: .category(category), dark: dark), tile = skin.tile
+            func fade(_ from: Double, _ to: Double) -> [Stop] { [(0, tile.withAlpha(from)), (1, tile.withAlpha(to))] }
+            self.tile = tile
+            text = dark ? white : skin.accent.mixed(with: RGBColor(rgb: 0x0B0B14), by: 0.74)
+            mapText = dark ? white : skin.text
+            wave = dark ? fade(0.5, 0.06) : fade(0.62, 0.12)
+            traffic = dark ? fade(0.7, 0.1) : fade(0.5, 0.1)
+            level = dark ? fade(isFaint || isFront && category == .memory ? 0.12 : 0.17, 0.05) : fade(0.34, 0.16)
+            levelEdge = white.withAlpha(dark ? 0.4 : 0.8)
+            watts = (dark ? (isFront ? [isFaint ? 0.05 : 0.06, 0.045, 0.03] : [0.1, 0.07, 0.03]) : [0.62, 0.4, 0.2]).map(tile.withAlpha)
+            wattsEdge = white.withAlpha(dark ? 0.2 : 0.6)
+        }
+    }
+
+    /// The case around the parts, and its fans.
+    public struct OpenedCase: Sendable {
+        public let hinge: RGBColor
+        /// Also the camera.
+        public let port: RGBColor
+        public let speaker: RGBColor
+        public let stand: RGBColor
+        public let standEdge: RGBColor
+        public let heatPipe: RGBColor
+
+        /// The speed as an arc, the ring behind it, and the blades.
+        public let fan: RGBColor
+        public let fanTrack: RGBColor
+        public let fanWell: RGBColor
+        public let blade: [Stop]
+        public let fanHub: RGBColor
+        public let fanHubEdge: RGBColor
+        /// Behind the speed.
+        public let fanNumber: RGBColor
+        public let fanNumberShadow: RGBColor
+
+        public init(dark: Bool, isMap: Bool = false) {
+            let white = PaletteContrast.white, ink = Skin(for: .overview, dark: dark).text
+            func light(_ alpha: Double) -> RGBColor { white.withAlpha(alpha) }
+            hinge = isMap ? ink.withAlpha(0.2) : dark ? light(0.2) : ink.withAlpha(0.16)
+            port = dark ? light(0.3) : isMap ? RGBColor(rgb: 0x14181C).withAlpha(0.34) : ink.withAlpha(0.3)
+            speaker = dark ? light(0.3) : ink.withAlpha(0.34)
+            stand = light(dark ? 0.1 : 0.5)
+            standEdge = light(dark ? 0.26 : 0.9)
+            let thermal = Skin(for: .category(.thermal), dark: dark)
+            heatPipe = isMap ? thermal.tile.withAlpha(0.3) : thermal.accent.withAlpha(dark ? 0.26 : 0.2)
+            fan = dark ? Skin(for: .category(.fan), dark: true).accent : RGBColor(rgb: 0x2B93CC)
+            fanTrack = dark ? light(0.14) : RGBColor(rgb: 0x14283C).withAlpha(0.12)
+            fanWell = light(dark ? 0.08 : 0.75)
+            blade = [(0, fan.withAlpha(dark ? 0.95 : 0.85)), (1, fan.withAlpha(dark ? 0.28 : 0.3))]
+            fanHub = dark ? fan.mixed(with: RGBColor(rgb: 0x0A1822), by: 0.72) : white
+            fanHubEdge = (dark ? white : fan).withAlpha(0.4)
+            fanNumber = RGBColor(rgb: dark ? 0x123246 : 0xF4FAFE)
+            fanNumberShadow = RGBColor(rgb: 0x001E32).withAlpha(0.35)
+        }
+    }
+
+    /// The lamp of a part with an alert, and the ring around it.
+    public static let partLamp = RGBColor(rgb: 0xF2722B)
+    public static func partLampRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.25 : 0.8) }
+    /// The lamp in the Settings map, which has no ring.
+    public static let mapLamp = RGBColor(rgb: 0xFF8A3D)
+    /// Below the marker of the hottest part.
+    public static let hottestShadow = RGBColor(rgb: 0x501400).withAlpha(0.5)
+
+    /// Today's charge and the forecast in the battery part (`obf` and `oha`).
+    public static func partCharge(dark: Bool) -> [Stop] {
+        let color = RGBColor(rgb: dark ? 0x8FB52E : 0xA6D330)
+        return [(0, color.withAlpha(dark ? 0.6 : 0.95)), (1, color.withAlpha(dark ? 0.3 : 0.45))]
+    }
+    public static func partForecast(dark: Bool) -> [Stop] {
+        let color = RGBColor(rgb: dark ? 0xC6E55E : 0xA6D330)
+        return [(0, color.withAlpha(0.34)), (1, color.withAlpha(0.08))]
+    }
+    public static let partChargeHalo = PaletteContrast.white.withAlpha(0.4)
+
+    /// What is left of the colour of a part that is turned off or not watched (`part.….o` in `nset.js`).
+    public static let unwatchedOpacity = 0.38
+
+    /// The small cells on Memory and Disk in the Settings map (`cells` in `art.js`).
+    public static let mapMemoryCell = RGBColor(rgb: 0xD9FFF6).withAlpha(0.062)
+    public static let mapDiskCell = RGBColor(rgb: 0xD9FFE6).withAlpha(0.074)
+    public static func mapTrafficLine(dark: Bool) -> RGBColor {
+        (dark ? PaletteContrast.white : light(for: .category(.network), dark: false).accent).withAlpha(0.35)
+    }
+    public static func mapChargeFill(dark: Bool) -> RGBColor {
+        Skin(for: .category(.power), dark: dark).tile.withAlpha(dark ? 0.12 : 0.4)
+    }
+    public static func mapChargeLine(dark: Bool) -> RGBColor {
+        (dark ? PaletteContrast.white : light(for: .category(.power), dark: false).accent).withAlpha(0.5)
+    }
+
+    /// The sidebar of the Settings window over its light, and the line on its right.
+    public static func sidebar(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.035 : 0.34) }
+    public static func sidebarEdge(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.06 : 0.6) }
+}

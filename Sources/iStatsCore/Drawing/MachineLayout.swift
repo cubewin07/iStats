@@ -47,6 +47,11 @@ public struct DrawingPath: Sendable, Equatable {
         steps = [.move(last)]
     }
 
+    /// A second stroke of the same path.
+    func move(_ x: Double, _ y: Double) -> DrawingPath {
+        adding(.move(CGPoint(x: x, y: y)), end: CGPoint(x: x, y: y))
+    }
+
     func line(_ x: Double, _ y: Double) -> DrawingPath {
         adding(.line(CGPoint(x: x, y: y)), end: CGPoint(x: x, y: y))
     }
@@ -429,27 +434,31 @@ public struct MachineMap: Sendable, Equatable {
     public let speakers: [CGRect]
     /// Runs behind the fans and parts.
     public let heatPipe: DrawingStroke?
+    /// The iMac's stand, drawn before the case, and its camera.
+    public internal(set) var stand: DrawingPath?
+    public internal(set) var camera: CGRect?
 
     public func part(_ category: MetricCategory) -> Part? { parts.first { $0.category == category } }
 
-    /// The Mac in the Overview picture, or nil for an iMac: no drawing of it was approved.
-    public static func overview(_ family: MachineFamily, hasBattery: Bool) -> MachineMap? {
+    /// The Mac in the Overview picture. Every Mac gets one, the same as `MachineLayout.of`.
+    public static func overview(_ family: MachineFamily, hasBattery: Bool) -> MachineMap {
         switch family.drawn(hasBattery: hasBattery) {
-        case .macBookPro: return overviewMacBookPro
+        case .macBookPro, .unknown: return overviewMacBookPro
         case .macBookAir: return overviewMacBookAir
         case .macMini: return overviewMacMini
-        case .macStudio: return overviewMacStudio
-        case .iMac, .macPro, .unknown: return nil
+        case .macStudio, .macPro: return overviewMacStudio
+        case .iMac: return overviewIMac
         }
     }
 
-    /// The Mac in the Settings sidebar, or nil for an iMac and a MacBook Air: no drawings of them were approved.
-    public static func settings(_ family: MachineFamily, hasBattery: Bool) -> MachineMap? {
+    /// The Mac in the Settings sidebar.
+    public static func settings(_ family: MachineFamily, hasBattery: Bool) -> MachineMap {
         switch family.drawn(hasBattery: hasBattery) {
-        case .macBookPro: return settingsMacBookPro
+        case .macBookPro, .unknown: return settingsMacBookPro
+        case .macBookAir: return settingsMacBookAir
         case .macMini: return settingsMacMini
-        case .macStudio: return settingsMacStudio
-        case .macBookAir, .iMac, .macPro, .unknown: return nil
+        case .macStudio, .macPro: return settingsMacStudio
+        case .iMac: return settingsIMac
         }
     }
 
@@ -465,11 +474,11 @@ public struct MachineMap: Sendable, Equatable {
     private static func overview(
         radius: Double, _ frames: [(MetricCategory, Double, Double, Double, Double)], power: DrawingPane,
         fans: [DrawingFan] = [], ports: [(Double, Double)] = [], isLaptop: Bool = false, speakers: [CGRect] = [],
-        pipe: DrawingPath? = nil
+        pipe: DrawingPath? = nil, height: Double = 392
     ) -> MachineMap {
         MachineMap(
             size: CGSize(width: 420, height: 446),
-            outline: DrawingPane(14, 46, 392, 392, radius),
+            outline: DrawingPane(14, 46, 392, height, radius),
             parts: parts(frames, radius: { $0.height < 45 ? 15 : 18 }, power: power),
             fans: fans,
             ports: ports.map { box($0.0, 42, $0.1, 5) },
@@ -481,17 +490,18 @@ public struct MachineMap: Sendable, Equatable {
 
     private static func settings(
         height: Double, radius: Double, _ frames: [(MetricCategory, Double, Double, Double, Double)],
-        power: DrawingPane, fans: [DrawingFan], ports: [(Double, Double)] = [], hinge: CGRect? = nil, pipe: DrawingPath
+        power: DrawingPane, fans: [DrawingFan] = [], ports: [(Double, Double)] = [], hinge: CGRect? = nil,
+        pipe: DrawingPath? = nil, standHeight: Double = 0
     ) -> MachineMap {
         MachineMap(
-            size: CGSize(width: 276, height: height),
+            size: CGSize(width: 276, height: height + standHeight),
             outline: DrawingPane(0, 0, 276, height, radius),
             parts: parts(frames, radius: { _ in 16 }, power: power),
             fans: fans,
             ports: ports.map { box($0.0, -3, $0.1, 4) },
             hinge: hinge,
             speakers: [],
-            heatPipe: DrawingStroke(pipe, width: 7)
+            heatPipe: pipe.map { DrawingStroke($0, width: 7) }
         )
     }
 
@@ -542,6 +552,25 @@ public struct MachineMap: Sendable, Equatable {
         pipe: DrawingPath(94, 150).curve(100, 190, 116, 196, 136, 196).line(284, 196).curve(304, 196, 320, 190, 326, 150)
     )
 
+    /// From the front: the board in the chin between the two fans, the stand below.
+    static let overviewIMac: MachineMap = {
+        var map = overview(
+            radius: 28,
+            [
+                (.network, 27, 62, 180, 58), (.thermal, 213, 62, 180, 58), (.memory, 27, 230, 90, 80),
+                (.cpu, 125, 230, 98, 174), (.gpu, 231, 230, 64, 174), (.disk, 303, 230, 90, 80)
+            ],
+            power: DrawingPane(27, 128, 366, 94, 26),
+            fans: [DrawingFan(72, 360, 44), DrawingFan(348, 360, 44)],
+            pipe: DrawingPath(72, 360).line(132, 360).move(288, 360).line(348, 360),
+            height: 366
+        )
+        map.stand = DrawingPath(163, 411).line(257, 411).line(263, 433).corner(264, 438, 259, 438)
+            .line(161, 438).corner(156, 438, 157, 433).closed()
+        map.camera = box(208, 52, 5, 5)
+        return map
+    }()
+
     static let settingsMacBookPro = settings(
         height: 290, radius: 30,
         [
@@ -577,4 +606,32 @@ public struct MachineMap: Sendable, Equatable {
         ports: [(52, 12), (70, 12), (88, 12), (106, 12), (126, 16), (150, 20), (178, 11), (195, 11), (212, 16)],
         pipe: DrawingPath(55, 72).curve(60, 100, 76, 104, 94, 104).line(182, 104).curve(200, 104, 216, 100, 221, 72)
     )
+
+    static let settingsMacBookAir = settings(
+        height: 290, radius: 30,
+        [
+            (.network, 14, 14, 121, 46), (.thermal, 141, 14, 121, 46), (.memory, 14, 66, 64, 132),
+            (.cpu, 84, 66, 60, 132), (.gpu, 150, 66, 48, 132), (.disk, 204, 66, 58, 132)
+        ],
+        power: DrawingPane(14, 204, 248, 72, 20),
+        hinge: box(62, 1, 152, 3)
+    )
+
+    static let settingsIMac: MachineMap = {
+        var map = settings(
+            height: 267, radius: 24,
+            [
+                (.network, 14, 16, 121, 40), (.thermal, 141, 16, 121, 40), (.memory, 14, 122, 66, 60),
+                (.disk, 196, 122, 66, 60), (.cpu, 86, 122, 49, 131), (.gpu, 141, 122, 49, 131)
+            ],
+            power: DrawingPane(14, 62, 248, 54, 20),
+            fans: [DrawingFan(47, 223, 30), DrawingFan(229, 223, 30)],
+            pipe: DrawingPath(47, 224).line(92, 224).move(184, 224).line(229, 224),
+            standHeight: 23
+        )
+        map.stand = DrawingPath(99, 266).line(177, 266).line(182, 283).corner(183, 288, 178, 288)
+            .line(98, 288).corner(93, 288, 94, 283).closed()
+        map.camera = box(136, 6, 4, 4)
+        return map
+    }()
 }

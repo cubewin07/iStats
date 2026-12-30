@@ -135,7 +135,7 @@ final class CutawayShellTests: XCTestCase {
     }
 
     private func check<V: View>(_ view: V, _ isDark: Bool, _ name: String) throws {
-        let bitmap = try Self.bitmap(view, size: PanelLightArt.size, isDark: isDark, scale: 1, settle: 0.12)
+        let bitmap = try Self.bitmap(view, size: PanelLightArt.size, isDark: isDark, scale: 1, settle: 0.12, waitsForPictures: true)
         // The bar, the tabs and the light must all be there: many different colours, and none of them clear.
         var colors = Set<UInt32>()
         let data = try XCTUnwrap(bitmap.bitmapData)
@@ -673,7 +673,10 @@ final class CutawayShellTests: XCTestCase {
     }
 
     /// Draws a view into a bitmap, off screen.
-    static func bitmap<V: View>(_ view: V, size: CGSize, isDark: Bool, scale: CGFloat = 2, settle: Double = 0.4) throws -> NSBitmapImageRep {
+    /// - Parameter waitsForPictures: Until the fixed layers are drawn. On a busy Mac that takes longer than `settle`.
+    static func bitmap<V: View>(
+        _ view: V, size: CGSize, isDark: Bool, scale: CGFloat = 2, settle: Double = 0.4, waitsForPictures: Bool = false
+    ) throws -> NSBitmapImageRep {
         let window = NSWindow(
             contentRect: NSRect(origin: CGPoint(x: -10_000, y: -10_000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -683,6 +686,13 @@ final class CutawayShellTests: XCTestCase {
         defer { window.contentView = nil; window.close() }
         PictureCostTests.pause(settle)
         let content = try XCTUnwrap(window.contentView)
+        let end = Date().addingTimeInterval(20)
+        while waitsForPictures, PictureCache.shared.isDrawing || DrawingGallery.views(KeptImageView.self, in: content).isEmpty {
+            guard Date() < end else { throw DrawingGallery.Problem(errorDescription: "The picture was not drawn within 20 seconds") }
+            PictureCostTests.pause(0.02)
+        }
+        // The last picture is drawn, but may not be on screen yet.
+        if waitsForPictures { PictureCostTests.pause(0.02) }
         let bitmap = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
