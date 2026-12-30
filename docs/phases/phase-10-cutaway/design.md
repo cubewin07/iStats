@@ -215,7 +215,7 @@ Tiles in Overview and the Settings map use brighter hues in light mode (`BR` in 
 
 An app keeps its tone while a panel is open, even when the ranking changes. Because the tones are close, every series is also named in the rows below its chart. Text uses text colours, never a series colour. Warnings always carry an icon or word as well as colour.
 
-**Contrast is measured on the drawn pixels,** because text sits on a changing light. Text needs 4.5 to 1 and large numbers 3 to 1, on every tab, with every time range selected, and with an alert or a pause strip above the tabs (never both at once), except what is dimmed behind an open app card. The first check only covered the first tab of each board; on the others the picture is small and text lies on the brightest part of the light, where dark mode failed. The owner approved the corrected dark values above on 2026-12-30 (measurements: [`10-10.8-contrast-findings.md`](../../handoffs/10-10.8-contrast-findings.md)). White text on a fill needs a deep fill: dark mode uses darker fills than the accents for this reason.
+**Contrast is measured on the drawn pixels,** because text sits on a changing light. Text needs 4.5 to 1 and large numbers 3 to 1, on every tab, with every time range selected, and with an alert or a pause strip above the tabs (never both at once), except what is dimmed behind an open app card. The first check only covered the first tab of each board; on the others the picture is small and text lies on the brightest part of the light, where dark mode failed. The owner approved the corrected dark values above on 2026-12-30 (measurements: [`10-10.8-contrast-findings.md`](../../handoffs/10-10.8-contrast-findings.md)). In dark mode the names inside the core cells ("E4") use the main text colour, like the numbers, instead of the second one shown on the boards: on the brightest spot they had only 4.05 (approved at Gate 2). White text on a fill needs a deep fill: dark mode uses darker fills than the accents for this reason.
 
 **Marks** such as lines and fills need 3 to 1 on a card. App tones 2 and 3, and accent marks in dark mode, are exempt where a label or row names them: they are steps of one colour, and the name and number carry the information. A mark without a label is not exempt. One more accepted exception: the light CPU accent directly on its light is 2.97 on the brightest spot.
 
@@ -278,7 +278,7 @@ Window 1000 × 740 pt. Left: search, The basics, Menu bar, Alerts, the opened Ma
 
 ## 10. Other Macs and other moments
 
-Approved boards: `Main-Air`, `Main-Mini`, `Main-Studio`, `A-Temperature-*`, `A-Fans-None`, `A-Power`, `A-CPU-Many`, `A-Battery-Weak`, `*-Missing`, `*-First`, `*-Paused`, `A-Settings-Mini`, `A-Settings-Studio`. Drawn, but waiting for the owner at Gate 2: `Main-iMac`, `A-Settings-Air`, `A-Settings-iMac`. There is no board for Intel without clusters, missing charger details, a gap in a range, or Increase Contrast; the text below decides.
+Approved boards: `Main-Air`, `Main-Mini`, `Main-Studio`, `A-Temperature-*`, `A-Fans-None`, `A-Power`, `A-CPU-Many`, `A-Battery-Weak`, `*-Missing`, `*-First`, `*-Paused`, `A-Settings-Mini`, `A-Settings-Studio`; and since Gate 2 `Main-iMac`, `A-Settings-Air`, `A-Settings-iMac`. There is no board for Intel without clusters, missing charger details, a gap in a range, or Increase Contrast; the text below decides.
 
 | Case | What changes |
 |---|---|
