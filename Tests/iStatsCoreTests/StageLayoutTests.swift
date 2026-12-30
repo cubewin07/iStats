@@ -86,10 +86,16 @@ final class StageLayoutTests: XCTestCase {
         XCTAssertEqual(try fit(thermal, 788, tab: .history).picture, 154)
     }
 
-    func testAStripTakesItsSpaceFromThePicture() throws {
+    /// As on `A-CPU-Paused`. The picture is not drawn again when a strip comes or goes.
+    func testAStripTakesItsSpaceFromTheCards() throws {
         let layout = try fit(cpu, 788, strip: true)
-        XCTAssertEqual(layout.picture, 334)
-        XCTAssertEqual(layout.cards, 296)
+        XCTAssertEqual(layout.picture, 384)
+        XCTAssertEqual(layout.cards, 246)
+        for destination in destinations {
+            for height in stride(from: CGFloat(788), through: 560, by: -4) {
+                XCTAssertEqual(try fit(destination, height).picture, try fit(destination, height, strip: true).picture)
+            }
+        }
     }
 
     func testOtherMacs() throws {

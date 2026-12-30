@@ -244,7 +244,7 @@ extension Color {
     }
 }
 
-// MARK: - Memory and GPU (task 10.3)
+// MARK: - Helpers for the parts (task 10.3)
 
 extension Painter {
     /// Many cells in one colour that changes from `top` to `bottom`, both counted from the top of the picture.

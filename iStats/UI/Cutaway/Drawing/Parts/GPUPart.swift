@@ -5,37 +5,58 @@ import iStatsCore
 /// Measures are those of the boards `A-GPU` and `A-GPU-Missing`.
 struct GPUArt: PictureArt {
     static let destination = PanelDestination.category(.gpu)
-    /// Height of the picture on the board, down to the tabs.
-    static let height: CGFloat = 348
-    static let screen = CGRect(x: 14, y: 124, width: 246, height: 162)
-    /// The board has cells of 8.2 pt every 9.8 pt, which no display shows sharply. Whole points move a column by at
-    /// most 2 pt.
-    static let grid = CellGrid(
-        x: 28, y: 141, width: 218, height: 128, columns: 22, rows: 13, gapX: 2, gapY: 2, cornerRadius: 2.7)
-    static let liveArea = CGRect(x: 28, y: 141, width: 218, height: 128)
+    static let columns = 22, rows = 13
 
     /// Nil if macOS does not say.
     let screens: Int?
+    let stage: PictureStage
+
+    /// On a low screen a step leaves out what it does, and the readings below share a line with their names.
+    var isLow: Bool { stage.scale < 0.76 }
+    /// Below that, 13 rows would be thin strips.
+    var shownRows: Int { isLow ? 7 : Self.rows }
 
     var id: String { "gpu-\(min(screens ?? 0, 2))" }
 
     enum Step: Int, CaseIterable { case tiler, renderer, display }
 
-    static func place(_ step: Step) -> CGRect {
-        CGRect(x: 268, y: 124 + CGFloat(step.rawValue) * 56, width: 138, height: 50)
+    var screen: CGRect { stage.rect(CGRect(x: 14, y: 124, width: 246, height: 162)) }
+
+    /// The board has cells of 8.2 pt every 9.8 pt, which no display shows sharply. Whole points move a column by at
+    /// most 2 pt.
+    var grid: CellGrid {
+        let area = stage.rect(CGRect(x: 28, y: 141, width: 218, height: 128)).integral
+        return CellGrid(
+            x: area.minX, y: area.minY, width: area.width, height: area.height, columns: Self.columns, rows: shownRows,
+            gapX: 2, gapY: 2, cornerRadius: 2.7)
+    }
+    var liveArea: CGRect { stage.rect(CGRect(x: 28, y: 141, width: 218, height: 128)).integral }
+
+    func place(_ step: Step) -> CGRect {
+        stage.rect(CGRect(x: 268, y: 124 + CGFloat(step.rawValue) * 56, width: 138, height: 50))
+    }
+
+    /// Power, temperature and memory.
+    func place(ofFact index: Int) -> CGRect {
+        // In one line the memory needs the most room.
+        let places: [(CGFloat, CGFloat)] = isLow ? [(22, 102), (126, 114), (242, 164)] : [(22, 104), (129.5, 126), (258.5, 147)]
+        let (x, width) = places[index]
+        return stage.rect(CGRect(x: x, y: 298, width: width, height: 38))
     }
 
     func drawBack(_ painter: Painter) {
         painter.light(of: Self.destination, height: Cutaway.Size.panelHeight)
-        painter.card(Self.screen, radius: Cutaway.Radius.picture, of: Self.destination)
-        for index in 0..<Self.grid.count {
-            painter.cell(Self.grid.cell(index).rect, radius: Self.grid.cornerRadius, color: CutawayPalette.gpuDarkCell(dark: painter.isDark))
+        painter.card(painter.snapped(screen), radius: isLow ? 20 : Cutaway.Radius.picture, of: Self.destination)
+        for cell in grid.cells {
+            painter.cell(painter.snapped(cell.rect), radius: grid.cornerRadius, color: CutawayPalette.gpuDarkCell(dark: painter.isDark))
         }
         for step in Step.allCases {
-            painter.card(Self.place(step), radius: 17, of: Self.destination)
+            painter.card(painter.snapped(place(step)), radius: isLow ? 11 : 17, of: Self.destination)
         }
         for (step, color) in [(Step.tiler, CutawayPalette.gpuTiler(dark: painter.isDark)), (.renderer, CutawayPalette.gpuRenderer(dark: painter.isDark))] {
-            painter.cell(CGRect(x: Self.place(step).minX + 13, y: Self.place(step).minY + 13, width: 8, height: 8), radius: 4, color: color)
+            // In the middle of the name.
+            let y = place(step).midY - (isLow ? 4 : 12)
+            painter.cell(painter.snapped(CGRect(x: place(step).minX + 13, y: y, width: 8, height: 8)), radius: 4, color: color)
         }
         drawScreens(painter)
     }
@@ -45,7 +66,7 @@ struct GPUArt: PictureArt {
         guard let screens, screens > 0 else { return }
         let context = painter.context
         context.saveGState()
-        context.translateBy(x: Self.place(.display).maxX - 46, y: Self.place(.display).minY + 15)
+        context.translateBy(x: place(.display).maxX - 46, y: painter.snapped(place(.display)).midY - 10)
         context.setStrokeColor(CutawayPalette.Skin(for: Self.destination, dark: painter.isDark).text.cgColor)
         context.setLineWidth(1.3)
         if screens > 1 {
@@ -94,19 +115,19 @@ struct GPUReading: Equatable {
     /// three rows share everything above 41%.
     static func rows(_ percent: Double) -> Int {
         guard percent.isFinite else { return 0 }
-        let load = min(max(percent, 0), 100), light = 41.0, rows = Double(GPUArt.grid.rows)
+        let load = min(max(percent, 0), 100), light = 41.0, rows = Double(GPUArt.rows)
         return Int((load <= light ? load / 4.1 : 10 + (load - light) / (100 - light) * (rows - 10)).rounded())
     }
 
     /// The tiler lies on the renderer. If it works at all, it keeps one cell.
     static func column(renderer: Double, tiler: Double) -> Column {
         let tilerCells = tiler >= 0.5 ? max(1, rows(renderer + tiler) - rows(renderer)) : 0
-        return Column(renderer: min(rows(renderer), GPUArt.grid.rows - tilerCells), tiler: tilerCells)
+        return Column(renderer: min(rows(renderer), GPUArt.rows - tilerCells), tiler: tilerCells)
     }
 
     /// One column for each part of the minute. Time without readings stays empty.
     static func columns(renderer: [MinuteCurve.Point], tiler: [MinuteCurve.Point]) -> [Column] {
-        let count = GPUArt.grid.columns
+        let count = GPUArt.columns
         return (0..<count).map { index in
             let x = Double(index) / Double(count - 1)
             guard let value = value(renderer, at: x) else { return .empty }
@@ -169,111 +190,147 @@ extension GPUReading {
 
 // MARK: - Live layer
 
-enum GPULive {
-    @MainActor
-    static func draw(_ columns: [GPUReading.Column], with painter: Painter) {
-        let grid = GPUArt.grid
+struct GPULive: Hashable {
+    /// Counted in 13 rows. Empty without a reading.
+    let columns: [GPUReading.Column]
+    var isPaused = false
+
+    /// The same column on a screen with fewer rows. A tiler that works keeps its cell.
+    static func fitted(_ column: GPUReading.Column, rows: Int) -> GPUReading.Column {
+        guard rows != GPUArt.rows else { return column }
+        func fit(_ cells: Int) -> Int { Int((Double(cells * rows) / Double(GPUArt.rows)).rounded()) }
+        let all = max(fit(column.renderer + column.tiler), column.renderer + column.tiler > 0 ? 1 : 0)
+        let tiler = column.tiler > 0 ? max(1, all - fit(column.renderer)) : 0
+        return .init(renderer: all - tiler, tiler: tiler)
+    }
+
+    func draw(_ art: GPUArt, with painter: Painter) {
+        let grid = art.grid
         let renderer = CGMutablePath(), tiler = CGMutablePath()
         for (index, column) in columns.prefix(grid.columns).enumerated() {
+            let column = Self.fitted(column, rows: grid.rows)
             for row in 0..<min(grid.rows, column.renderer + column.tiler) {
-                let cell = grid.cell((grid.rows - 1 - row) * grid.columns + index)
-                (row < column.renderer ? renderer : tiler).addPath(Painter.rounded(cell.rect, grid.cornerRadius))
+                let cell = painter.snapped(grid.cell((grid.rows - 1 - row) * grid.columns + index).rect)
+                (row < column.renderer ? renderer : tiler).addPath(Painter.rounded(cell, grid.cornerRadius))
             }
         }
-        // From 50 and 20 to 138 on the board, whose drawing begins 8 pt inside the screen.
-        let top = GPUArt.screen.minY + 8
-        painter.cells(renderer, stops: CutawayPalette.gpuRendererCells(dark: painter.isDark), top: top + 50, bottom: top + 138)
-        painter.cells(tiler, stops: CutawayPalette.gpuTilerCells(dark: painter.isDark), top: top + 20, bottom: top + 138)
+        painter.dimmed(if: isPaused) {
+            // From 50 and 20 to 138 on the board, whose drawing begins at 132.
+            func y(_ board: CGFloat) -> CGFloat { art.stage.rect(CGRect(x: 0, y: 132 + board, width: 0, height: 0)).minY }
+            painter.cells(renderer, stops: CutawayPalette.gpuRendererCells(dark: painter.isDark), top: y(50), bottom: y(138))
+            painter.cells(tiler, stops: CutawayPalette.gpuTilerCells(dark: painter.isDark), top: y(20), bottom: y(138))
+        }
     }
 }
 
 // MARK: - Picture
 
 struct GPUPicture: View {
-    /// Nil until the first reading.
+    static let missing = "No GPU reading. macOS is not reporting it right now."
+
+    /// Nil until the first reading. Temperature and memory can be known without the load.
     let reading: GPUReading?
-    var problem: String?
-    var height: CGFloat = Cutaway.Size.panelHeight
+    var stage = PictureStage.full(GPUArt.destination)
     var cache: PictureCache = .shared
 
     private let colors = Cutaway.colors(for: GPUArt.destination)
-    private var hasReading: Bool { problem == nil && reading?.percent != nil }
+
+    /// A reading without the load is a missing one.
+    private var moment: PictureStage.Moment {
+        stage.moment == .live && reading != nil && reading?.percent == nil ? .missing(Self.missing) : stage.moment
+    }
+
+    /// The reading if it says how busy the GPU is.
+    private var load: GPUReading? {
+        switch moment {
+        case .live, .paused: return reading?.percent == nil ? nil : reading
+        case .first, .missing: return nil
+        }
+    }
+
+    private var empty: String { moment == .first ? "" : "—" }
 
     var body: some View {
-        LayeredPicture(
-            art: GPUArt(screens: reading?.screens), size: CGSize(width: Cutaway.Size.panelWidth, height: height),
-            ground: colors.base, cache: cache
-        ) {
+        let art = GPUArt(screens: reading?.screens, stage: stage)
+        LayeredPicture(art: art, size: stage.size, ground: colors.base, cache: cache) {
             ZStack(alignment: .topLeading) {
                 PictureHeadline(
-                    title: "GPU", number: hasReading ? reading?.percent.map(ChipReading.whole) : nil, unit: "%",
-                    text: sentence, destination: GPUArt.destination)
+                    stage: headlineStage, number: load?.percent.map(ChipReading.whole), unit: "%", sentence: reading?.sentence,
+                    spokenValue: load?.percent.map { "GPU, \(ChipReading.whole($0)) percent" })
                     .accessibilitySortPriority(10)
-                PictureLiveLayer(reading: hasReading ? reading?.columns ?? [] : [], area: GPUArt.liveArea, draw: GPULive.draw)
-                    .pictured(GPUArt.liveArea)
-                    .accessibilityHidden(true)
-                step(.tiler, "Tiler", "sorts shapes", percent: hasReading ? reading?.tiler : nil).accessibilitySortPriority(9)
-                step(.renderer, "Renderer", "fills pixels", percent: hasReading ? reading?.renderer : nil).accessibilitySortPriority(8)
-                display.accessibilitySortPriority(7)
-                fact("Power", hasReading ? reading?.watts.map { String(format: "%.1f W", $0) } : nil, x: 22, width: 104).accessibilitySortPriority(6)
-                fact("Temperature", reading?.temperature, x: 129.5, width: 126).accessibilitySortPriority(5)
-                fact("Memory", reading?.memory, x: 258.5, width: 147).accessibilitySortPriority(4)
+                if stage.showsDrawing {
+                    PictureLiveLayer(reading: GPULive(columns: load?.columns ?? [], isPaused: moment == .paused), area: art.liveArea) { $0.draw(art, with: $1) }
+                        .place(art.liveArea)
+                        .accessibilityHidden(true)
+                    step(.tiler, "Tiler", "sorts shapes", percent: load?.tiler, art)
+                    step(.renderer, "Renderer", "fills pixels", percent: load?.renderer, art)
+                    display(art)
+                    fact(0, "Power", load?.watts.map { String(format: "%.1f W", $0) }, art)
+                    fact(1, "Temperature", reading?.temperature, art)
+                    fact(2, "Memory", reading?.memory, art)
+                }
             }
-            .frame(width: Cutaway.Size.panelWidth, height: height, alignment: .topLeading)
+            .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
             // In reading order; by itself SwiftUI starts at the bottom.
             .accessibilityElement(children: .contain)
         }
     }
 
-    private var sentence: String {
-        if let problem { return "No GPU reading. \(problem)" }
-        guard let reading else { return "Taking the first reading." }
-        return reading.sentence ?? "No GPU reading. macOS is not reporting it right now."
+    private var headlineStage: PictureStage {
+        var stage = stage
+        stage.moment = moment
+        return stage
     }
 
-    private func step(_ step: GPUArt.Step, _ name: String, _ note: String, percent: Double?) -> some View {
-        let value = percent.map { ChipReading.whole($0) + "%" } ?? "—"
+    private func step(_ step: GPUArt.Step, _ name: String, _ note: String, percent: Double?, _ art: GPUArt) -> some View {
+        let value = percent.map { ChipReading.whole($0) + "%" } ?? empty
         return HStack(spacing: 0) {
-            label(name, note, indent: 14)
+            label(name, note, indent: 14, art)
             Spacer(minLength: 0)
             // "100%" is a little smaller, or it does not fit beside "Renderer".
-            Text(value).pictured(value.count > 3 ? Cutaway.Typography.bodyStrong : Cutaway.Typography.stepNumber)
+            Text(value).cutaway(value.count > 3 ? Cutaway.Typography.bodyStrong : Cutaway.Typography.stepNumber)
                 .foregroundStyle(colors.text).fixedSize()
         }
         .lineLimit(1)
         .padding(.horizontal, 13)
-        .pictured(GPUArt.place(step), alignment: .center)
+        .place(art.place(step), alignment: .center)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(note), \(percent.map { ChipReading.whole($0) + " percent" } ?? "no reading")")
+        .accessibilitySortPriority(Double(9 - step.rawValue))
     }
 
-    private var display: some View {
+    private func display(_ art: GPUArt) -> some View {
         let count = reading?.screens
-        let note = count.map { $0 == 1 ? "1 screen" : "\($0) screens" } ?? "—"
-        return label("Display", note, indent: 0)
+        let note = count.map { $0 == 1 ? "1 screen" : "\($0) screens" } ?? empty
+        return label("Display", note, indent: 0, art)
             .padding(.leading, 13)
-            .pictured(GPUArt.place(.display), alignment: .leading)
+            .place(art.place(.display), alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Display, \(count == nil ? "no reading" : note)")
+            .accessibilitySortPriority(7)
     }
 
-    private func label(_ name: String, _ note: String, indent: CGFloat) -> some View {
+    private func label(_ name: String, _ note: String, indent: CGFloat, _ art: GPUArt) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(name).pictured(Cutaway.Typography.bodyStrong).foregroundStyle(colors.text).frame(height: 16).padding(.leading, indent)
-            Text(note).pictured(Cutaway.Typography.stepNote).foregroundStyle(colors.secondTextOnLight).frame(height: 16).offset(y: 1)
+            Text(name).cutaway(Cutaway.Typography.bodyStrong).foregroundStyle(colors.text).frame(height: 16).padding(.leading, indent)
+            if !art.isLow {
+                Text(note).cutaway(Cutaway.Typography.stepNote).foregroundStyle(colors.secondTextOnLight).frame(height: 16).offset(y: 1)
+            }
         }
         .fixedSize()
     }
 
-    private func fact(_ name: String, _ value: String?, x: CGFloat, width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(name).pictured(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnLight).frame(height: 17)
-            Text(value ?? "—").pictured(Cutaway.Typography.coreNumber).foregroundStyle(colors.text).frame(height: 21)
+    private func fact(_ index: Int, _ name: String, _ value: String?, _ art: GPUArt) -> some View {
+        let layout = art.isLow ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 5)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        return layout {
+            Text(name).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnLight).frame(height: 17)
+            Text(value ?? empty).cutaway(Cutaway.Typography.coreNumber).foregroundStyle(colors.text).frame(height: 21)
         }
         .lineLimit(1)
-        .pictured(CGRect(x: x, y: 298, width: width, height: 38))
+        .place(art.place(ofFact: index), alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(value ?? "no reading")")
+        .accessibilitySortPriority(Double(6 - index))
     }
 }
 
@@ -285,45 +342,62 @@ extension GalleryPart {
         // The board's own minute.
         let renderer = [17, 16, 15.1, 14.9, 15.8, 17.1, 18.5, 19.9, 22, 25, 29, 33.3, 36.8, 37.7, 34.8, 29.9, 25, 21.6, 19.8, 19.2, 19, 19]
         let tiler = [5.4, 5.3, 5.2, 5, 4.8, 4.6, 4.4, 4.2, 4, 3.6, 3.2, 2.7, 2.4, 2.7, 3.7, 5.1, 6.3, 7.2, 7.7, 7.9, 8, 8]
-        func steady(_ value: Double) -> [Double] { Array(repeating: value, count: 22) }
+        func steady(_ value: Double) -> [Double] { Array(repeating: value, count: GPUArt.columns) }
+        func reading(_ percent: Double?, _ renderer: [Double], _ tiler: [Double], _ watts: Double?) -> GPUReading {
+            GPUReading(
+                percent: percent, renderer: renderer.last, tiler: tiler.last,
+                columns: zip(renderer, tiler).map { GPUReading.column(renderer: $0, tiler: $1) }, watts: watts, temperature: "51°",
+                memory: "2.1 of 27 GB", screens: 2,
+                sentence: PanelSentences.gpu(GPUSample(utilization: percent, powerWatts: watts)).map { "\($0) Below is the last minute." })
+        }
+        let full = PictureStage.full(GPUArt.destination)
+        let board = reading(22, renderer, tiler, 4.6), busy = reading(100, steady(100), steady(38), 38.2)
         return GalleryPart(
-            name: "gpu", destination: GPUArt.destination, size: CGSize(width: Cutaway.Size.panelWidth, height: GPUArt.height),
+            name: "gpu", destination: GPUArt.destination, size: CGSize(width: full.size.width, height: full.height),
             cases: [
-                gpuCase("board", percent: 22, renderer: renderer, tiler: tiler, watts: 4.6),
-                gpuCase("0", percent: 0, renderer: steady(0), tiler: steady(0), watts: 0),
-                gpuCase("50", percent: 50, renderer: steady(44), tiler: steady(12), watts: 12.4),
-                gpuCase("100", percent: 100, renderer: steady(100), tiler: steady(38), watts: 38.2),
-                gpuCase("missing", board: "A-GPU-Missing", percent: nil, renderer: [], tiler: [], watts: nil),
+                gpuCase("board", board, full),
+                gpuCase("0", reading(0, steady(0), steady(0), 0), full),
+                gpuCase("50", reading(50, steady(44), steady(12), 12.4), full),
+                gpuCase("100", busy, full),
+                gpuCase("missing", board: "A-GPU-Missing", reading(nil, [], [], nil), full),
+                gpuCase("first", nil, full.with(.first)),
+                gpuCase("paused", board, full.with(.paused)),
+                gpuCase("low", board, full.low(0.5)),
+                gpuCase("low-100", busy, full.low(0.5)),
+                gpuCase("lower", board, full.low(0.8)),
             ])
     }()
 
-    private static func gpuCase(
-        _ name: String, board: String = "A-GPU", percent: Double?, renderer: [Double], tiler: [Double], watts: Double?
-    ) -> GalleryCase {
-        let columns = zip(renderer, tiler).map { GPUReading.column(renderer: $0, tiler: $1) }
-        let reading = GPUReading(
-            percent: percent, renderer: renderer.last, tiler: tiler.last, columns: columns, watts: watts, temperature: "51°",
-            memory: "2.1 of 27 GB", screens: 2,
-            sentence: PanelSentences.gpu(GPUSample(utilization: percent, powerWatts: watts)).map { "\($0) Below is the last minute." })
-        var texts = GalleryText.headline(hasReading: percent != nil)
+    private static func gpuCase(_ name: String, board: String = "A-GPU", _ reading: GPUReading?, _ stage: PictureStage) -> GalleryCase {
+        let art = GPUArt(screens: reading?.screens, stage: stage)
+        let live = GPULive(columns: reading?.columns ?? [], isPaused: stage.moment == .paused)
+        var texts = GalleryText.headline(hasReading: reading?.percent != nil && stage.moment != .paused)
         for step in GPUArt.Step.allCases {
-            let place = GPUArt.place(step)
-            texts.append(.init(name: "\(step)", rect: CGRect(x: place.minX + 13, y: place.minY + 9, width: 74, height: 16), color: \.text))
-            texts.append(.init(name: "\(step) note", rect: CGRect(x: place.minX + 13, y: place.minY + 26, width: 74, height: 16), color: \.secondTextOnLight))
-            if step != .display { texts.append(.init(name: "\(step) number", rect: CGRect(x: place.maxX - 56, y: place.minY + 14, width: 44, height: 22), color: \.text)) }
+            let place = art.place(step), top = place.midY - (art.isLow ? 8 : 16)
+            texts.append(.init(name: "\(step)", rect: CGRect(x: place.minX + 13, y: top, width: 74, height: 16), color: \.text))
+            if !art.isLow { texts.append(.init(name: "\(step) note", rect: CGRect(x: place.minX + 13, y: top + 17, width: 74, height: 16), color: \.secondTextOnLight)) }
+            if step != .display { texts.append(.init(name: "\(step) number", rect: CGRect(x: place.maxX - 56, y: place.midY - 11, width: 44, height: 22), color: \.text)) }
         }
-        for (fact, x, width) in [("power", 21.0, 70.0), ("temperature", 128.5, 80), ("memory", 257.5, 110)] {
-            texts.append(.init(name: fact, rect: CGRect(x: x, y: 298, width: width, height: 17), color: \.secondTextOnLight))
-            texts.append(.init(name: "\(fact) number", rect: CGRect(x: x, y: 315, width: width, height: 21), color: \.text))
+        for (index, fact) in ["power", "temperature", "memory"].enumerated() {
+            let place = art.place(ofFact: index), x = place.minX - 1
+            if art.isLow {
+                let line = CGRect(x: x, y: place.midY - 11, width: place.width, height: 22)
+                texts.append(.init(name: fact, rect: line, color: \.secondTextOnLight))
+                texts.append(.init(name: "\(fact) number", rect: line, color: \.text))
+            } else {
+                texts.append(.init(name: fact, rect: CGRect(x: x, y: place.midY - 19, width: 110, height: 17), color: \.secondTextOnLight))
+                texts.append(.init(name: "\(fact) number", rect: CGRect(x: x, y: place.midY - 2, width: 110, height: 21), color: \.text))
+            }
         }
         return GalleryCase(
             name: name, board: board,
-            picture: { AnyView(GPUPicture(reading: reading, height: GPUArt.height, cache: $0)) },
+            picture: { cache in AnyView(GPUPicture(reading: reading, stage: stage, cache: cache).onPanelLight(stage, cache)) },
             ground: {
-                GPUArt(screens: 2).drawBack($0)
-                GPULive.draw(columns, with: $0)
+                art.drawBack($0)
+                live.draw(art, with: $0)
             },
-            texts: texts)
+            fixed: art.drawBack,
+            places: art.grid.cells.map(\.rect), texts: texts)
     }
 }
 #endif

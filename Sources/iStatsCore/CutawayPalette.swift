@@ -174,6 +174,11 @@ public enum CutawayPalette {
     /// The clear cell of a core, on a card.
     public static func cpuCoreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.07 : 0.4) }
     public static func selectedCPUCoreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.1 : 0.86) }
+    /// The name in a core's cell ("E4"). The second text would have only 4.05 to 1 on the brightest spot in dark mode.
+    public static func cpuCoreName(dark: Bool) -> RGBColor {
+        let skin = Skin(for: .category(.cpu), dark: dark)
+        return dark ? skin.text : skin.secondTextOnLight
+    }
     /// Clear in light mode, where the cell itself turns white.
     public static func selectedCPUCoreRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.6 : 0) }
 

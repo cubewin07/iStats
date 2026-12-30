@@ -19,9 +19,11 @@ final class CutawayPartTests: XCTestCase {
             let names = part.cases.map(\.name)
             XCTAssertEqual(Set(names).count, names.count, part.name)
             for name in ["board", "0", "50", "100", "missing"] { XCTAssertTrue(names.contains(name), "\(part.name) has no \(name)") }
-            for item in part.cases where part.name != "cpu" {
+            for item in part.cases {
                 XCTAssertNotNil(item.ground, "\(part.name) \(item.name)")
-                XCTAssertFalse(item.texts.isEmpty, "\(part.name) \(item.name)")
+                XCTAssertNotNil(item.fixed, "\(part.name) \(item.name)")
+                XCTAssertFalse(item.places.isEmpty, "\(part.name) \(item.name)")
+                if part.name != "cpu" { XCTAssertFalse(item.texts.isEmpty, "\(part.name) \(item.name)") }
             }
         }
     }
@@ -36,6 +38,22 @@ final class CutawayPartTests: XCTestCase {
                     let pixels = try Pixels(image).data
                     XCTAssertFalse(seen.contains(pixels), "\(part.name) \(item.name) looks like another reading, dark: \(isDark)")
                     seen.append(pixels)
+                }
+            }
+        }
+    }
+
+    /// For example, a clip to an empty shape does not limit a gradient: a part at 0% once filled its whole pane.
+    func testAReadingStaysInItsPlaces() throws {
+        for part in GalleryPart.all {
+            for isDark in [false, true] {
+                for item in part.cases {
+                    let ground = try Self.ground(item, of: part, isDark: isDark, scale: 1)
+                    let fixed = try Self.pixels(try XCTUnwrap(item.fixed), size: part.size, isDark: isDark, scale: 1)
+                    let stray = ground.differences(from: fixed, by: 1).filter { point in
+                        !item.places.contains { $0.insetBy(dx: -1, dy: -1).contains(point) }
+                    }
+                    XCTAssertTrue(stray.isEmpty, "\(part.name) \(item.name), dark \(isDark): \(stray.count) points outside its places, such as \(stray.prefix(3))")
                 }
             }
         }
@@ -73,15 +91,9 @@ final class CutawayPartTests: XCTestCase {
                 for item in part.cases {
                     let picture = try Pixels(await DrawingGallery.image(of: item, size: part.size, isDark: isDark, scale: 1))
                     let ground = try Self.ground(item, of: part, isDark: isDark, scale: 1)
-                    var stray: [String] = [], written = 0
-                    for y in 0..<picture.height {
-                        for x in 0..<picture.width where picture.differs(from: ground, x: x, y: y, by: 40) {
-                            written += 1
-                            let point = CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5)
-                            if !item.texts.contains(where: { $0.rect.insetBy(dx: -1, dy: -1).contains(point) }) { stray.append("\(x),\(y)") }
-                        }
-                    }
-                    XCTAssertGreaterThan(written, 1_000, "No text was found in \(part.name) \(item.name)")
+                    let written = picture.differences(from: ground, by: 40)
+                    XCTAssertGreaterThan(written.count, 1_000, "No text was found in \(part.name) \(item.name)")
+                    let stray = written.filter { point in !item.texts.contains { $0.rect.insetBy(dx: -1, dy: -1).contains(point) } }
                     XCTAssertTrue(stray.isEmpty, "\(part.name) \(item.name), dark \(isDark): \(stray.count) points outside the listed texts, such as \(stray.prefix(4))")
                 }
             }
@@ -157,8 +169,11 @@ final class CutawayPartTests: XCTestCase {
     }
 
     private static func ground(_ item: GalleryCase, of part: GalleryPart, isDark: Bool, scale: CGFloat) throws -> Pixels {
-        let draw = try XCTUnwrap(item.ground, "\(part.name) \(item.name)")
-        return try Pixels(XCTUnwrap(Painter.image(size: part.size, scale: scale, isDark: isDark, isOpaque: true, draw: draw)))
+        try pixels(XCTUnwrap(item.ground, "\(part.name) \(item.name)"), size: part.size, isDark: isDark, scale: scale)
+    }
+
+    private static func pixels(_ draw: (Painter) -> Void, size: CGSize, isDark: Bool, scale: CGFloat) throws -> Pixels {
+        try Pixels(XCTUnwrap(Painter.image(size: size, scale: scale, isDark: isDark, isOpaque: true, draw: draw)))
     }
 
     /// Four bytes for each pixel: red, green, blue, unused. Row by row from the top.
@@ -188,9 +203,13 @@ final class CutawayPartTests: XCTestCase {
             }
         }
 
-        func differs(from other: Pixels, x: Int, y: Int, by limit: Int) -> Bool {
-            let at = (y * width + x) * 4
-            return (0..<3).contains { abs(Int(data[at + $0]) - Int(other.data[at + $0])) > limit }
+        /// Centres of the points that differ, for pictures at 1x.
+        func differences(from other: Pixels, by limit: Int) -> [CGPoint] {
+            let a = [UInt8](data), b = [UInt8](other.data)
+            return (0..<(width * height)).compactMap { index in
+                let differs = (0..<3).contains { abs(Int(a[index * 4 + $0]) - Int(b[index * 4 + $0])) > limit }
+                return differs ? CGPoint(x: Double(index % width) + 0.5, y: Double(index / width) + 0.5) : nil
+            }
         }
     }
 }

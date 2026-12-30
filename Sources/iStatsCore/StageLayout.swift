@@ -4,6 +4,7 @@ import CoreGraphics
 ///
 /// A panel that is not as high as it should be gives up height in this order: the picture shrinks to its small
 /// size, then the cards get lower and scroll, and last the picture leaves and only the headline stays.
+/// A strip takes its place from the cards, as on `A-CPU-Paused`, so the picture stays as it is.
 public struct StageLayout: Sendable, Equatable {
     /// The height of a picture with its header, from the boards in `reference/source`.
     public struct Picture: Sendable, Equatable {
@@ -11,12 +12,20 @@ public struct StageLayout: Sendable, Equatable {
         public let full: CGFloat
         /// On the other tabs, where only the headline stays.
         public let headline: CGFloat
+        /// The lowest drawing below the headline, compared with the full one.
+        public let smallScale: CGFloat
+
+        init(full: CGFloat, headline: CGFloat, smallScale: CGFloat = StageLayout.smallScale) {
+            self.full = full
+            self.headline = headline
+            self.smallScale = smallScale
+        }
 
         public static func of(_ destination: PanelDestination, hasBattery: Bool = true, hasFans: Bool = true) -> Picture {
             switch destination {
             // Overview has no headline above its picture, only the header.
             case .overview: return Picture(full: 446, headline: 46)
-            case .category(.cpu): return Picture(full: 384, headline: 116)
+            case .category(.cpu): return Picture(full: 384, headline: 116, smallScale: 0.6)
             case .category(.memory): return Picture(full: 322, headline: 116)
             case .category(.gpu): return Picture(full: 348, headline: 116)
             // The headline shares its space with the scale.
@@ -28,7 +37,7 @@ public struct StageLayout: Sendable, Equatable {
             }
         }
 
-        var small: CGFloat { (headline + (full - headline) * StageLayout.smallScale).rounded() }
+        var small: CGFloat { (headline + (full - headline) * smallScale).rounded() }
     }
 
     /// The tab pill with the 8 pt above it.
@@ -38,8 +47,9 @@ public struct StageLayout: Sendable, Equatable {
     /// An alert or "Paused", with its margins. Never both at once.
     public static let stripHeight: CGFloat = 50
 
-    // Product choices, not technical limits. No board shows a panel this low; look at them again on a real one.
-    /// The small size of a picture below its headline, compared with the full one.
+    // Product choices, not technical limits. No board shows a panel this low.
+    /// The small size of a picture below its headline, unless the picture has its own. The CPU needs more: two rows
+    /// of cells with a name, a number and a curve.
     public static let smallScale: CGFloat = 0.5
     /// The heading and the chart of the first card. With less, there is nothing to read before scrolling.
     public static let minimumCards: CGFloat = 110
@@ -72,8 +82,8 @@ public struct StageLayout: Sendable, Equatable {
         let bars = (hasTabs ? Self.tabsHeight : 0) + Self.bottomBarHeight + (hasStrip ? Self.stripHeight : 0)
         // Temperature needs its map on Sensors, where a part is selected.
         let wantsPicture = !hasTabs || tab == .overview || (tab == .detail && destination == .category(.thermal))
-        // What the cards get in a panel of the normal height without a strip.
-        let normalCards = normal - size.full - Self.bottomBarHeight - (hasTabs ? Self.tabsHeight : 0)
+        // What the cards get in a panel of the normal height.
+        let normalCards = normal - size.full - bars
 
         var picture = size.headline
         if wantsPicture {

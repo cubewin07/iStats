@@ -1,4 +1,5 @@
 #if DEBUG
+import SwiftUI
 import XCTest
 @testable import iStatsCore
 @testable import iStats
@@ -11,9 +12,9 @@ final class MemoryGPUPartTests: XCTestCase {
 
     func testMemoryAndGPUAreReadInOrder() async throws {
         let expected: [String: [String]] = [
-            "memory": ["Memory, 23.4 GB", "Pressure is normal.", "In use, out of 36 GB.", "Apps, 15.8 GB", "Wired, 3.9 GB",
+            "memory": ["Memory, 23.4 GB. Pressure is normal. In use, out of 36 GB.", "Apps, 15.8 GB", "Wired, 3.9 GB",
                        "Compressed, 3.7 GB", "Cached files, 8.1 GB", "Free, 4.5 GB", "In total, 36 GB"],
-            "gpu": ["GPU, 22 percent", "Light work, drawing 4.6 W.", "Below is the last minute.", "Tiler, sorts shapes, 8 percent",
+            "gpu": ["GPU, 22 percent. Light work, drawing 4.6 W. Below is the last minute.", "Tiler, sorts shapes, 8 percent",
                     "Renderer, fills pixels, 19 percent", "Display, 2 screens", "Power, 4.6 W", "Temperature, 51°", "Memory, 2.1 of 27 GB"],
         ]
         for part in [GalleryPart.memory, .gpu] {
@@ -45,6 +46,32 @@ final class MemoryGPUPartTests: XCTestCase {
             }
         }
         XCTAssertEqual(GPUReading.column(renderer: 0, tiler: 0), .empty)
+    }
+
+    func testPausedPicturesAreDimmedLikeTheProcessor() {
+        for isDark in [false, true] { XCTAssertEqual(Painter.pausedStrength(isDark: isDark), CoreMinutes.pausedStrength(isDark: isDark)) }
+    }
+
+    func testALowScreenHasFewerRows() {
+        XCTAssertEqual(GPULive.fitted(.init(renderer: 12, tiler: 1), rows: 7), .init(renderer: 6, tiler: 1))
+        XCTAssertEqual(GPULive.fitted(.init(renderer: 5, tiler: 2), rows: 7), .init(renderer: 3, tiler: 1))
+        XCTAssertEqual(GPULive.fitted(.init(renderer: 0, tiler: 1), rows: 7), .init(renderer: 0, tiler: 1))
+        XCTAssertEqual(GPULive.fitted(.empty, rows: 7), .empty)
+    }
+
+    func testOnlyTheHeadlineStaysOnOtherTabs() async throws {
+        var memory = PictureStage.full(MemoryArt.destination), gpu = PictureStage.full(GPUArt.destination)
+        memory.showsDrawing = false
+        gpu.showsDrawing = false
+        for (part, view) in [
+            (GalleryPart.memory, AnyView(MemoryPicture(reading: nil, stage: memory, selected: .constant(nil), cache: PictureCache()))),
+            (GalleryPart.gpu, AnyView(GPUPicture(reading: nil, stage: gpu, cache: PictureCache()))),
+        ] {
+            let window = DrawingGallery.window(view, size: part.size, isDark: false, scale: 1)
+            defer { window.close() }
+            try await DrawingGallery.waitForPicture(in: window)
+            XCTAssertTrue(DrawingGallery.views(PictureLiveView.self, in: window.contentView).isEmpty, part.name)
+        }
     }
 
     func testTheLastColumnIsTheReadingAndTimeWithoutReadingsIsEmpty() {
@@ -97,19 +124,20 @@ final class MemoryGPUPartTests: XCTestCase {
         }
         let memory = MemoryLive(counts: [63, 16, 15, 32, 18], selected: .apps)
         let columns = (0..<22).map { GPUReading.Column(renderer: 4 + $0 % 8, tiler: 1) }
-        let panel = CGSize(width: Cutaway.Size.panelWidth, height: Cutaway.Size.panelHeight)
+        let packages = MemoryArt(stage: .full(MemoryArt.destination)), screen = GPUArt(screens: 2, stage: .full(GPUArt.destination))
         for scale in [1, 2] as [CGFloat] {
             for isDark in [false, true] {
                 func draw(_ size: CGSize, opaque: Bool, _ work: (Painter) -> Void) {
                     XCTAssertNotNil(Painter.image(size: size, scale: scale, isDark: isDark, isOpaque: opaque, draw: work))
                 }
+                func live(_ area: CGRect, _ work: (Painter) -> Void) {
+                    draw(area.size, opaque: false) { $0.context.translateBy(x: -area.minX, y: -area.minY); work($0) }
+                }
                 let name = "\(Int(scale))x \(isDark ? "dark" : "light")"
-                print("TIMES memory fixed \(name): " + time { draw(panel, opaque: true, MemoryArt().drawBack); draw(panel, opaque: false, MemoryArt().drawFront) })
-                print("TIMES memory live \(name): " + time { draw(MemoryArt.liveArea.size, opaque: false) {
-                    $0.context.translateBy(x: -MemoryArt.liveArea.minX, y: -MemoryArt.liveArea.minY); MemoryLive.draw(memory, with: $0) } })
-                print("TIMES gpu fixed \(name): " + time { draw(panel, opaque: true, GPUArt(screens: 2).drawBack) })
-                print("TIMES gpu live \(name): " + time { draw(GPUArt.liveArea.size, opaque: false) {
-                    $0.context.translateBy(x: -GPUArt.liveArea.minX, y: -GPUArt.liveArea.minY); GPULive.draw(columns, with: $0) } })
+                print("TIMES memory fixed \(name): " + time { draw(packages.stage.size, opaque: true, packages.drawBack); draw(packages.stage.size, opaque: false, packages.drawFront) })
+                print("TIMES memory live \(name): " + time { live(packages.liveArea) { memory.draw(packages, with: $0) } })
+                print("TIMES gpu fixed \(name): " + time { draw(screen.stage.size, opaque: true, screen.drawBack) })
+                print("TIMES gpu live \(name): " + time { live(screen.liveArea) { GPULive(columns: columns).draw(screen, with: $0) } })
             }
         }
     }
