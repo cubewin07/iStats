@@ -87,6 +87,42 @@ final class CutawayShellTests: XCTestCase {
         }
     }
 
+    /// A picture that changes while it is open has to be drawn by its new art, not by the one it replaces.
+    func testAChangedPictureIsDrawnByItsNewArt() {
+        final class Drawn: @unchecked Sendable {
+            private let lock = NSLock()
+            private var list: [String] = []
+            func add(_ name: String) { lock.withLock { list.append(name) } }
+            var names: Set<String> { lock.withLock { Set(list) } }
+        }
+        struct Art: PictureArt {
+            let id: String
+            let drawn: Drawn
+            func drawBack(_ painter: Painter) { drawn.add(id) }
+            func drawFront(_ painter: Painter) {}
+            var hasFront: Bool { false }
+        }
+        final class Model: ObservableObject { @Published var name = "first" }
+        struct Host: View {
+            @ObservedObject var model: Model
+            let drawn: Drawn
+            let cache: PictureCache
+            var body: some View {
+                LayeredPicture(art: Art(id: model.name, drawn: drawn), size: CGSize(width: 20, height: 20), ground: .red, cache: cache) { EmptyView() }
+            }
+        }
+        let model = Model(), drawn = Drawn()
+        let window = NSWindow(contentRect: NSRect(x: -9_000, y: -9_000, width: 20, height: 20), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Host(model: model, drawn: drawn, cache: PictureCache()))
+        window.orderFrontRegardless()
+        defer { window.contentView = nil; window.close() }
+        PictureCostTests.pause(0.3)
+        model.name = "second"
+        PictureCostTests.pause(0.3)
+        XCTAssertEqual(drawn.names, ["first", "second"])
+    }
+
     // MARK: - Pictures to look at
 
     /// Writes PNG files to the folder in `ISTATS_SHELL_DIR`.
