@@ -71,6 +71,10 @@ public final class MetricsCoordinator: ObservableObject {
     /// Not published: it changes only together with `latestPower`.
     public private(set) var chargerSessions = ChargerSessionTracker()
 
+    /// Whether the charger keeps up with the Mac (in-memory only; ADR 0006, ADR 0019).
+    /// Not published, for the same reason as `chargerSessions`.
+    public private(set) var chargerVerdict = ChargerVerdictTracker()
+
     /// Which Mac this is. Read once at launch; nil until then.
     /// Not published: it is there long before a panel opens, and closed panels publish nothing extra.
     public private(set) var machine: Machine?
@@ -506,6 +510,7 @@ public final class MetricsCoordinator: ObservableObject {
             let power = store.latestPower()
             if let power, power.availability.isAvailable {
                 chargerSessions.record(power.value, at: power.timestamp)
+                chargerVerdict.record(power.value, at: power.timestamp)
             }
             self.latestPower = power
         case .thermal:

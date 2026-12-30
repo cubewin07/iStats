@@ -73,6 +73,7 @@
 		1100000000000000000001DF /* AccessibilityAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100000000000000000001DE /* AccessibilityAppearanceTests.swift */; };
 		110000000000000000000239 /* TokenLintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000238 /* TokenLintTests.swift */; };
 		108000000000000000000004 /* CutawaySwitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108000000000000000000003 /* CutawaySwitchTests.swift */; };
+		10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */; };
 		10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000004F1 /* AppIconCacheTests.swift */; };
 		10DA7A0000000000000002F2 /* AppQuitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000002F1 /* AppQuitterTests.swift */; };
 		960000000000000000000002 /* PanelContentPassBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 960000000000000000000001 /* PanelContentPassBTests.swift */; };
@@ -261,6 +262,7 @@
 		1100000000000000000001DE /* AccessibilityAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAppearanceTests.swift; sourceTree = "<group>"; };
 		110000000000000000000238 /* TokenLintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenLintTests.swift; sourceTree = "<group>"; };
 		108000000000000000000003 /* CutawaySwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawaySwitchTests.swift; sourceTree = "<group>"; };
+		10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinatorLiveDataTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000004F1 /* AppIconCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconCacheTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000002F1 /* AppQuitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppQuitterTests.swift; sourceTree = "<group>"; };
 		960000000000000000000001 /* PanelContentPassBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelContentPassBTests.swift; sourceTree = "<group>"; };
@@ -578,6 +580,7 @@
 				1100000000000000000001DE /* AccessibilityAppearanceTests.swift */,
 				110000000000000000000238 /* TokenLintTests.swift */,
 				108000000000000000000003 /* CutawaySwitchTests.swift */,
+				10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */,
 				10DA7A0000000000000004F1 /* AppIconCacheTests.swift */,
 				10DA7A0000000000000002F1 /* AppQuitterTests.swift */,
 				960000000000000000000001 /* PanelContentPassBTests.swift */,
@@ -887,6 +890,7 @@
 				1100000000000000000001DF /* AccessibilityAppearanceTests.swift in Sources */,
 				110000000000000000000239 /* TokenLintTests.swift in Sources */,
 				108000000000000000000004 /* CutawaySwitchTests.swift in Sources */,
+				10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */,
 				10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */,
 				10DA7A0000000000000002F2 /* AppQuitterTests.swift in Sources */,
 				960000000000000000000002 /* PanelContentPassBTests.swift in Sources */,
