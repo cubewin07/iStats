@@ -265,7 +265,7 @@ public typealias TrendChartMath = LiveChartMath
 // MARK: - Time-Domain Chart Types (ADR 0010 / Task 8.5.1)
 
 /// A timestamped scalar sample in wall-clock seconds (`TimeInterval` since 1970).
-public struct ChartPoint: Equatable, Sendable, Codable {
+public struct ChartPoint: Hashable, Sendable, Codable {
     public let timestamp: TimeInterval
     public let value: Double
 

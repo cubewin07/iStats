@@ -41,6 +41,9 @@
 		109000000000000000000802 /* ExplanationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000801 /* ExplanationCard.swift */; };
 		109000000000000000000702 /* PanelStates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000701 /* PanelStates.swift */; };
 		109000000000000000000602 /* TabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000601 /* TabBar.swift */; };
+		1010A0000000000000000006 /* ChartGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000005 /* ChartGallery.swift */; };
+		1010A0000000000000000004 /* MinuteArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000003 /* MinuteArea.swift */; };
+		1010A0000000000000000002 /* ChartSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000001 /* ChartSupport.swift */; };
 		109000000000000000000502 /* BottomBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000501 /* BottomBar.swift */; };
 		109000000000000000000402 /* PanelHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000401 /* PanelHeader.swift */; };
 		109000000000000000000302 /* CutawayPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000301 /* CutawayPanel.swift */; };
@@ -95,6 +98,7 @@
 		110000000000000000000239 /* TokenLintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000238 /* TokenLintTests.swift */; };
 		108000000000000000000004 /* CutawaySwitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108000000000000000000003 /* CutawaySwitchTests.swift */; };
 		109000000000000000001002 /* CutawayShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000001001 /* CutawayShellTests.swift */; };
+		1010A0000000000000000008 /* CutawayChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000007 /* CutawayChartTests.swift */; };
 		10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */; };
 		10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000004F1 /* AppIconCacheTests.swift */; };
 		10DA7A0000000000000002F2 /* AppQuitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000002F1 /* AppQuitterTests.swift */; };
@@ -256,6 +260,9 @@
 		109000000000000000000801 /* ExplanationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/ExplanationCard.swift; sourceTree = "<group>"; };
 		109000000000000000000701 /* PanelStates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/PanelStates.swift; sourceTree = "<group>"; };
 		109000000000000000000601 /* TabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/TabBar.swift; sourceTree = "<group>"; };
+		1010A0000000000000000005 /* ChartGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/ChartGallery.swift; sourceTree = "<group>"; };
+		1010A0000000000000000003 /* MinuteArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/MinuteArea.swift; sourceTree = "<group>"; };
+		1010A0000000000000000001 /* ChartSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/ChartSupport.swift; sourceTree = "<group>"; };
 		109000000000000000000501 /* BottomBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/BottomBar.swift; sourceTree = "<group>"; };
 		109000000000000000000401 /* PanelHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/PanelHeader.swift; sourceTree = "<group>"; };
 		109000000000000000000301 /* CutawayPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/CutawayPanel.swift; sourceTree = "<group>"; };
@@ -310,6 +317,7 @@
 		110000000000000000000238 /* TokenLintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenLintTests.swift; sourceTree = "<group>"; };
 		108000000000000000000003 /* CutawaySwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawaySwitchTests.swift; sourceTree = "<group>"; };
 		109000000000000000001001 /* CutawayShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayShellTests.swift; sourceTree = "<group>"; };
+		1010A0000000000000000007 /* CutawayChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayChartTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinatorLiveDataTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000004F1 /* AppIconCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconCacheTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000002F1 /* AppQuitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppQuitterTests.swift; sourceTree = "<group>"; };
@@ -525,6 +533,9 @@
 				109000000000000000000801 /* ExplanationCard.swift */,
 				109000000000000000000701 /* PanelStates.swift */,
 				109000000000000000000601 /* TabBar.swift */,
+				1010A0000000000000000005 /* ChartGallery.swift */,
+				1010A0000000000000000003 /* MinuteArea.swift */,
+				1010A0000000000000000001 /* ChartSupport.swift */,
 				109000000000000000000501 /* BottomBar.swift */,
 				109000000000000000000401 /* PanelHeader.swift */,
 				109000000000000000000301 /* CutawayPanel.swift */,
@@ -654,6 +665,7 @@
 				110000000000000000000238 /* TokenLintTests.swift */,
 				108000000000000000000003 /* CutawaySwitchTests.swift */,
 				109000000000000000001001 /* CutawayShellTests.swift */,
+				1010A0000000000000000007 /* CutawayChartTests.swift */,
 				10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */,
 				10DA7A0000000000000004F1 /* AppIconCacheTests.swift */,
 				10DA7A0000000000000002F1 /* AppQuitterTests.swift */,
@@ -854,6 +866,9 @@
 				109000000000000000000802 /* ExplanationCard.swift in Sources */,
 				109000000000000000000702 /* PanelStates.swift in Sources */,
 				109000000000000000000602 /* TabBar.swift in Sources */,
+				1010A0000000000000000006 /* ChartGallery.swift in Sources */,
+				1010A0000000000000000004 /* MinuteArea.swift in Sources */,
+				1010A0000000000000000002 /* ChartSupport.swift in Sources */,
 				109000000000000000000502 /* BottomBar.swift in Sources */,
 				109000000000000000000402 /* PanelHeader.swift in Sources */,
 				109000000000000000000302 /* CutawayPanel.swift in Sources */,
@@ -990,6 +1005,7 @@
 				110000000000000000000239 /* TokenLintTests.swift in Sources */,
 				108000000000000000000004 /* CutawaySwitchTests.swift in Sources */,
 				109000000000000000001002 /* CutawayShellTests.swift in Sources */,
+				1010A0000000000000000008 /* CutawayChartTests.swift in Sources */,
 				10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */,
 				10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */,
 				10DA7A0000000000000002F2 /* AppQuitterTests.swift in Sources */,
