@@ -147,11 +147,13 @@ public enum PanelHeadline {
 
     // MARK: - Network
     /// State and link. The speeds are the hero and the address has its own row.
-    public static func network(sample: NetworkSample?) -> String {
+    /// `interface` limits the text to one interface; without it, all of them count.
+    public static func network(sample: NetworkSample?, interface: InterfaceThroughput? = nil) -> String {
         guard let s = sample else { return "Network telemetry unavailable" }
         if s.connectionHealth?.status == .disconnected { return "Offline" }
-        let state = s.totalBytesInPerSec + s.totalBytesOutPerSec > 500_000 ? "Active" : "Idle"
-        return [state, s.primaryType?.displayName].compactMap { $0 }.joined(separator: " · ")
+        let total = interface.map { $0.bytesInPerSec + $0.bytesOutPerSec } ?? (s.totalBytesInPerSec + s.totalBytesOutPerSec)
+        let state = total > 500_000 ? "Active" : "Idle"
+        return [state, (interface?.type ?? s.primaryType)?.displayName].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - Disk

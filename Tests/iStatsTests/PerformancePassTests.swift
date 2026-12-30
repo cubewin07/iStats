@@ -233,6 +233,9 @@ final class PerformancePassTests: XCTestCase {
         return user + sys
     }
 
+    /// The budgets are for a real Mac. GitHub's shared virtual machines are slower, so there they only catch large regressions.
+    private static let budgetScale: Double = ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 3
+
     func testLiveChartV3SixtyFrameRenderAndCPUBudget() throws {
         // Measure 60 frames (1 simulated second @ 60 fps) of LiveChart v3:
         // 1) ChartModel.step + ChartRenderer.buildSeriesGeometry + Canvas CGContext draw
@@ -376,7 +379,7 @@ final class PerformancePassTests: XCTestCase {
 
         XCTAssertLessThanOrEqual(
             singleChartCPUPercent,
-            1.5,
+            1.5 * Self.budgetScale,
             "60-frame LiveChart v3 rendering exceeded <= 1.5% CPU budget (R8.5.6)"
         )
     }
@@ -506,7 +509,7 @@ final class PerformancePassTests: XCTestCase {
 
         XCTAssertLessThanOrEqual(
             totalAppCPUPercent,
-            3.0,
+            3.0 * Self.budgetScale,
             "Single-panel 1 Hz refresh exceeded <= 3.0% total app CPU budget (R8.5.6)"
         )
     }
