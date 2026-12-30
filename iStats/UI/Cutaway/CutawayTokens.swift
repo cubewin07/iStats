@@ -95,6 +95,12 @@ public enum Cutaway {
         /// IP addresses and other identifiers.
         public static let identifier = Style(13, design: .monospaced)
 
+        // Memory and GPU (task 10.3), from `part1.js`
+        /// The percentage of a step in the GPU picture.
+        public static let stepNumber = Style(16, .semibold, tabular: true)
+        /// What a step does, such as "sorts shapes".
+        public static let stepNote = Style(11)
+
         static let all = [
             mainNumber, mainNumberCompact, mainUnit, mainUnitSymbol, chartNumber, panelTitle, cardTitle,
             body, bodyStrong, bodyNumber, coreNumber, coreNumberSmall, small, smallStrong, smallNumber, smallest, identifier,

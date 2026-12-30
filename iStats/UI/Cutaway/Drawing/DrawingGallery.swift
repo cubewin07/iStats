@@ -13,6 +13,7 @@ struct GalleryPart: Identifiable {
     /// A new part needs one line here. It supplies its cases in its own file, inside `#if DEBUG`.
     static let all: [GalleryPart] = [
         .chip,
+        .memory,
     ]
 
     /// Used in file names, such as "memory".
