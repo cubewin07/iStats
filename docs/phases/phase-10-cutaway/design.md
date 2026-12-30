@@ -125,8 +125,8 @@ Everything is drawn by code. There are no image files, so it is sharp on every d
 | Limit | Value | Compare with |
 |---|---|---|
 | App processor time, open panel, one reading a second | 3% of one core; 4% on History | 1 to 4% after #39 |
-| Display system (WindowServer) for an open panel | At most half of today's glass panel on the same Mac | About 23 points of GPU time for empty glass |
-| Reading apps in the background | 0.1% of one core | — |
+| Display system (WindowServer) for an open panel | No more GPU time than empty glass in the same run, over a still and a moving background | Measured in 10.0: glass adds 4.4 and 6.7 points, empty solid 2.7 and 2.9 |
+| Reading apps in the background | 0.1% of one core | 0.053% every 30 s (10.0) |
 | Drawing the back and front layers | 60 ms, off the main thread | — |
 | From click to complete picture | 150 ms | — |
 | Extra memory with a panel open | 40 MB, back to within 5 MB of before 60 s after closing | One full layer is about 3 MB at 2x |

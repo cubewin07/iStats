@@ -29,3 +29,5 @@ Each ADR uses this structure:
 | [0012](0012-github-self-updater.md) | GitHub self-updater, embedded relaunch helper, and release contract | Accepted |
 | [0016](0016-signature-visuals.md) | One signature visual per category, and slower background reading of slow sensors | Accepted |
 | [0017](0017-production-behavior.md) | Behavior on other people's Macs: memory, sleep, login item, updates, signing | Accepted |
+| [0018](0018-live-alerts.md) | Live alerts | Accepted |
+| [0019](0019-cutaway-redesign.md) | Cutaway redesign: drawn parts, solid panels, app history, quitting apps | Proposed |

@@ -199,7 +199,8 @@ final class PanelRenderTests: XCTestCase {
 
     /// CPU and GPU time of open panels on the real screen, in percent of one core. Slow and only meaningful on a
     /// Mac at rest, so it runs only with `ISTATS_PANEL_BENCH=<seconds per panel>`, best in a release build.
-    /// `ISTATS_PANEL_BENCH_ONLY=cpu,fan` picks panels.
+    /// `ISTATS_PANEL_BENCH_ONLY=cpu,fan` picks panels. `ISTATS_PANEL_BENCH_MOVING=1` moves something behind them, as a
+    /// video or a scrolling page does: glass is then blended again for every frame.
     func testOpenPanelCost() throws {
         guard let seconds = ProcessInfo.processInfo.environment["ISTATS_PANEL_BENCH"].flatMap(Double.init) else {
             throw XCTSkip("Set ISTATS_PANEL_BENCH to the seconds to measure each panel")
@@ -209,6 +210,7 @@ final class PanelRenderTests: XCTestCase {
             ("closed", nil, .overview, false),
             ("glass-empty", nil, .overview, false),
             ("blur-empty", nil, .overview, false),
+            ("solid-empty", nil, .overview, false),
             ("cpu-frozen", .category(.cpu), .overview, false),
             ("cpu", .category(.cpu), .overview, false),
             ("network", .category(.network), .overview, false),
@@ -228,6 +230,22 @@ final class PanelRenderTests: XCTestCase {
         backdrop.isReleasedWhenClosed = false
         backdrop.backgroundColor = .darkGray
         backdrop.level = .floating
+        if ProcessInfo.processInfo.environment["ISTATS_PANEL_BENCH_MOVING"] != nil {
+            let view = NSView(frame: NSRect(origin: .zero, size: backdrop.frame.size))
+            view.wantsLayer = true
+            let stripe = CALayer()
+            stripe.backgroundColor = NSColor.systemTeal.cgColor
+            stripe.frame = CGRect(x: 0, y: 0, width: 120, height: view.bounds.height)
+            let move = CABasicAnimation(keyPath: "position.x")
+            move.fromValue = 0
+            move.toValue = view.bounds.width
+            move.duration = 2
+            move.autoreverses = true
+            move.repeatCount = .infinity
+            stripe.add(move, forKey: "move")
+            view.layer?.addSublayer(stripe)
+            backdrop.contentView = view
+        }
         backdrop.orderFrontRegardless()
         defer { backdrop.close() }
         let only = ProcessInfo.processInfo.environment["ISTATS_PANEL_BENCH_ONLY"]?.split(separator: ",").map(String.init)
@@ -265,6 +283,14 @@ final class PanelRenderTests: XCTestCase {
                 blur.blendingMode = .behindWindow
                 blur.state = .active
                 panel.contentView = blur
+            }
+            if entry.name == "solid-empty" {
+                // Opaque inside its rounded corners, as the Cutaway panels are (ADR 0019).
+                let solid = NSView(frame: frame)
+                solid.wantsLayer = true
+                solid.layer?.backgroundColor = NSColor(white: 0.12, alpha: 1).cgColor
+                solid.layer?.cornerRadius = 18
+                panel.contentView = solid
             }
             if entry.name != "closed" {
                 panel.setFrame(frame, display: true)

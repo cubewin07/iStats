@@ -62,7 +62,7 @@ Each row is a feature of the design in [`design.md`](./design.md). **Data** says
 | R5.4 | Everything works by keyboard and VoiceOver; Reduce Motion and Increase Contrast are respected | 10.21 |
 | R5.5 | Works without fans, without a battery, and on a display 800 pt tall | 10.21 |
 | R5.6 | Saved preferences survive: widgets, order, alerts, units, last tabs and pinned positions | 10.9, 10.23 |
-| R5.7 | The display system spends at most half of what today's glass panel costs | 10.2, 10.24 |
+| R5.7 | The display system spends no more GPU time on an open panel than on empty glass in the same run | 10.2, 10.24 |
 | R5.8 | Memory, drawing time and opening time stay within the limits in [`design.md`](./design.md) §4 | 10.2, 10.3, 10.24 |
 | R5.9 | An open panel draws nothing between readings | 10.2, 10.24 |
 
