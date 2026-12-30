@@ -11,18 +11,18 @@ const PAL={cpu:[['#EDE8FF','#B9A6FF','#E3CCFF','#BFD4FF'],['#130C33','#5A3BDE','
 memory:[['#E2F6F1','#8AE2D2','#C6F1CF','#B2DDFB'],['#052420','#0B7266','#197553','#14507E'],'#0A7F70','#58DCC7'],
 gpu:[['#FFE9F3','#FFABD4','#FFD3BF','#E0C9FF'],['#2A0719','#B01F68','#A63E3A','#5A2596'],'#C81F78','#FF8CC5'],
 thermal:[['#FFF0E3','#FFC79A','#FFE3A6','#FFC6C6'],['#260D08','#A83A18','#9A5214','#6E1B40'],'#C4430E','#FF9F6B'],
-fan:[['#E6F1F8','#A9D6F1','#C3ECEE','#C9D4F8'],['#081A26','#1A668F','#1A7E84','#2A3F86'],'#1B72A1','#7FCDF3'],
-network:[['#E4EEFF','#9FC5FF','#BDE7FF','#D0C9FF'],['#071430','#2354CC','#1878B4','#4833AC'],'#1D62DF','#8BB8FF'],
-disk:[['#E3F6E7','#A0E4AF','#D6F2AE','#AFE8DB'],['#061E0E','#1B7E3A','#4C7A1C','#0D6257'],'#25803B','#79DD93'],
+fan:[['#E6F1F8','#A9D6F1','#C3ECEE','#C9D4F8'],['#081A26','#19628A','#19797F','#283D81'],'#1B72A1','#7FCDF3'],
+network:[['#E4EEFF','#9FC5FF','#BDE7FF','#D0C9FF'],['#071430','#2251C6','#1774AF','#4532A7'],'#1D62DF','#8BB8FF'],
+disk:[['#E3F6E7','#A0E4AF','#D6F2AE','#AFE8DB'],['#061E0E','#176B31','#3E6819','#0C5448'],'#25803B','#79DD93'],
 power:[['#F3F8DA','#D2EC80','#FBE796','#B9ECB6'],['#121D06','#4A6D0C','#5E6414','#185C30'],'#4B7D0C','#C6E55E'],
 over:[['#EBEEF6','#C2CEF2','#E2D4F6','#C2E4EF'],['#10131C','#35426F','#4B3768','#1E4B5E'],'#3A4468','#AEBBE8']};
 for(const k in PAL){if(k==='over')continue;E.SOL[k]=PAL[k][2];E.HUE[k]=DK?PAL[k][3]:PAL[k][2]}
 const glowOf=(k,wide)=>{const [b,p,q,r]=PAL[k][DK?1:0],z=wide?[['70% 62%','8% 24%'],['60% 60%','100% 0%'],['70% 60%','88% 96%']]:DK?[['86% 42%','26% 33%'],['70% 40%','100% 14%'],['90% 46%','84% 82%']]:[['90% 46%','22% 32%'],['80% 44%','96% 12%'],['90% 50%','90% 78%']];
  return [p,q,r].map((c,i)=>`radial-gradient(${z[i][0]} at ${z[i][1]}, ${c} 0%, ${al(c,0)} 100%)`).join(', ')+', '+b};
-const skin=(k,wide)=>{const [L,D,ac,hd]=PAL[k],b=(DK?D:L)[0];return {BG:glowOf(k,wide),BASE:b,ACC:DK?hd:ac,SOLID:ac,INK:t(mix(ac,'#0B0B14',.8),mix(hd,'#ffffff',.93)),SUB:t(mix(ac,'#34343F',.66),mix(hd,'#ffffff',.6)),SSUB:t(mix(ac,'#15151D',.62),mix(hd,'#ffffff',.76)),
+const skin=(k,wide)=>{const [L,D,ac,hd]=PAL[k],b=(DK?D:L)[0];return {BG:glowOf(k,wide),BASE:b,ACC:DK?hd:ac,SOLID:ac,INK:t(mix(ac,'#0B0B14',.8),mix(hd,'#ffffff',.93)),SUB:t(mix(ac,'#34343F',.66),mix(hd,'#ffffff',.76)),SSUB:t(mix(ac,'#15151D',.62),mix(hd,'#ffffff',.76)),
  HAIR:t(al(mix(ac,'#0B0B14',.6),.12),'rgba(255,255,255,.12)'),CARD:t('rgba(255,255,255,.62)','rgba(255,255,255,.075)'),SOFTUP:t(`inset 0 0 0 1px rgba(255,255,255,.75), 0 14px 34px -18px ${al(mix(ac,'#0B0B14',.3),.36)}`,'inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.05)'),
  CARDS:t(mix(b,'#ffffff',.72),mix(b,'#ffffff',.12)),SHEET:t(mix(b,'#ffffff',.6),mix(b,'#ffffff',.07)),TRK:t(al(ac,.13),'rgba(255,255,255,.13)'),BTN:t(mix(ac,'#0B0B14',.72),'#ffffff'),BTNFG:t('#ffffff',mix(ac,'#0B0B14',.8)),
- SEL:t('#ffffff','rgba(255,255,255,.145)'),QUIET:t(mix(mix(ac,'#8E8E9E',.66),'#ffffff',.42),mix(hd,b,.6)),TN:t([ac,mix(ac,'#ffffff',.44),mix(ac,'#ffffff',.7)],['#FFFFFF',mix(hd,b,.24),mix(hd,b,.5)]),
+ SEL:t('#ffffff','rgba(255,255,255,.08)'),RSEL:t('#ffffff','rgba(255,255,255,.06)'),QUIET:t(mix(mix(ac,'#8E8E9E',.66),'#ffffff',.42),mix(hd,b,.6)),TN:t([ac,mix(ac,'#ffffff',.44),mix(ac,'#ffffff',.7)],['#FFFFFF',mix(hd,b,.24),mix(hd,b,.5)]),
  ONBG:t(ac,'#ffffff'),ONFG:t('#ffffff',mix(ac,'#0B0B14',.72))}};
 const FONT="system-ui, -apple-system, 'SF Pro Text', sans-serif",ROUND="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif";
 const BR=DK?E.HUE:{cpu:'#7F63FF',memory:'#1CC4AD',gpu:'#F4549F',thermal:'#FF8A4C',fan:'#33A6E4',network:'#4389FF',disk:'#3FC86B',power:'#A6D330'};

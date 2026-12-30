@@ -83,6 +83,96 @@
   "h": 788,
   "radius": 18
  },
+ "A-Temperature-Air": {
+  "title": "Temperature on a MacBook Air",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature-iMac": {
+  "title": "Temperature on an iMac",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Mini": {
+  "title": "Overview on a Mac mini",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Studio": {
+  "title": "Overview on a Mac Studio",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Air": {
+  "title": "Overview on a MacBook Air, without fans",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Missing": {
+  "title": "Overview: one part without a reading",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Paused": {
+  "title": "Overview: paused",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-First": {
+  "title": "Overview: the first seconds",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-CPU-Many": {
+  "title": "CPU with 24 cores",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-CPU-Paused": {
+  "title": "CPU: paused",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-CPU-First": {
+  "title": "CPU: the first seconds",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-GPU-Missing": {
+  "title": "GPU: no reading",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Fans-None": {
+  "title": "Fans on a MacBook Air: there are none",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Power": {
+  "title": "Power on a Mac mini, without a battery",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery-Weak": {
+  "title": "Battery: the charger is too weak",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
  "A-Settings": {
   "title": "Settings: Menu bar",
   "w": 1000,
@@ -103,6 +193,18 @@
  },
  "A-Settings-Basics": {
   "title": "Settings: The basics",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Mini": {
+  "title": "Settings on a Mac mini",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Studio": {
+  "title": "Settings on a Mac Studio",
   "w": 1000,
   "h": 740,
   "radius": 20
@@ -191,6 +293,96 @@
   "h": 788,
   "radius": 18
  },
+ "A-Temperature-Air-Dark": {
+  "title": "Temperature on a MacBook Air, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature-iMac-Dark": {
+  "title": "Temperature on an iMac, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Mini-Dark": {
+  "title": "Overview on a Mac mini, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Studio-Dark": {
+  "title": "Overview on a Mac Studio, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Air-Dark": {
+  "title": "Overview on a MacBook Air, without fans, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Missing-Dark": {
+  "title": "Overview: one part without a reading, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Paused-Dark": {
+  "title": "Overview: paused, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-First-Dark": {
+  "title": "Overview: the first seconds, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-CPU-Many-Dark": {
+  "title": "CPU with 24 cores, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-CPU-Paused-Dark": {
+  "title": "CPU: paused, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-CPU-First-Dark": {
+  "title": "CPU: the first seconds, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-GPU-Missing-Dark": {
+  "title": "GPU: no reading, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Fans-None-Dark": {
+  "title": "Fans on a MacBook Air: there are none, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Power-Dark": {
+  "title": "Power on a Mac mini, without a battery, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery-Weak-Dark": {
+  "title": "Battery: the charger is too weak, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
  "A-Settings-Dark": {
   "title": "Settings: Menu bar, dark",
   "w": 1000,
@@ -211,6 +403,18 @@
  },
  "A-Settings-Basics-Dark": {
   "title": "Settings: The basics, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Mini-Dark": {
+  "title": "Settings on a Mac mini, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Studio-Dark": {
+  "title": "Settings on a Mac Studio, dark",
   "w": 1000,
   "h": 740,
   "radius": 20
