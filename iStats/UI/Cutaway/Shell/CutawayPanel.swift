@@ -19,6 +19,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
     @State private var selection: PopoverTab
     @State private var explained: MetricTerm?
     @State private var isShowingHelp = false
+    @StateObject private var card: AppCardModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -35,6 +36,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
         self.cards = cards
         _feed = StateObject(wrappedValue: PanelFeed(destination: destination, coordinator: coordinator, preferences: preferences))
         _selection = State(initialValue: initialTab)
+        _card = StateObject(wrappedValue: AppCardModel(coordinator: coordinator))
     }
 
     private var state: PanelFrameState { feed.state }
@@ -55,9 +57,14 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
         .frame(minHeight: 0, idealHeight: Cutaway.Size.panelHeight, maxHeight: Cutaway.Size.panelHeight)
         .background(WindowSight { feed.setSeen($0) })
         .background(PanelLink(
-            closeOverlay: isShowingHelp || explained != nil ? { closeOverlay() } : nil,
+            closeOverlay: isShowingHelp || explained != nil || card.openedKey != nil ? { closeOverlay() } : nil,
             reading: { [weak feed] in feed?.readingToCopy() }, command: handle))
         .environment(\.explain) { term in explained = explained == term ? nil : term }
+        .environment(\.openApp) { app in
+            explained = nil
+            withAnimation(slide) { card.open(app) }
+        }
+        .environment(\.openedApp, card.openedKey)
     }
 
     // MARK: - Parts
@@ -103,7 +110,8 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
         }
         .frame(width: Cutaway.Size.panelWidth, height: height, alignment: .top)
         .clipped()
-        .accessibilityHidden(isShowingHelp)
+        .accessibilityHidden(isShowingHelp || card.openedKey != nil)
+        .overlay(alignment: .bottom) { appCard(height: height) }
         .overlay(alignment: .bottom) {
             if let explained { ExplanationCard(entry: MetricGlossary.entry(for: explained)) { self.explained = nil } }
         }
@@ -113,6 +121,31 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
             }
         }
     }
+
+    /// The panel stays visible behind the card, but dimmed. A click on it closes the card.
+    private func appCard(height: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            if card.openedKey != nil {
+                Button { withAnimation(slide) { card.close() } } label: { Color(CutawayPalette.scrim).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                AppCard(
+                    destination: destination, maxHeight: height - Cutaway.Size.header, model: card, content: card.content,
+                    coordinator: coordinator, preferences: preferences,
+                    showInFinder: showInFinder,
+                    openActivityMonitor: { actions.perform(.ribbon(for: .cpu)) })
+                    // Another app is another card.
+                    .id(card.openedKey)
+                    .transition(.move(edge: .bottom))
+            }
+        }
+        .frame(width: Cutaway.Size.panelWidth, height: height, alignment: .bottom)
+        .clipped()
+        .accessibilityHidden(isShowingHelp)
+    }
+
+    private var slide: Animation? { reduceMotion || state.isLowPower ? nil : .easeOut(duration: 0.22) }
 
     private var cardArea: some View {
         ScrollView(.vertical, showsIndicators: false) {
@@ -159,8 +192,20 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
         }
     }
 
+    /// Like the other buttons that open something else: a panel that is not pinned makes room.
+    private func showInFinder(_ path: String) {
+        if !isPinned { controller.close() }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
     private func closeOverlay() {
-        if isShowingHelp { isShowingHelp = false } else { explained = nil }
+        if isShowingHelp {
+            isShowingHelp = false
+        } else if explained != nil {
+            explained = nil
+        } else {
+            withAnimation(slide) { card.escape() }
+        }
     }
 
     private func copyDiagnostics() {
@@ -174,7 +219,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
 
     private func select(_ next: PopoverTab) {
         guard next != tab else { return }
-        withAnimation(reduceMotion || state.isLowPower ? nil : .easeOut(duration: 0.22)) { selection = next }
+        withAnimation(slide) { selection = next }
         explained = nil
         if rememberLastTab, let category = destination.category { preferences.setLastSelectedTab(next, for: category) }
     }
@@ -182,7 +227,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
     private func handle(_ command: PanelCommand) {
         switch command {
         case .previousPage, .nextPage:
-            guard !isShowingHelp, let index = tabs.firstIndex(of: tab) else { return }
+            guard !isShowingHelp, card.openedKey == nil, let index = tabs.firstIndex(of: tab) else { return }
             let next = index + (command == .nextPage ? 1 : -1)
             if tabs.indices.contains(next) { select(tabs[next]) }
         case .selectDestination(let index):

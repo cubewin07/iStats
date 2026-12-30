@@ -30,6 +30,8 @@
 		110000000000000000000191 /* InstrumentTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000190 /* InstrumentTokens.swift */; };
 		108000000000000000000002 /* CutawayTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108000000000000000000001 /* CutawayTokens.swift */; };
 		10DA7A0000000000000003F2 /* AppIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000003F1 /* AppIconCache.swift */; };
+		1011000000000000000002F2 /* AppCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1011000000000000000002F1 /* AppCard.swift */; };
+		1011000000000000000001F2 /* AppTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1011000000000000000001F1 /* AppTable.swift */; };
 		103C00000000000000000002 /* BatteryPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000001 /* BatteryPart.swift */; };
 		103C00000000000000000004 /* NetworkPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000003 /* NetworkPart.swift */; };
 		103C00000000000000000006 /* DrivePart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000005 /* DrivePart.swift */; };
@@ -97,6 +99,7 @@
 		109000000000000000001002 /* CutawayShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000001001 /* CutawayShellTests.swift */; };
 		10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */; };
 		10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000004F1 /* AppIconCacheTests.swift */; };
+		1011000000000000000003F2 /* CutawayAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1011000000000000000003F1 /* CutawayAppTests.swift */; };
 		10DA7A0000000000000002F2 /* AppQuitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000002F1 /* AppQuitterTests.swift */; };
 		103C00000000000000000008 /* CutawayRoutePartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000007 /* CutawayRoutePartTests.swift */; };
 		10200000000000000000000A /* PictureCostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000009 /* PictureCostTests.swift */; };
@@ -245,6 +248,8 @@
 		110000000000000000000190 /* InstrumentTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instrument/InstrumentTokens.swift; sourceTree = "<group>"; };
 		108000000000000000000001 /* CutawayTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/CutawayTokens.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000003F1 /* AppIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Apps/AppIconCache.swift; sourceTree = "<group>"; };
+		1011000000000000000002F1 /* AppCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Apps/AppCard.swift; sourceTree = "<group>"; };
+		1011000000000000000001F1 /* AppTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Apps/AppTable.swift; sourceTree = "<group>"; };
 		103C00000000000000000001 /* BatteryPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/BatteryPart.swift; sourceTree = "<group>"; };
 		103C00000000000000000003 /* NetworkPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/NetworkPart.swift; sourceTree = "<group>"; };
 		103C00000000000000000005 /* DrivePart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/DrivePart.swift; sourceTree = "<group>"; };
@@ -312,6 +317,7 @@
 		109000000000000000001001 /* CutawayShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayShellTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinatorLiveDataTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000004F1 /* AppIconCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconCacheTests.swift; sourceTree = "<group>"; };
+		1011000000000000000003F1 /* CutawayAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayAppTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000002F1 /* AppQuitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppQuitterTests.swift; sourceTree = "<group>"; };
 		103C00000000000000000007 /* CutawayRoutePartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayRoutePartTests.swift; sourceTree = "<group>"; };
 		102000000000000000000009 /* PictureCostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureCostTests.swift; sourceTree = "<group>"; };
@@ -514,6 +520,8 @@
 				110000000000000000000190 /* InstrumentTokens.swift */,
 				108000000000000000000001 /* CutawayTokens.swift */,
 				10DA7A0000000000000003F1 /* AppIconCache.swift */,
+				1011000000000000000002F1 /* AppCard.swift */,
+				1011000000000000000001F1 /* AppTable.swift */,
 				103C00000000000000000001 /* BatteryPart.swift */,
 				103C00000000000000000003 /* NetworkPart.swift */,
 				103C00000000000000000005 /* DrivePart.swift */,
@@ -656,6 +664,7 @@
 				109000000000000000001001 /* CutawayShellTests.swift */,
 				10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */,
 				10DA7A0000000000000004F1 /* AppIconCacheTests.swift */,
+				1011000000000000000003F1 /* CutawayAppTests.swift */,
 				10DA7A0000000000000002F1 /* AppQuitterTests.swift */,
 				103C00000000000000000007 /* CutawayRoutePartTests.swift */,
 				102000000000000000000009 /* PictureCostTests.swift */,
@@ -843,6 +852,8 @@
 				110000000000000000000191 /* InstrumentTokens.swift in Sources */,
 				108000000000000000000002 /* CutawayTokens.swift in Sources */,
 				10DA7A0000000000000003F2 /* AppIconCache.swift in Sources */,
+				1011000000000000000002F2 /* AppCard.swift in Sources */,
+				1011000000000000000001F2 /* AppTable.swift in Sources */,
 				103C00000000000000000002 /* BatteryPart.swift in Sources */,
 				103C00000000000000000004 /* NetworkPart.swift in Sources */,
 				103C00000000000000000006 /* DrivePart.swift in Sources */,
@@ -992,6 +1003,7 @@
 				109000000000000000001002 /* CutawayShellTests.swift in Sources */,
 				10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */,
 				10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */,
+				1011000000000000000003F2 /* CutawayAppTests.swift in Sources */,
 				10DA7A0000000000000002F2 /* AppQuitterTests.swift in Sources */,
 				103C00000000000000000008 /* CutawayRoutePartTests.swift in Sources */,
 				10200000000000000000000A /* PictureCostTests.swift in Sources */,

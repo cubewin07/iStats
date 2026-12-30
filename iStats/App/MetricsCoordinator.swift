@@ -777,6 +777,11 @@ public final class MetricsCoordinator: ObservableObject {
         self.latestProcesses = Sample(value: sample)
     }
 
+    /// One reading a minute, oldest first.
+    func recordAppsForTesting(_ readings: [(date: Date, apps: [AppUsage])]) {
+        for reading in readings { appHistory.record(reading.apps, at: reading.date, seconds: 60) }
+    }
+
     private var readsProcesses: Bool {
         (isRunning || processDemandCount > 0) && samplesProcessesOnDemand && !preferencesStore.isSamplingPaused
     }

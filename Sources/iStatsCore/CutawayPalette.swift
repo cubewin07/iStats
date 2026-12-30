@@ -478,3 +478,19 @@ extension RGBColor {
         )
     }
 }
+
+// MARK: - App table and app card (task 10.11)
+
+extension CutawayPalette {
+    /// The share of the largest app behind the number an app table is sorted by (`v.rows` in `part0.js`).
+    public static func appShare(for destination: PanelDestination, dark: Bool) -> RGBColor {
+        dark ? PaletteContrast.white.withAlpha(0.13) : light(for: destination, dark: false).accent.withAlpha(Double(0x2E) / 255)
+    }
+
+    /// The tile of a process that has no icon, from the top to the bottom (`ICO.macOS` in `appdata.js`).
+    public static let plainAppIcon: [Stop] = [(0, RGBColor(rgb: 0x8895A1)), (1, RGBColor(rgb: 0x56626E))]
+
+    /// Over the panel while an app card is open (`inspector` in `part0.js`).
+    public static let scrim = RGBColor(rgb: 0x080B0E).withAlpha(0.45)
+    public static let sheetShadow = PaletteContrast.black.withAlpha(0.35)
+}

@@ -102,6 +102,8 @@ public final class MetricPanel: NSPanel {
         ])
 
         self.contentView = backgroundContainer
+        // Otherwise macOS puts the cursor into the first text field, and the arrow keys no longer reach the panel.
+        self.initialFirstResponder = backgroundContainer
     }
 
     public override var canBecomeKey: Bool {
