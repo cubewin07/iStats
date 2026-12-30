@@ -19,6 +19,12 @@ public struct FanCurve: Sendable, Equatable {
         public let celsius: Double
         public let rpm: Double
         public let isGuess: Bool
+
+        public init(celsius: Double, rpm: Double, isGuess: Bool) {
+            self.celsius = celsius
+            self.rpm = rpm
+            self.isGuess = isGuess
+        }
     }
 
     private struct Step: Sendable, Equatable {

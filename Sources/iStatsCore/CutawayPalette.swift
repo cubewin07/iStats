@@ -615,3 +615,67 @@ extension RGBColor {
         return RGBColor(red: channel(red), green: channel(green), blue: channel(blue), alpha: alpha)
     }
 }
+
+// MARK: - Fans, and Power without a battery (10.3e)
+
+extension CutawayPalette {
+    // MARK: Fans (`fans` in `part3.js`, `fan` in `art.js`)
+
+    /// The line from cool to hot (`HP`), as shares of the axis from 30 to 100 °C.
+    public static func fanCurve(dark: Bool) -> [Stop] {
+        let hex: [UInt32] = dark
+            ? [0x5CC0FF, 0x45D6D8, 0x7EE3A6, 0xFFCB5C, 0xFF8A4C, 0xFF5C50] : [0x2C97E8, 0x17AEBE, 0x45BF86, 0xF2AE2A, 0xF5702F, 0xE23B3B]
+        return Array(zip([0, 0.34, 0.45, 0.6, 0.78, 1], hex)).map { (position: $0.0, color: RGBColor(rgb: $0.1)) }
+    }
+
+    /// How strong the area below the line is, from the top of the picture to the bottom (`fmk`).
+    public static func fanAreaFade(dark: Bool) -> [Stop] {
+        let white = PaletteContrast.white
+        return [(0, white.withAlpha(dark ? 0.6 : 0.62)), (0.55, white.withAlpha(dark ? 0.34 : 0.4)), (1, white.withAlpha(0))]
+    }
+
+    /// The strength of the light around the stretch in use.
+    public static func fanGlow(dark: Bool) -> Double { dark ? 0.6 : 0.5 }
+
+    public static func fanMarkerHalo(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.2 : 0.6) }
+    public static let fanMarkerShadow = RGBColor(rgb: 0x06222F).withAlpha(0.2)
+    /// The middle of the marker, warm above 70 °C.
+    public static func fanMarker(isHot: Bool) -> RGBColor { RGBColor(rgb: isHot ? 0xEA5A2B : 0x1B86C4) }
+
+    /// One fan with its ring. `color` is the accent, or warm for a loud fan.
+    public struct FanRing: Sendable {
+        public let color: RGBColor
+        public let track: RGBColor
+        public let well: RGBColor
+        public let blade: [Stop]
+        public let hub: RGBColor
+        public let hubEdge: RGBColor
+
+        public init(isLoud: Bool, dark: Bool) {
+            let white = PaletteContrast.white
+            color = isLoud ? RGBColor(rgb: dark ? 0xFF9A63 : 0xC9471C) : CutawayPalette.light(for: .category(.fan), dark: dark).accent
+            track = dark ? white.withAlpha(0.14) : RGBColor(rgb: 0x14283C).withAlpha(0.12)
+            well = white.withAlpha(dark ? 0.08 : 0.75)
+            blade = [(0, color.withAlpha(dark ? 0.95 : 0.85)), (1, color.withAlpha(dark ? 0.28 : 0.3))]
+            hub = dark ? color.mixed(with: RGBColor(rgb: 0x0A1822), by: 0.72) : white
+            hubEdge = (dark ? white : color).withAlpha(0.4)
+        }
+    }
+
+    /// The hottest part on a Mac without fans (`A-Fans-None` in `part5.js`).
+    public static func hottestTag(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.94 : 0.92) }
+
+    // MARK: Power (`A-Power` in `part5.js`)
+
+    /// CPU, GPU and the rest, each from the top of its layer to the bottom.
+    public static func powerLayers(dark: Bool) -> [[Stop]] {
+        let skin = Skin(for: .category(.power), dark: dark), end = dark ? 0.7 : 0.8
+        return [
+            [(0, skin.appTones[0]), (1, skin.appTones[0].withAlpha(end))], [(0, skin.appTones[1]), (1, skin.appTones[1].withAlpha(end))],
+            [(0, skin.quietTone.withAlpha(dark ? 1 : 0.7)), (1, skin.quietTone.withAlpha(dark ? 0.6 : 0.3))],
+        ]
+    }
+
+    /// The other layers while one is selected.
+    public static let quietPowerLayer = 0.18
+}

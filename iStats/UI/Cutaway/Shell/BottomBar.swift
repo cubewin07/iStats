@@ -45,14 +45,17 @@ struct BarItem: View, Equatable {
         a.reading == b.reading && a.panel == b.panel && a.shortcut == b.shortcut && a.hasBattery == b.hasBattery
     }
 
-    /// Those of the boards where they differ from the rest of the app.
-    private var symbol: String {
+    private var icon: PartIcon {
         switch reading.destination.category {
-        case nil: return "square.grid.2x2"
-        case .gpu: return "cube"
-        case .network: return "wifi"
-        case .power where hasBattery: return "battery.75"
-        case let category?: return category.identity.symbol(hasBattery: hasBattery)
+        case nil: return .grid
+        case .cpu: return .cpu
+        case .memory: return .memory
+        case .gpu: return .gpu
+        case .thermal: return .thermal
+        case .fan: return .fan
+        case .network: return .network
+        case .disk: return .disk
+        case .power: return hasBattery ? .battery : .bolt
         }
     }
 
@@ -60,11 +63,8 @@ struct BarItem: View, Equatable {
         let colors = Cutaway.colors(for: panel)
         Button(action: select) {
             VStack(spacing: 3) {
-                Image(systemName: symbol)
-                    .symbolRenderingMode(.monochrome)
-                    .font(Cutaway.Typography.barIcon.font)
-                    .frame(height: 18)
-                Text(reading.text).font(Cutaway.Typography.smallest.font).tracking(-0.33).lineLimit(1).fixedSize().frame(height: 13)
+                icon.view(.bar)
+                Text(reading.text).font(Cutaway.Typography.smallest.font).tracking(-0.33).lineLimit(1).fixedSize().frame(height: 11)
             }
             .foregroundStyle(isSelected ? colors.selectedItemText : contrast == .increased ? colors.text : colors.secondTextOnCard)
             .frame(width: Cutaway.Size.barItem, height: Cutaway.Size.barItem)

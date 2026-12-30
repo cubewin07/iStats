@@ -88,7 +88,7 @@ struct AppTable: View {
     private var searchField: some View {
         let colors = Cutaway.colors(for: destination)
         return HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(Cutaway.Typography.infoIcon.font).frame(width: 15).accessibilityHidden(true)
+            PartIcon.search.view(.search)
             TextField("", text: $query)
                 // The field draws its own prompt in the colour of its text.
                 .background(alignment: .leading) {
@@ -331,8 +331,15 @@ struct AppIcon: View {
             } else {
                 ZStack {
                     if let tile = Self.tile { Image(decorative: tile, scale: 1).resizable().interpolation(.high) }
-                    Image(systemName: symbol).font((side > 22 ? Cutaway.Typography.mainUnit : Cutaway.Typography.headerIcon).font)
-                        .foregroundStyle(Color(PaletteContrast.white))
+                    Group {
+                        switch plain {
+                        case .macOS: PartIcon.macOS.view(.onTile(side: side))
+                        case .everythingElse: PartIcon.everythingElse.view(.onTile(side: side))
+                        // The boards have no command line tool.
+                        case .tool: Image(systemName: "terminal").font((side > 22 ? Cutaway.Typography.mainUnit : Cutaway.Typography.headerIcon).font)
+                        }
+                    }
+                    .foregroundStyle(Color(PaletteContrast.white))
                 }
             }
         }
@@ -342,14 +349,6 @@ struct AppIcon: View {
 
     /// 26 pt for a visible icon of 22 pt, the size `AppIconCache` keeps.
     private static let edge: CGFloat = 26 / 22
-
-    private var symbol: String {
-        switch plain {
-        case .tool: return "terminal"
-        case .macOS: return "macwindow"
-        case .everythingElse: return "square.grid.2x2"
-        }
-    }
 
     /// The grey tile of the boards (`ICO.macOS` in `appdata.js`).
     private static let tile: CGImage? = Painter.image(size: CGSize(width: 48, height: 48), scale: 2, isDark: false, isOpaque: false) {
