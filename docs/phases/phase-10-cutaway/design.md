@@ -188,21 +188,22 @@ Text, lines and fills of a panel are mixed from its accent, so each panel stays 
 | Memory | `#052420` | `#0B7266` | `#197553` | `#14507E` | `#58DCC7` |
 | GPU | `#2A0719` | `#B01F68` | `#A63E3A` | `#5A2596` | `#FF8CC5` |
 | Temperature | `#260D08` | `#A83A18` | `#9A5214` | `#6E1B40` | `#FF9F6B` |
-| Fans | `#081A26` | `#1A668F` | `#1A7E84` | `#2A3F86` | `#7FCDF3` |
-| Network | `#071430` | `#2354CC` | `#1878B4` | `#4833AC` | `#8BB8FF` |
-| Disk | `#061E0E` | `#1B7E3A` | `#4C7A1C` | `#0D6257` | `#79DD93` |
+| Fans | `#081A26` | `#19628A` | `#19797F` | `#283D81` | `#7FCDF3` |
+| Network | `#071430` | `#2251C6` | `#1774AF` | `#4532A7` | `#8BB8FF` |
+| Disk | `#061E0E` | `#176B31` | `#3E6819` | `#0C5448` | `#79DD93` |
 | Battery | `#121D06` | `#4A6D0C` | `#5E6414` | `#185C30` | `#C6E55E` |
 | Overview, Settings | `#10131C` | `#35426F` | `#4B3768` | `#1E4B5E` | `#AEBBE8` |
 
 | Role | Light | Dark |
 |---|---|---|
 | Text | accent mixed 80% to `#0B0B14` | dark accent mixed 93% to white |
-| Second text, on a card | accent mixed 66% to `#34343F` | dark accent mixed 60% to white |
+| Second text, on a card | accent mixed 66% to `#34343F` | dark accent mixed 76% to white |
 | Second text, on the light | accent mixed 62% to `#15151D` | dark accent mixed 76% to white |
 | Card | white at 62% | white at 7.5% |
 | Solid card, for sheets that slide over | base mixed 72% to white | base mixed 12% to white |
 | Track | accent at 13% | white at 13% |
-| Selected tab | white | white at 14.5% |
+| Selected tab | white | white at 8% |
+| Selected time range | white | white at 8% |
 | Hairline | text colour at 12% | white at 12% |
 | App tones 1, 2, 3 | accent, then 44% and 70% to white | white, then dark accent mixed 24% and 50% to the base |
 | Fan curve and heat | `STOPS` and `SCALE` in `art.js` | the same |
@@ -211,7 +212,9 @@ Tiles in Overview and the Settings map use brighter hues in light mode (`BR` in 
 
 An app keeps its tone while a panel is open, even when the ranking changes. Because the tones are close, every series is also named in the rows below its chart. Text uses text colours, never a series colour. Warnings always carry an icon or word as well as colour.
 
-**Contrast is measured on the drawn pixels,** because text sits on a changing light. All boards on the canvas reach 4.5 to 1 for text and 3 to 1 for large numbers, except what is dimmed behind an open app card. White text on a fill needs a deep fill: dark mode uses darker fills than the accents for this reason.
+**Contrast is measured on the drawn pixels,** because text sits on a changing light. Text needs 4.5 to 1 and large numbers 3 to 1, on every tab and with every time range selected, except what is dimmed behind an open app card. The first check only covered the first tab of each board; on the others the picture is small and text lies on the brightest part of the light, where dark mode failed. The owner approved the corrected dark values above on 2026-12-30 (measurements: [`10-10.8-contrast-findings.md`](../../handoffs/10-10.8-contrast-findings.md)). White text on a fill needs a deep fill: dark mode uses darker fills than the accents for this reason.
+
+**Marks** such as lines and fills need 3 to 1 on a card. App tones 2 and 3, and accent marks in dark mode, are exempt where a label or row names them: they are steps of one colour, and the name and number carry the information. A mark without a label is not exempt.
 
 ## 8. Panels
 

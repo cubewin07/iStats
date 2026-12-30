@@ -15,6 +15,7 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
     private let store: PreferencesStore
     private let coordinator: MetricsCoordinator
     private let frameAutosaveName: String?
+    private let usesCutaway: Bool
     public let navigation: SettingsNavigationModel
 
     public private(set) var window: NSWindow?
@@ -28,11 +29,13 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
         store: PreferencesStore = .shared,
         coordinator: MetricsCoordinator = .shared,
         notificationCenter: NotificationCenter = .default,
-        frameAutosaveName: String? = "iStatsSettingsWindowV1"
+        frameAutosaveName: String? = "iStatsSettingsWindowV1",
+        usesCutaway: Bool = Cutaway.isEnabled
     ) {
         self.store = store
         self.coordinator = coordinator
         self.frameAutosaveName = frameAutosaveName
+        self.usesCutaway = usesCutaway
         self.navigation = SettingsNavigationModel(store: store)
         super.init()
         observeDeepLinks(on: notificationCenter)
@@ -61,12 +64,7 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
             return
         }
 
-        let settingsView = SettingsView(
-            store: store,
-            coordinator: coordinator,
-            navigation: navigation
-        )
-        let hostingController = NSHostingController(rootView: settingsView)
+        let hostingController = makeContentController()
 
         let newWindow = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 920, height: 620),
@@ -89,6 +87,17 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
 
         newWindow.makeKeyAndOrderFront(nil)
         NSApp?.activate(ignoringOtherApps: true)
+    }
+
+    private func makeContentController() -> NSViewController {
+        if usesCutaway {
+            return NSHostingController(rootView: CutawayPlaceholder(title: "Settings", destination: .overview))
+        }
+        return NSHostingController(rootView: SettingsView(
+            store: store,
+            coordinator: coordinator,
+            navigation: navigation
+        ))
     }
 
     /// Closes the Settings window if open.
