@@ -114,9 +114,6 @@ struct MinuteArea: View {
     }
 
     private func spoken(_ moment: TimeInterval?) -> String {
-        var model = ScrubModel()
-        if let moment { model.point(at: moment, on: "", points: points, longestGap: longestGap) }
-        let value = model.reading(in: points, longestGap: longestGap).map { format($0.value) } ?? "nothing recorded"
-        return moment.map { "\(ChartText.ago(shown.plot.end - $0)), \(value)" } ?? "now \(value)"
+        ChartText.reading(at: moment, in: points, longestGap: longestGap, end: shown.plot.end, format: format)
     }
 }

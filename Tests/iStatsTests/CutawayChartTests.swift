@@ -113,10 +113,57 @@ final class CutawayChartTests: XCTestCase {
         XCTAssertEqual(ChartText.ago(35), "35 s ago")
         XCTAssertEqual(ChartText.ago(59.7), "1 min ago")
         XCTAssertEqual(ChartText.ago(3600), "1 h ago")
-        XCTAssertEqual(ChartText.ago(5400), "1 h 30 min ago")
+        XCTAssertEqual(ChartText.ago(5400), "1 h 30 m ago")
         XCTAssertEqual(
             ChartText.summary("CPU", "minute", [12, 40, 20]) { "\(Int($0))%" }, "CPU over the last minute, from 12% to 40%")
         XCTAssertEqual(ChartText.summary("CPU", "minute", []) { "\($0)" }, "CPU over the last minute, nothing recorded")
+    }
+
+    // MARK: - Stack, lanes and bars
+
+    /// The numbers under a stack are the stored readings, also after a pause.
+    func testTheStackReadsTheStoredMoment() {
+        let moments = [0.0, 2, 4, 20].map { StackedCurve.Moment(timestamp: $0, values: [$0, 1]) }
+        var model = ScrubModel()
+        XCTAssertEqual(StackedMinute.reading(at: model, in: moments, longestGap: 6)?.timestamp, 20)
+        model.point(at: 2.9, on: "", points: moments.map { ChartPoint(timestamp: $0.timestamp, value: $0.total) }, longestGap: 6)
+        XCTAssertEqual(StackedMinute.reading(at: model, in: moments, longestGap: 6)?.values, [2, 1])
+        model.point(at: 12, on: "", points: moments.map { ChartPoint(timestamp: $0.timestamp, value: $0.total) }, longestGap: 6)
+        XCTAssertNil(StackedMinute.reading(at: model, in: moments, longestGap: 6))
+    }
+
+    func testTightMemoryBecomesStretches() {
+        func levels(_ values: [Double]) -> [ChartPoint] { values.enumerated().map { ChartPoint(timestamp: Double($0.offset) * 60, value: $0.element) } }
+        XCTAssertEqual(PressureLine.stretches(of: levels([0, 1, 2, 0, 0.2, 1]), longestGap: 180), [60...120, 300...300])
+        XCTAssertEqual(PressureLine.stretches(of: levels([0, 0]), longestGap: 180), [])
+        XCTAssertEqual(PressureLine.stretches(of: [levels([1])[0], ChartPoint(timestamp: 900, value: 1)], longestGap: 180), [0...0, 900...900])
+    }
+
+    func testTheColoursOfPressureStayInOrder() {
+        let plot = ChartPlot(start: 0, end: 1000, maximum: 1, rect: CGRect(x: 0, y: 0, width: 100, height: 10))
+        let red = iStatsCore.RGBColor(red: 1, green: 0, blue: 0), blue = iStatsCore.RGBColor(red: 0, green: 0, blue: 1)
+        for tight in [[0.0...10], [-50...5, 20...30, 40...500], [990...1000], [-100...1100]] {
+            let stops = PressureLine.stops(tight, plot, blue, red)
+            XCTAssertEqual(stops.map(\.position), stops.map(\.position).sorted())
+            XCTAssertEqual(stops.first?.position, 0)
+            XCTAssertEqual(stops.last?.position, 1)
+        }
+        XCTAssertEqual(PressureLine.stops([-100...1100], plot, blue, red).map(\.color), [red, red])
+    }
+
+    func testLanesJoinMinutesOfEqualUse() {
+        XCTAssertEqual(
+            Lanes.spans([nil, 0, 100, 90, 50, 10, 1], busiest: 100),
+            [.init(minutes: 2...3, strength: 1), .init(minutes: 4...4, strength: 0.6), .init(minutes: 5...5, strength: 0.3)])
+        XCTAssertEqual(Lanes.spans([0, nil], busiest: 0), [])
+    }
+
+    func testBarsFillTheirWidth() {
+        XCTAssertEqual(ScaleBar.widths([1, 3], in: 82), [20, 60])
+        let widths = ScaleBar.widths([1000, 0.001], in: 102)
+        XCTAssertEqual(widths, [97, 3], "A small part stays visible")
+        XCTAssertEqual(PairedBars.width(52, of: 52), 196)
+        XCTAssertEqual(PairedBars.width(0, of: 52), 5)
     }
 
     // MARK: - On request
