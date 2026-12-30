@@ -43,7 +43,7 @@ The shared shapes and values are in [`reference/recipe/`](./reference/recipe/): 
 | **Tinted part** | The part's own colour, lit from the upper left. Used in Overview and the Settings map |
 | **Chip** | One frosted pane. Each core is a clear cell filled by its own last minute |
 | **Memory** | Four frosted packages with rounded cells. Free cells are almost clear |
-| **GPU** | A frosted screen of rounded cells whose colour rises from soft to strong; three steps joined by a short line |
+| **GPU** | A frosted screen of rounded cells whose colour rises from soft to strong; three steps below each other |
 | **Fan curve** | A clean line from edge to edge. Blue, teal, green, amber and red by heat. The stretch used in the last hour is thicker and glows |
 | **Fan** | Swept blades of light on a soft well, a clear hub, a thin ring for the share of the range |
 | **Opened Mac** | The real layout of the Mac you own, seen from above with its lid off (§8, Temperature) |
@@ -78,7 +78,7 @@ The shared shapes and values are in [`reference/recipe/`](./reference/recipe/): 
 | **Overview** | Case, fan wells, frames of all parts, battery shell | Last minute in CPU and GPU, level in Memory and Disk, hottest marker, fan rings, charge and forecast, alert dot |
 | **CPU** | Pane, cell of each core | The last minute in each core, percentages, the selected core |
 | **Memory** | Four packages | Cells by kind; other kinds turn down when one is selected |
-| **GPU** | Screen, three steps | Lit cells for the last minute of renderer and tiler, a small bar in each step |
+| **GPU** | Screen, three steps | Lit cells for the last minute of renderer and tiler, the percentage in each step |
 | **Temperature** | The Mac: case, fans, parts, ports, battery cells | Heat contours under the parts, labels, marker on the scale |
 | **Fans** | Zones, axis, wells and blades | The heat-coloured curve when it has learned something new; the bright stretch used in the last hour, marker, rings |
 | **Network** | Laptop, router, globe | Mirrored traffic, the links and their labels |
