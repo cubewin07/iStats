@@ -72,7 +72,7 @@ final class CutawayPartTests: XCTestCase {
                     let ground = try Self.ground(item, of: part, isDark: isDark, scale: 2)
                     for text in item.texts {
                         let ratios = ground.colors(in: text.rect, scale: 2)
-                            .map { skin[keyPath: text.color].contrastRatio(with: $0) }.sorted()
+                            .map { (text.ownColor?(isDark) ?? skin[keyPath: text.color]).contrastRatio(with: $0) }.sorted()
                         let ratio = try XCTUnwrap(ratios.isEmpty ? nil : ratios[Int(Double(ratios.count) * 0.08)])
                         let what = "\(text.name), \(part.name) \(item.name), \(isDark ? "dark" : "light")"
                         XCTAssertGreaterThanOrEqual(ratio, text.isLarge ? 3 : 4.5, what)

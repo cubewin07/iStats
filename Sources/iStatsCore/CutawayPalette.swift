@@ -447,6 +447,107 @@ extension CutawayPalette {
     public static func writeLine(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xC4E07A : 0x4E9E2A) }
 }
 
+// MARK: - The opened Mac (10.3d)
+
+/// Exact copies from `machine.js` and `tag` in `part2.js`. Everything is light over the heat, so most values are
+/// white with some alpha.
+extension CutawayPalette {
+    public struct Machine: Sendable {
+        /// Where nothing warms the case.
+        public let ground: RGBColor
+        /// Below the case, and below a fan that lies over another part.
+        public let shadow: RGBColor
+        public let fanShadow: RGBColor
+        /// From the upper left to the lower right.
+        public let rim: [Stop]
+        public let port: RGBColor
+        /// The iMac's stand.
+        public let stand: RGBColor
+        public let standEdge: RGBColor
+
+        /// A part, a battery cell, and what only carries others, all with the same edge.
+        public let part: RGBColor
+        public let batteryCell: RGBColor
+        public let quietPart: RGBColor
+        public let partEdge: RGBColor
+
+        public let line: RGBColor
+        public let hinge: RGBColor
+        public let batteryLight: RGBColor
+        public let speaker: RGBColor
+        public let trackpad: RGBColor
+        public let innerFrame: RGBColor
+        public let innerFrameEdge: RGBColor
+        public let camera: RGBColor
+        public let heatPipe: RGBColor
+        public let heatPipeLight: RGBColor
+
+        public let fanWell: RGBColor
+        public let fanEdge: RGBColor
+        public let blade: [Stop]
+        public let hub: RGBColor
+        public let hubEdge: RGBColor
+
+        /// The fine line every 5 degrees.
+        public let heatLine: RGBColor
+
+        /// Names and temperatures on the Mac (`INKM`).
+        public let text: RGBColor
+        /// A name straight on the heat, without a pane. White in dark mode: `INKM` has a contrast of only 4.45 on a hot Mac mini.
+        public let label: RGBColor
+        public let tag: RGBColor
+        public let tagEdge: RGBColor
+        public let selectedTag: RGBColor
+        public let selectedText: RGBColor
+        public let selectedShadow: RGBColor
+
+        public init(dark: Bool) {
+            func white(_ light: Double, _ dim: Double) -> RGBColor { PaletteContrast.white.withAlpha(dark ? dim : light) }
+            let black = RGBColor(rgb: 0x000000), warm = RGBColor(rgb: 0xB0521A)
+            ground = CutawayPalette.heat(celsius: 28, dark: dark)
+            shadow = dark ? black.withAlpha(0.6) : warm.withAlpha(0.34)
+            fanShadow = dark ? black.withAlpha(0.4) : warm.withAlpha(0.2)
+            rim = [(0, white(1, 0.62)), (0.5, white(0.6, 0.2)), (1, white(0.9, 0.38))]
+            port = dark ? RGBColor(rgb: 0x0E0604).withAlpha(0.8) : RGBColor(rgb: 0x5B3A28).withAlpha(0.55)
+            stand = white(0.5, 0.12)
+            standEdge = white(0.9, 0.3)
+            part = white(0.46, 0.17)
+            batteryCell = white(0.3, 0.1)
+            quietPart = white(0.2, 0.07)
+            partEdge = white(0.85, 0.3)
+            line = white(0.7, 0.26)
+            hinge = white(0.8, 0.3)
+            batteryLight = white(0.9, 0.34)
+            speaker = white(0.8, 0.3)
+            trackpad = white(0.95, 0.4)
+            innerFrame = white(0.16, 0.05)
+            innerFrameEdge = white(0.5, 0.16)
+            camera = white(0.9, 0.45)
+            heatPipe = white(0.42, 0.14)
+            heatPipeLight = white(0.6, 0.2)
+            fanWell = white(0.3, 0.1)
+            fanEdge = white(0.9, 0.36)
+            blade = [(0, white(0.95, 0.6)), (1, white(0.3, 0.14))]
+            hub = dark ? RGBColor(rgb: 0x5A3524).withAlpha(0.9) : white(0.92, 0)
+            hubEdge = white(1, 0.4)
+            heatLine = white(0.4, 0.16)
+            text = RGBColor(rgb: dark ? 0xFFF3EA : 0x2B1408)
+            label = RGBColor(rgb: dark ? 0xFFFFFF : 0x2B1408)
+            tag = dark ? RGBColor(rgb: 0x281008).withAlpha(0.42) : white(0.5, 0)
+            tagEdge = white(0.9, 0.34)
+            selectedTag = white(0.9, 0.94)
+            selectedText = RGBColor(rgb: 0x2B1408)
+            selectedShadow = RGBColor(rgb: 0x3C1400).withAlpha(0.5)
+        }
+    }
+
+    /// Edge of the temperature scale, and its marker. The same in both modes.
+    public static let heatScaleEdge = PaletteContrast.white.withAlpha(0.4)
+    public static let heatMarker = PaletteContrast.white
+    public static let heatMarkerEdge = RGBColor(rgb: 0x000000).withAlpha(0.12)
+    public static let heatMarkerShadow = RGBColor(rgb: 0x501400).withAlpha(0.45)
+}
+
 extension RGBColor {
     public init(rgb: UInt32) {
         self.init(
