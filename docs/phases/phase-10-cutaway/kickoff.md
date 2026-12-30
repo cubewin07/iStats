@@ -60,6 +60,12 @@ Say what to look at and how to open it, then wait. Work that does not depend on 
 - **Own build folders.** `/tmp/istats-build` belongs to the main folder. A task uses `--scratch-path /tmp/istats-build-<task>` and `-derivedDataPath /tmp/istats-dd-<task>`. Shared folders break both builds.
 - **Timing tests run alone.** `PanelControllerLifecycleTests`, `PanelRenderTests`, `PerformancePassTests` and any benchmark give wrong results while another session builds. A session runs the other tests; the orchestrator runs all of them after each merge, with nothing else building.
 - **`docs/progress.md` is edited by the orchestrator only**, after a merge. This replaces the implementor's step of marking a task done.
+- **Check the starting point first.** The app may cut a worktree from `main`. Before reading anything else, run `git merge --ff-only feature/cutaway` in the worktree. If that is not a fast-forward, stop and tell the orchestrator; reset nothing.
+- **Left out by sessions, run by the orchestrator:** `PanelControllerLifecycleTests`, `PanelRenderTests`, `PerformancePassTests` and `testAppListsCostLittleWhileAPanelIsOpen`. Run the rest in parts, side by side.
+- **While the folder `/tmp/istats-measuring` exists, someone is measuring:** do not build, test or run Chrome. Create it only for a measurement and remove it at once.
+- **Pictures for comparison** go to `/tmp/istats-gallery-<task>/`: every board beside the app at the same size, light and dark. Look at them yourself. "Simpler than the drawing" is a defect.
+- **Values:** colours only from `CutawayPalette`, sizes and type only from `CutawayTokens`, gradients and shadows only in `Drawing/Finish.swift`. Copy a new value from `reference/source/` and add it under a heading of your own; leave existing lines alone.
+- **The owner's Mac:** never quit, replace or restart the running iStats, and do not start the app, because a new copy asks the old one to quit. Never quit another app. No screenshots of the desktop. No network names, addresses, drive names or serial numbers in files, tests or commits.
 - **Merge one branch at a time.** `project.pbxproj` conflicts are normal: keep both sides, then build with `xcodebuild -scheme iStatsApp -configuration Debug build`.
 - New interface code appears only with `-iStatsCutaway YES` until 10.23.
 - Taste, so nobody drifts back: modern glass and light, no mechanical or photo-like parts, no flat simplification. See the rejected directions in [`design.md`](./design.md).
