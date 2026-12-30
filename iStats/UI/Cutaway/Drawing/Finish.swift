@@ -137,7 +137,8 @@ struct Painter {
 
     /// Only outside the card, so that it does not darken the translucent fill.
     private func shadow(under rect: CGRect, radius: CGFloat, drop: CGFloat, blur: CGFloat, inset: CGFloat, color: iStatsCore.RGBColor) {
-        guard color.alpha > 0 else { return }
+        // Like in the boards, a shadow that would shrink to nothing is left out.
+        guard color.alpha > 0, min(rect.width, rect.height) > 2 * inset else { return }
         context.saveGState()
         context.addRect(rect.insetBy(dx: -100, dy: -100))
         context.addPath(Self.rounded(rect, radius))
@@ -483,5 +484,35 @@ extension Painter {
     /// The shadow above a card that slides over the panel (`inspector` in `part0.js`). Nothing inside `rect`.
     func sheetShadow(above rect: CGRect, radius: CGFloat) {
         shadow(under: rect, radius: radius, drop: -12, blur: 40, inset: 0, color: CutawayPalette.sheetShadow)
+    }
+}
+
+// MARK: - Overview and the Settings map (10.3f)
+
+extension Painter {
+    /// The number of a fan, and the marker of the hottest part.
+    func raisedDisc(
+        at center: CGPoint, radius: CGFloat, color: iStatsCore.RGBColor, shadow: iStatsCore.RGBColor, drop: CGFloat, blur: CGFloat, inset: CGFloat
+    ) {
+        let rect = CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
+        self.shadow(under: rect, radius: radius, drop: drop, blur: blur, inset: inset, color: shadow)
+        fill(CGPath(ellipseIn: rect, transform: nil), color)
+    }
+
+    /// The light of the Settings window with its sidebar. `size` is that of the window.
+    func settingsLight(window size: CGSize, sidebarWidth: CGFloat) {
+        context.setFillColor(CutawayPalette.light(for: .overview, dark: isDark).base.cgColor)
+        context.fill(CGRect(origin: .zero, size: size))
+        for glow in CutawayPalette.glows(for: .overview, dark: isDark, wide: true).reversed() {
+            guard let gradient = Self.gradient([(0, glow.color), (1, glow.color.withAlpha(0))]) else { continue }
+            context.saveGState()
+            context.translateBy(x: size.width * glow.centerX, y: size.height * glow.centerY)
+            context.scaleBy(x: size.width * glow.radiusX, y: size.height * glow.radiusY)
+            context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: [])
+            context.restoreGState()
+        }
+        grain()
+        cell(CGRect(x: 0, y: 0, width: sidebarWidth, height: size.height), radius: 0, color: CutawayPalette.sidebar(dark: isDark))
+        cell(CGRect(x: sidebarWidth - 1, y: 0, width: 1, height: size.height), radius: 0, color: CutawayPalette.sidebarEdge(dark: isDark))
     }
 }
