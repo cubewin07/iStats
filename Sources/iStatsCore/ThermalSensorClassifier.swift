@@ -74,6 +74,12 @@ public enum ThermalSensorClassifier {
         return nil
     }
 
+    /// The hottest points on the chip. They pass 100 °C under ordinary load while macOS still reports
+    /// nominal pressure, so they are shown but are no reason to warn.
+    public static func isHotSpot(_ sensor: SensorReading) -> Bool {
+        sensor.name.contains("Hot Spot")
+    }
+
     /// Returns all sensor readings in a thermal sample matching the given source.
     public static func sensors(in sample: ThermalSample, for source: MetricSource) -> [SensorReading] {
         switch source {

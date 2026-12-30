@@ -18,6 +18,7 @@ The only status file. Agent specs (`AGENTS.md`, `CLAUDE.md`) and phase plans do 
 | In review | Signature visual per category, new per-app readings, menu bar icons and Settings ([ADR 0016](./architecture/adr/0016-signature-visuals.md)), branch `feature/refined-panels`; hover and clicks not yet checked in the live app |
 | In review (stacked) | Production readiness: memory, panel height, sleep, login item, update announcements, CI, signing ([ADR 0017](./architecture/adr/0017-production-behavior.md)), branch `feature/production-readiness`. Fixes #29 and #30. CI and the release workflow have not run on GitHub yet |
 | In review (stacked) | Live alerts: the panel shows what is going on, recent alerts in Settings, idle alerts cost nothing ([ADR 0018](./architecture/adr/0018-live-alerts.md)), branch `feature/live-alerts`. Banners and clicks not yet checked in the live app |
+| In review (stacked) | Panel gaps found by comparing PR #37 with PR #36: per-part heat warnings, fan status, dashes for missing readings, and paused or turned-off states. Resume now keeps its panel open, and the `TCMb`/`TCMz` sensors are no longer called memory ([ADR 0003](./architecture/adr/0003-thermal-fan-data-source.md)). Branch `claude/popover-gaps-on-36`; checked in the live app on an M4 Pro, except high fan speeds and missing readings |
 | Blocked by | — |
 
 ---

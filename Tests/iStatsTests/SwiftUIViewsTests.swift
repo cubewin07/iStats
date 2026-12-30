@@ -203,6 +203,15 @@ final class SwiftUIViewsTests: XCTestCase {
         XCTAssertTrue(prefs.isExactItemEnabled(category: .thermal, style: .glyph, source: .gpu))
     }
 
+    func testSamplingFooterOnlySaysPausedWhilePaused() {
+        func footer(paused: Bool, lowPower: Bool, autoPause: Bool = true) -> String {
+            GeneralSettingsPage.samplingFooter(isPaused: paused, isLowPowerModeActive: lowPower, pausesInLowPowerMode: autoPause)
+        }
+        XCTAssertTrue(footer(paused: true, lowPower: true).hasPrefix("Monitoring is paused."))
+        XCTAssertTrue(footer(paused: false, lowPower: true).hasPrefix("You resumed monitoring in Low Power Mode."))
+        XCTAssertEqual(footer(paused: false, lowPower: true, autoPause: false), footer(paused: false, lowPower: false))
+    }
+
     func testGeneralSettingsPageLayout() {
         let (defaults, prefs, coord, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }
@@ -520,8 +529,10 @@ final class SwiftUIViewsTests: XCTestCase {
         )
         XCTAssertNil(flatPath)
 
-        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false), 1.0 / 60.0, accuracy: 1e-9)
-        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: true), 1.0 / 30.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false), 1.0 / 15.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: true), 1.0 / 10.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false, windowDuration: 60), 1.0 / 15.0, accuracy: 1e-9)
+        XCTAssertEqual(LiveChart.frameInterval(isPinnedNonKey: false, windowDuration: 300), 1.0 / 5.0, accuracy: 1e-9)
     }
 
     func testLiveChartVerticalInsetPreventsHeadBeadClipping() {
