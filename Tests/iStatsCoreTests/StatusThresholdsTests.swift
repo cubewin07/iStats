@@ -22,11 +22,9 @@ final class StatusThresholdsTests: XCTestCase {
     }
 
     func testMemoryThresholds() {
-        XCTAssertEqual(StatusThresholds.memory(pressure: .normal, swapUsedBytes: 0), .fine)
-        XCTAssertEqual(StatusThresholds.memory(pressure: .normal, swapUsedBytes: 500_000_000), .fine)
-        XCTAssertEqual(StatusThresholds.memory(pressure: .normal, swapUsedBytes: 1_000_000_000), .elevated)
-        XCTAssertEqual(StatusThresholds.memory(pressure: .warning, swapUsedBytes: 0), .warning)
-        XCTAssertEqual(StatusThresholds.memory(pressure: .critical, swapUsedBytes: 0), .critical)
+        XCTAssertEqual(StatusThresholds.memory(pressure: .normal), .fine)
+        XCTAssertEqual(StatusThresholds.memory(pressure: .warning), .warning)
+        XCTAssertEqual(StatusThresholds.memory(pressure: .critical), .critical)
     }
 
     func testGPUThresholds() {

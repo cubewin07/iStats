@@ -1291,6 +1291,16 @@ enum ChartRenderer {
         )
     }
 
+    /// How many equal parts give round numbers on the scale: 0–100 reads 50 and 100, 0–15 reads 5, 10 and 15.
+    static func gridDivisions(span: Double) -> Int {
+        func isRound(_ step: Double) -> Bool {
+            guard step > 0, step.isFinite else { return false }
+            let lead = step / pow(10, floor(log10(step)))
+            return [1, 2, 2.5, 5, 10].contains { abs($0 - lead) < 1e-6 }
+        }
+        return [3, 2, 4, 5].first { isRound(span / Double($0)) } ?? 3
+    }
+
     static func drawStandardGrid(
         context: inout GraphicsContext,
         scale: ChartScaleState,
@@ -1300,12 +1310,8 @@ enum ChartRenderer {
     ) {
         let span = scale.displayedCeiling - scale.displayedFloor
         guard span > 0 else { return }
-        let step = span / 3.0
-        let gridTicks = [
-            scale.displayedFloor + step,
-            scale.displayedFloor + 2.0 * step,
-            scale.displayedCeiling
-        ]
+        let divisions = gridDivisions(span: span)
+        let gridTicks = (1...divisions).map { scale.displayedFloor + span * Double($0) / Double(divisions) }
 
         for (index, tick) in gridTicks.enumerated() {
             let rawY = verticalRange.yPosition(for: tick)

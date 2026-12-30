@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import iStatsCore
 
-/// Visual catalog of menu bar widgets for a single `MetricCategory`, with Add / Replace actions
+/// Visual catalog of menu bar widgets for a single `MetricCategory`, that you click to add or remove,
 /// and an appearance segmented control bound to `PreferencesStore.menuBarAppearance` (Task 9.8).
 ///
 /// Designed to be hosted inside Settings category pages by Task 9.10.
@@ -51,7 +51,7 @@ public struct WidgetCatalogView: View {
     }
 
     private let columns = [
-        GridItem(.adaptive(minimum: 220, maximum: 320), spacing: Instrument.Space.l)
+        GridItem(.adaptive(minimum: 170, maximum: 280), spacing: Instrument.Space.m)
     ]
 
     public var body: some View {
@@ -68,7 +68,7 @@ public struct WidgetCatalogView: View {
                 throughputLayoutPicker
             }
 
-            LazyVGrid(columns: columns, alignment: .leading, spacing: Instrument.Space.l) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Instrument.Space.m) {
                 ForEach(entries) { entry in
                     catalogCard(for: entry)
                 }
@@ -103,10 +103,10 @@ public struct WidgetCatalogView: View {
 
     private var thermalSourcePicker: some View {
         HStack(spacing: Instrument.Space.m) {
-            Text("Sensor Source")
+            Text("Sensor")
                 .font(Instrument.Typography.captionMedium)
                 .foregroundStyle(.secondary)
-            Picker("Sensor Source", selection: $selectedThermalSource) {
+            Picker("Sensor", selection: $selectedThermalSource) {
                 ForEach(availableThermalSources, id: \.self) { source in
                     Text(source.displayName).tag(source)
                 }
@@ -142,10 +142,10 @@ public struct WidgetCatalogView: View {
 
     private var throughputLayoutPicker: some View {
         HStack(spacing: Instrument.Space.m) {
-            Text("Dual Layout")
+            Text("Layout")
                 .font(Instrument.Typography.captionMedium)
                 .foregroundStyle(.secondary)
-            Picker("Dual Layout", selection: throughputLayoutBinding) {
+            Picker("Layout", selection: throughputLayoutBinding) {
                 ForEach(ThroughputLayout.allCases) { layout in
                     Text(layout.displayName).tag(layout)
                 }
@@ -165,57 +165,59 @@ public struct WidgetCatalogView: View {
         let layout = effectiveLayout(for: entry)
         let existing = store.item(category: category, style: entry.style, source: source)
         let isActive = store.isExactItemEnabled(category: category, style: entry.style, source: source)
-        let hasOtherCategoryItems = !store.items(for: category).isEmpty
+        let hasOtherWidgets = store.items(for: category).contains { $0.id != existing?.id }
         let config = entry.makeConfig(
             source: source,
             throughputLayout: existing?.throughputLayout ?? layout,
-            showLabel: existing?.showLabel ?? false
+            // Graphs look alike, so new ones start with their label.
+            showLabel: existing?.showLabel ?? (entry.style == .sparkline)
         )
         let snapshot = previewSnapshot(for: entry, config: config)
         let accent = CategoryPalette.color(for: category)
 
-        return VStack(alignment: .leading, spacing: Instrument.Space.m) {
-            HStack(alignment: .center, spacing: Instrument.Space.m) {
-                HStack(spacing: Instrument.Space.xs) {
-                    WidgetPreview(
-                        config: config,
-                        snapshot: snapshot,
-                        options: widgetOptions,
-                        scale: 2.0,
-                        colorScheme: .light
-                    )
-                    WidgetPreview(
-                        config: config,
-                        snapshot: snapshot,
-                        options: widgetOptions,
-                        scale: 2.0,
-                        colorScheme: .dark
-                    )
+        return VStack(alignment: .leading, spacing: Instrument.Space.s) {
+            Button {
+                if isActive {
+                    store.setItemEnabled(category: category, style: entry.style, source: source, isEnabled: false)
+                } else {
+                    addWidget(config)
                 }
+            } label: {
+                VStack(alignment: .leading, spacing: Instrument.Space.m) {
+                    WidgetPreview(config: config, snapshot: snapshot, options: widgetOptions, scale: 2.0, showBackdrop: false)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(
+                            RoundedRectangle(cornerRadius: Instrument.Radius.control, style: .continuous)
+                                .fill(Instrument.Surface.inset)
+                        )
 
-                Spacer(minLength: Instrument.Space.xs)
-
-                Text(entry.vocabularyName)
-                    .font(Instrument.Typography.eyebrow)
-                    .foregroundStyle(isActive ? accent : .secondary)
-                    .padding(.horizontal, Instrument.Space.s)
-                    .padding(.vertical, Instrument.Space.xxs)
-                    .background(
-                        Capsule().fill(isActive ? accent.opacity(0.14) : Instrument.Surface.inset)
-                    )
+                    HStack(alignment: .top, spacing: Instrument.Space.xs) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.title)
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Text(entry.summary)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: isActive ? "checkmark.circle.fill" : "plus.circle")
+                            .font(.body)
+                            .foregroundStyle(isActive ? AnyShapeStyle(accent) : AnyShapeStyle(.tertiary))
+                    }
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help(isActive ? "Remove from the menu bar" : "Add to the menu bar")
+            .accessibilityLabel("\(entry.title). \(entry.summary)")
+            .accessibilityValue(isActive ? "In the menu bar" : "Not in the menu bar")
+            .accessibilityHint(isActive ? "Removes this widget" : "Adds this widget")
 
-            VStack(alignment: .leading, spacing: Instrument.Space.xxs) {
-                Text(entry.title)
-                    .font(Instrument.Typography.headlineStrong)
-                Text(entry.summary)
-                    .font(Instrument.Typography.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if (entry.style == .gauge || entry.style == .sparkline) && isActive {
-                Toggle("Show label (\(category.identity.shortLabel(hasBattery: hasBattery)))", isOn: Binding(
+            if (entry.style == .gauge || entry.style == .sparkline || entry.style == .cells) && isActive {
+                Toggle("Show label", isOn: Binding(
                     get: { existing?.showLabel ?? false },
                     set: { newValue in
                         store.setItemEnabled(
@@ -228,62 +230,28 @@ public struct WidgetCatalogView: View {
                         )
                     }
                 ))
-                .font(Instrument.Typography.caption)
+                .toggleStyle(.checkbox)
+                .font(.caption)
                 .controlSize(.small)
             }
-
-            Spacer(minLength: 0)
-
-            HStack(spacing: Instrument.Space.s) {
-                if isActive {
-                    Label("Active", systemImage: "checkmark.circle.fill")
-                        .font(Instrument.Typography.captionStrong)
-                        .foregroundStyle(accent)
-
-                    Spacer()
-
-                    Button("Remove") {
-                        store.setItemEnabled(
-                            category: category,
-                            style: entry.style,
-                            source: source,
-                            isEnabled: false
-                        )
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                } else {
-                    Button("Add") {
-                        addWidget(config)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-
-                    if hasOtherCategoryItems {
-                        Button("Replace") {
-                            replaceCategoryWidgets(with: config)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    }
-
-                    Spacer()
+        }
+        .padding(Instrument.Space.m)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
+                .fill(isActive ? accent.opacity(0.10) : Instrument.Surface.module)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
+                .strokeBorder(isActive ? accent.opacity(0.6) : Instrument.Surface.hairline, lineWidth: isActive ? 1.25 : 0.75)
+        )
+        .contextMenu {
+            if hasOtherWidgets {
+                Button("Use Only This \(category.identity.displayName(hasBattery: hasBattery)) Widget") {
+                    replaceCategoryWidgets(with: config)
                 }
             }
         }
-        .padding(Instrument.Space.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: Instrument.Radius.module)
-                .fill(isActive ? accent.opacity(0.06) : Instrument.Surface.module)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Instrument.Radius.module)
-                .strokeBorder(
-                    isActive ? accent.opacity(0.45) : Instrument.Surface.hairline,
-                    lineWidth: isActive ? 1.25 : 0.75
-                )
-        )
     }
 
     // MARK: - Actions & Helpers

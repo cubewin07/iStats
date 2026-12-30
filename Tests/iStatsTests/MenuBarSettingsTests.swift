@@ -186,7 +186,7 @@ final class MenuBarSettingsTests: XCTestCase {
         let en0Glance = panel.deriveGlance(latest: coord.latestNetwork)
         let expectedEn0 = Units.rateComponents(en0.bytesInPerSec, unit: prefs.networkUnit, standard: prefs.byteUnitStandard).value
         XCTAssertEqual(en0Glance.value ?? -1, expectedEn0, accuracy: 0.01)
-        XCTAssertEqual(en0Glance.headline, PanelHeadline.network(sample: NetworkSample(interfaces: [en0], localIPv4: "192.168.1.10"), standard: prefs.byteUnitStandard))
+        XCTAssertEqual(en0Glance.headline, PanelHeadline.network(sample: NetworkSample(interfaces: [en0], primaryType: .wifi)))
         guard case .mirrored(let points, _, _, _, _, _, _, _)? = en0Glance.chartMode?.payload else { return XCTFail("mirrored chart") }
         XCTAssertEqual(points.map(\.primary), [en0.bytesInPerSec])
 

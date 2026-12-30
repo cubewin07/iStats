@@ -27,6 +27,10 @@ final class SettingsSectionTests: XCTestCase {
         XCTAssertEqual(SettingsSection.notifications.storageKey, "notifications")
     }
 
+    func testRemovedAppearancePageOpensMenuBar() {
+        XCTAssertEqual(SettingsSection.resolved(storageKey: "appearance"), .menuBar)
+    }
+
     func testUnknownAndStaleKeysFallBackToGeneral() {
         XCTAssertNil(SettingsSection(storageKey: "banana"))
         XCTAssertNil(SettingsSection(storageKey: ""))
@@ -38,10 +42,10 @@ final class SettingsSectionTests: XCTestCase {
     func testGroupOrderingMatchesSidebar() {
         let groups = SettingsSection.groups()
         XCTAssertEqual(groups.count, 3)
-        XCTAssertEqual(groups[0], [.general, .appearance, .menuBar])
+        XCTAssertEqual(groups[0], [.general, .menuBar, .notifications])
         XCTAssertEqual(groups[1], MetricCategory.allCases.map { SettingsSection.category($0) })
         XCTAssertEqual(groups[1].count, 8)
-        XCTAssertEqual(groups[2], [.notifications, .about])
+        XCTAssertEqual(groups[2], [.about])
         XCTAssertEqual(SettingsSection.allSections(), groups.flatMap { $0 })
     }
 
@@ -49,7 +53,7 @@ final class SettingsSectionTests: XCTestCase {
         let groups = SettingsSection.groups(activeCategories: [.cpu, .network])
         XCTAssertEqual(groups[1], [.category(.cpu), .category(.network)])
         XCTAssertEqual(groups[0].count, 3)
-        XCTAssertEqual(groups[2].count, 2)
+        XCTAssertEqual(groups[2].count, 1)
     }
 
     func testPowerPageIsAlwaysPresentAndLabelledByBattery() {

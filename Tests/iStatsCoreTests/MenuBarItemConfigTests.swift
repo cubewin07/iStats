@@ -22,7 +22,7 @@ final class MenuBarItemConfigTests: XCTestCase {
     }
 
     func testSharedVocabularyAlignment() {
-        XCTAssertEqual(MetricDisplayStyle.allCases.count, 6)
+        XCTAssertEqual(MetricDisplayStyle.allCases.count, 7)
         XCTAssertEqual(MetricDisplayStyle.text.vocabularyName, "Value")
         XCTAssertEqual(MetricDisplayStyle.throughput.vocabularyName, "Dual")
         XCTAssertEqual(MetricDisplayStyle.bar.vocabularyName, "Bar")
@@ -97,10 +97,10 @@ final class MenuBarItemConfigTests: XCTestCase {
 
     func testSupportedStylesForCategories() {
         // CPU: [.text, .gauge, .bar, .sparkline]
-        XCTAssertEqual(MetricDisplayStyle.supportedStyles(for: .cpu), [.text, .gauge, .bar, .sparkline])
+        XCTAssertEqual(MetricDisplayStyle.supportedStyles(for: .cpu), [.text, .gauge, .bar, .cells, .sparkline])
 
         // Memory: [.text, .gauge, .bar, .sparkline]
-        XCTAssertEqual(MetricDisplayStyle.supportedStyles(for: .memory), [.text, .gauge, .bar, .sparkline])
+        XCTAssertEqual(MetricDisplayStyle.supportedStyles(for: .memory), [.text, .gauge, .bar, .cells, .sparkline])
 
         // GPU: [.text, .gauge, .bar, .sparkline]
         XCTAssertEqual(MetricDisplayStyle.supportedStyles(for: .gpu), [.text, .gauge, .bar, .sparkline])

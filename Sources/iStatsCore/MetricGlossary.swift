@@ -12,6 +12,7 @@ public enum MetricTerm: String, CaseIterable, Hashable, Sendable, Codable, Ident
     case swap = "swap"
     case compressed = "compressed"
     case wired = "wired"
+    case swapActivity = "swap_activity"
     case activeInactivePages = "active_inactive_pages"
 
     // GPU
@@ -28,15 +29,19 @@ public enum MetricTerm: String, CaseIterable, Hashable, Sendable, Codable, Ident
     // Network
     case rssi = "rssi"
     case snr = "snr"
+    case latency = "latency"
 
     // Disk
     case iops = "iops"
     case diskSpace = "disk_space"
+    case ssdWear = "ssd_wear"
 
     // Power / Battery
     case cycleCount = "cycle_count"
     case maxCapacity = "max_capacity"
     case batteryCharge = "battery_charge"
+    case appEnergy = "app_energy"
+    case keepingAwake = "keeping_awake"
 
     public var id: String { rawValue }
 }
@@ -74,6 +79,17 @@ public struct GlossaryEntry: Hashable, Sendable, Identifiable {
 public enum MetricGlossary {
     /// Every term that must resolve to a valid, non-empty glossary entry.
     public static let requiredKeys: [MetricTerm] = MetricTerm.allCases
+
+    /// Entries whose title or explanation contains `query`, ignoring case and accents.
+    public static func search(_ query: String, in entries: [GlossaryEntry]) -> [GlossaryEntry] {
+        let words = query.split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return entries }
+        return entries.filter { entry in
+            words.allSatisfy { word in
+                "\(entry.title) \(entry.summary)".range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
+        }
+    }
 
     public static let allEntries: [GlossaryEntry] = [
         // MARK: CPU
@@ -136,6 +152,14 @@ public enum MetricGlossary {
             typical: "macOS reclaims Inactive pages automatically before resorting to swap."
         ),
 
+        GlossaryEntry(
+            key: .swapActivity,
+            category: .memory,
+            title: "Swap Activity",
+            summary: "How fast macOS is moving memory between RAM and your SSD right now.",
+            typical: "Zero most of the time. Steady traffic with high memory pressure makes the Mac feel slow."
+        ),
+
         // MARK: GPU
         GlossaryEntry(
             key: .gpuEngines,
@@ -193,6 +217,14 @@ public enum MetricGlossary {
             typical: "25 dB or higher gives fast, reliable links; 15–25 dB is usable; below 15 dB degrades throughput."
         ),
 
+        GlossaryEntry(
+            key: .latency,
+            category: .network,
+            title: "Latency",
+            summary: "Time for a small request to reach the internet and come back, in milliseconds.",
+            typical: "Under 50 ms feels instant. Above 150 ms, calls and games start to lag."
+        ),
+
         // MARK: Disk
         GlossaryEntry(
             key: .iops,
@@ -207,6 +239,14 @@ public enum MetricGlossary {
             title: "Disk Space & Purgeable Storage",
             summary: "Percentage of volume capacity occupied by files. Keeping free headroom prevents swap stalls and APFS snapshot pressure.",
             typical: "Keep at least 10–15% free space on the boot volume for smooth macOS operation and updates."
+        ),
+
+        GlossaryEntry(
+            key: .ssdWear,
+            category: .disk,
+            title: "SSD Wear",
+            summary: "How much of its rated write endurance the internal SSD has used, as reported by the drive.",
+            typical: "A few percent per year. The drive can keep working past 100%, but back up often by then."
         ),
 
         // MARK: Power
@@ -230,6 +270,20 @@ public enum MetricGlossary {
             title: "Battery Charge Level",
             summary: "Current percentage of battery energy remaining relative to its current maximum capacity.",
             typical: "Low-battery alerts usually trigger at 15–20%; Optimized Battery Charging may pause at 80% on AC."
+        ),
+        GlossaryEntry(
+            key: .appEnergy,
+            category: .power,
+            title: "App Energy",
+            summary: "Processor power each app is drawing, estimated by macOS. The display, Wi-Fi and other hardware are not included.",
+            typical: "Well under 1 W for a quiet app. Several watts means it is working hard and draining the battery."
+        ),
+        GlossaryEntry(
+            key: .keepingAwake,
+            category: .power,
+            title: "Keeping Your Mac Awake",
+            summary: "Apps that asked macOS not to sleep, for example during a call, a download or playback.",
+            typical: "Empty when nothing needs the Mac awake. Quit an app that stays here for no reason to save battery."
         )
     ]
 

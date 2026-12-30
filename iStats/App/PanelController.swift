@@ -267,6 +267,8 @@ public final class PanelController: NSObject, ObservableObject {
 
     private func syncNetworkForegroundProbing() {
         NetworkConnectivityMonitor.shared.setForegroundProbing(isPanelOpen(for: .network))
+        // The windows themselves are still visible here while they fade out.
+        MetricsCoordinator.shared.setPanelOpen(isTransientVisible || !pinnedDestinations.isEmpty)
     }
 
     private func recordLastDestination(_ destination: PanelDestination) {

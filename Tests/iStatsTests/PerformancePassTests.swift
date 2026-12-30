@@ -444,6 +444,11 @@ final class PerformancePassTests: XCTestCase {
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        // The first app list looks up every process once; the budget is for steady use.
+        let deadline = Date().addingTimeInterval(2)
+        while coord.latestProcesses == nil, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
 
         let chartModel = ChartModel(sampleInterval: 1.0)
         let simulatedSeconds = 5

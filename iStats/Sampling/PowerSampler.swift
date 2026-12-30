@@ -94,15 +94,47 @@ public protocol PowerInfoProvider: Sendable {
 
     /// Returns smart battery data from IOKit `AppleSmartBattery` service, or nil if unavailable.
     func smartBatteryData() throws -> RawSmartBatteryData?
+    /// Whole-system power draw, or nil where the hardware does not report it.
+    func systemPowerWatts() -> Double?
+    /// Connected accessories that report a battery level.
+    func accessoryBatteries() -> [AccessoryBattery]
 }
 
 public extension PowerInfoProvider {
     func smartBatteryData() throws -> RawSmartBatteryData? { nil }
+    func systemPowerWatts() -> Double? { nil }
+    func accessoryBatteries() -> [AccessoryBattery] { [] }
 }
 
 /// Darwin `IOPowerSources` and `AppleSmartBattery` implementation of `PowerInfoProvider`.
 public struct HostPowerInfoProvider: PowerInfoProvider {
     public init() {}
+
+    public func systemPowerWatts() -> Double? {
+        // "PSTR" is an undocumented SMC key, so the value is sanity-checked.
+        guard let watts = AppleSMCClient.shared.readNumericKey("PSTR"), watts > 0, watts < 1_000 else { return nil }
+        return watts
+    }
+
+    public func accessoryBatteries() -> [AccessoryBattery] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleDeviceManagementHIDEventService"), &iterator) == KERN_SUCCESS else {
+            return []
+        }
+        defer { IOObjectRelease(iterator) }
+
+        var found: [String: Int] = [:]
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
+            func property(_ key: String) -> Any? {
+                IORegistryEntryCreateCFProperty(service, key as CFString, nil, 0)?.takeRetainedValue()
+            }
+            guard let percent = property("BatteryPercent") as? Int, (0...100).contains(percent),
+                  let name = property("Product") as? String, !name.isEmpty else { continue }
+            found[name] = percent
+        }
+        return found.map { AccessoryBattery(name: $0.key, percent: $0.value) }.sorted { $0.name < $1.name }
+    }
 
     public func powerSourceSnapshot() throws -> RawPowerSourceSnapshot {
         guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else {
@@ -318,14 +350,18 @@ public final class PowerSampler: Sampler, @unchecked Sendable {
 
         return Self.calculateSample(
             powerSource: powerSource,
-            smartBattery: smartBattery
+            smartBattery: smartBattery,
+            systemWatts: provider.systemPowerWatts(),
+            accessories: provider.accessoryBatteries()
         )
     }
 
     /// Pure calculation function deriving `PowerSample` from raw power source and smart battery data.
     public static func calculateSample(
         powerSource: RawPowerSourceSnapshot,
-        smartBattery: RawSmartBatteryData? = nil
+        smartBattery: RawSmartBatteryData? = nil,
+        systemWatts: Double? = nil,
+        accessories: [AccessoryBattery] = []
     ) -> PowerSample {
         guard powerSource.hasBattery && powerSource.isPresent else {
             return PowerSample(
@@ -337,12 +373,14 @@ public final class PowerSampler: Sampler, @unchecked Sendable {
                 condition: nil,
                 designCapacity: nil,
                 currentMaxCapacity: nil,
-                powerDrawWatts: smartBattery?.powerDrawWatts,
+                powerDrawWatts: smartBattery?.powerDrawWatts ?? systemWatts,
                 adapterWatts: smartBattery?.adapterWatts,
                 voltageVolts: nil,
                 amperageMilliAmps: nil,
                 designCycleCount: nil,
-                adapterName: smartBattery?.adapterName
+                adapterName: smartBattery?.adapterName,
+                systemWatts: systemWatts,
+                accessories: accessories
             )
         }
 
@@ -408,7 +446,9 @@ public final class PowerSampler: Sampler, @unchecked Sendable {
             voltageVolts: smartBattery?.voltageVolts,
             amperageMilliAmps: smartBattery?.amperageMilliAmps,
             designCycleCount: smartBattery?.designCycleCount,
-            adapterName: smartBattery?.adapterName
+            adapterName: smartBattery?.adapterName,
+            systemWatts: systemWatts,
+            accessories: accessories
         )
     }
 }

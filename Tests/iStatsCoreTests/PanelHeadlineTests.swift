@@ -106,14 +106,10 @@ final class PanelHeadlineTests: XCTestCase {
             interfaces: [
                 InterfaceThroughput(interfaceName: "en0", bytesInPerSec: 2_500_000, bytesOutPerSec: 300_000, totalBytesIn: 0, totalBytesOut: 0)
             ],
+            primaryType: .wifi,
             localIPv4: "192.168.1.50"
         )
-
-        let headline = PanelHeadline.network(sample: sample)
-        XCTAssertTrue(headline.contains("Active"))
-        XCTAssertTrue(headline.contains("↓"))
-        XCTAssertTrue(headline.contains("↑"))
-        XCTAssertTrue(headline.contains("192.168.1.50"))
+        XCTAssertEqual(PanelHeadline.network(sample: sample), "Active · Wi-Fi")
     }
 
     func testDiskHeadlineFormatting() {

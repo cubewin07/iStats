@@ -154,6 +154,11 @@ public struct MemorySample: Sendable, Equatable, Codable {
     public let inactive: UInt64?
     public let swapTotal: UInt64?
     public let swapFree: UInt64?
+    /// Paging activity since the previous sample, in bytes per second. Nil on the first sample.
+    public let pageInBytesPerSec: Double?
+    public let pageOutBytesPerSec: Double?
+    public let swapInBytesPerSec: Double?
+    public let swapOutBytesPerSec: Double?
 
     public init(
         total: UInt64,
@@ -168,7 +173,11 @@ public struct MemorySample: Sendable, Equatable, Codable {
         active: UInt64? = nil,
         inactive: UInt64? = nil,
         swapTotal: UInt64? = nil,
-        swapFree: UInt64? = nil
+        swapFree: UInt64? = nil,
+        pageInBytesPerSec: Double? = nil,
+        pageOutBytesPerSec: Double? = nil,
+        swapInBytesPerSec: Double? = nil,
+        swapOutBytesPerSec: Double? = nil
     ) {
         self.total = total
         self.used = used
@@ -183,6 +192,10 @@ public struct MemorySample: Sendable, Equatable, Codable {
         self.inactive = inactive
         self.swapTotal = swapTotal
         self.swapFree = swapFree
+        self.pageInBytesPerSec = pageInBytesPerSec
+        self.pageOutBytesPerSec = pageOutBytesPerSec
+        self.swapInBytesPerSec = swapInBytesPerSec
+        self.swapOutBytesPerSec = swapOutBytesPerSec
     }
 }
 
@@ -553,11 +566,40 @@ public struct DiskIO: Sendable, Equatable, Codable {
 }
 
 /// Disk statistics for one sample.
+/// Wear and temperature of the internal SSD, from the NVMe SMART / Health log page.
+public struct DiskHealth: Sendable, Equatable, Codable {
+    /// Vendor estimate of rated endurance used; can exceed 100.
+    public let percentageUsed: Int
+    public let availableSparePercent: Int
+    public let temperatureCelsius: Int?
+    public let bytesWritten: UInt64
+    public let powerOnHours: UInt64
+    public let needsAttention: Bool
+
+    /// Parses log page 02h. Multi-byte fields are little-endian and only their low 8 bytes are used.
+    public init?(smartLog log: [UInt8]) {
+        guard log.count >= 144 else { return nil }
+        func value(at offset: Int) -> UInt64 {
+            (0..<8).reduce(0) { $0 | UInt64(log[offset + $1]) << (8 * $1) }
+        }
+        let kelvin = Int(log[1]) | Int(log[2]) << 8
+        needsAttention = log[0] != 0
+        temperatureCelsius = kelvin > 0 ? kelvin - 273 : nil
+        availableSparePercent = Int(log[3])
+        percentageUsed = Int(log[5])
+        // One data unit is 1000 blocks of 512 bytes.
+        bytesWritten = value(at: 48).multipliedReportingOverflow(by: 512_000).partialValue
+        powerOnHours = value(at: 128)
+    }
+}
+
 public struct DiskSample: Sendable, Equatable, Codable {
     public let volumes: [VolumeCapacity]
     public let io: DiskIO?
+    public let health: DiskHealth?
 
-    public init(volumes: [VolumeCapacity] = [], io: DiskIO? = nil) {
+    public init(volumes: [VolumeCapacity] = [], io: DiskIO? = nil, health: DiskHealth? = nil) {
+        self.health = health
         self.volumes = volumes
         self.io = io
     }
@@ -573,6 +615,18 @@ public enum BatteryState: String, Sendable, Equatable, Codable {
 }
 
 /// Battery and power statistics for one sample.
+/// Battery level of a connected accessory such as a keyboard, mouse or trackpad.
+public struct AccessoryBattery: Sendable, Equatable, Codable, Identifiable {
+    public let name: String
+    public let percent: Int
+    public var id: String { name }
+
+    public init(name: String, percent: Int) {
+        self.name = name
+        self.percent = percent
+    }
+}
+
 public struct PowerSample: Sendable, Equatable, Codable {
     public let hasBattery: Bool
     public let charge: Double?
@@ -590,13 +644,16 @@ public struct PowerSample: Sendable, Equatable, Codable {
     public let amperageMilliAmps: Double?
     public let designCycleCount: Int?
     public let adapterName: String?
+    /// Whole-system power from the SMC, which desktops report too.
+    public let systemWatts: Double?
+    public let accessories: [AccessoryBattery]
 
     public init(hasBattery: Bool, charge: Double? = nil, state: BatteryState? = nil,
                 timeRemaining: TimeInterval? = nil, cycleCount: Int? = nil, condition: String? = nil,
                 designCapacity: Int? = nil, currentMaxCapacity: Int? = nil,
                 powerDrawWatts: Double? = nil, adapterWatts: Double? = nil,
                 voltageVolts: Double? = nil, amperageMilliAmps: Double? = nil,
-                designCycleCount: Int? = nil, adapterName: String? = nil) {
+                designCycleCount: Int? = nil, adapterName: String? = nil, systemWatts: Double? = nil, accessories: [AccessoryBattery] = []) {
         self.hasBattery = hasBattery
         self.charge = charge
         self.state = state
@@ -611,6 +668,8 @@ public struct PowerSample: Sendable, Equatable, Codable {
         self.amperageMilliAmps = amperageMilliAmps
         self.designCycleCount = designCycleCount
         self.adapterName = adapterName
+        self.systemWatts = systemWatts
+        self.accessories = accessories
     }
 
     /// Computed dynamic operational and visual power state variant.
@@ -841,19 +900,74 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
     public let bundleID: String?
     public let cpuPercent: Double
     public let memoryBytes: UInt64
+    /// Disk bytes read plus written per second.
+    public let diskBytesPerSec: Double
+    /// Energy drawn since the previous sample, in watts.
+    public let energyWatts: Double
+    /// Share of one second the GPU spent on this process, 0...100.
+    public let gpuPercent: Double
+    /// Path of the app bundle this entry stands for, if it is an app.
+    public let appPath: String?
 
     public init(
         pid: Int32,
         name: String,
         bundleID: String? = nil,
         cpuPercent: Double = 0.0,
-        memoryBytes: UInt64 = 0
+        memoryBytes: UInt64 = 0,
+        diskBytesPerSec: Double = 0.0,
+        energyWatts: Double = 0.0,
+        gpuPercent: Double = 0.0,
+        appPath: String? = nil
     ) {
         self.pid = pid
         self.name = name
         self.bundleID = bundleID
         self.cpuPercent = cpuPercent
         self.memoryBytes = memoryBytes
+        self.diskBytesPerSec = diskBytesPerSec
+        self.energyWatts = energyWatts
+        self.gpuPercent = gpuPercent
+        self.appPath = appPath
+    }
+}
+
+/// A process that is preventing the Mac or its display from sleeping.
+public struct SleepBlocker: Sendable, Equatable, Codable, Identifiable {
+    public enum Kind: Int, Sendable, Codable, Comparable {
+        case system
+        case display
+
+        public var label: String {
+            switch self {
+            case .system: return "Prevents sleep"
+            case .display: return "Keeps display on"
+            }
+        }
+
+        public static func < (lhs: Kind, rhs: Kind) -> Bool { lhs.rawValue < rhs.rawValue }
+
+        /// Maps an IOKit assertion type name; other assertion types do not block sleep.
+        public init?(assertionType: String) {
+            switch assertionType {
+            case "PreventUserIdleSystemSleep", "PreventSystemSleep", "NoIdleSleepAssertion": self = .system
+            case "PreventUserIdleDisplaySleep", "NoDisplaySleepAssertion": self = .display
+            default: return nil
+            }
+        }
+    }
+
+    public let pid: Int32
+    public let name: String
+    public let reason: String
+    public let kind: Kind
+    public var id: Int32 { pid }
+
+    public init(pid: Int32, name: String, reason: String, kind: Kind) {
+        self.pid = pid
+        self.name = name
+        self.reason = reason
+        self.kind = kind
     }
 }
 
@@ -861,15 +975,28 @@ public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
 public struct ProcessSample: Sendable, Equatable, Codable {
     public let topCPU: [ProcessInfoItem]
     public let topMemory: [ProcessInfoItem]
+    public let topDisk: [ProcessInfoItem]
+    public let topEnergy: [ProcessInfoItem]
+    public let topGPU: [ProcessInfoItem]
+    /// Apps holding a power assertion that prevents sleep.
+    public let sleepBlockers: [SleepBlocker]
     public let skippedCount: Int
 
     public init(
         topCPU: [ProcessInfoItem] = [],
         topMemory: [ProcessInfoItem] = [],
-        skippedCount: Int = 0
+        topDisk: [ProcessInfoItem] = [],
+        topEnergy: [ProcessInfoItem] = [],
+        sleepBlockers: [SleepBlocker] = [],
+        skippedCount: Int = 0,
+        topGPU: [ProcessInfoItem] = []
     ) {
         self.topCPU = topCPU
         self.topMemory = topMemory
+        self.topDisk = topDisk
+        self.topEnergy = topEnergy
+        self.topGPU = topGPU
+        self.sleepBlockers = sleepBlockers
         self.skippedCount = skippedCount
     }
 }
@@ -879,6 +1006,8 @@ public enum HistoryTimeRange: String, CaseIterable, Identifiable, Sendable, Coda
     case oneMinute = "1m"
     case fiveMinutes = "5m"
     case fifteenMinutes = "15m"
+    case oneHour = "1h"
+    case oneDay = "24h"
 
     public var id: String { rawValue }
 
@@ -887,6 +1016,8 @@ public enum HistoryTimeRange: String, CaseIterable, Identifiable, Sendable, Coda
         case .oneMinute: return 60
         case .fiveMinutes: return 300
         case .fifteenMinutes: return 900
+        case .oneHour: return 3600
+        case .oneDay: return 86400
         }
     }
 }

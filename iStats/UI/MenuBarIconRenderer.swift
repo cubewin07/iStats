@@ -89,7 +89,7 @@ public struct MenuBarIconRenderer {
                 ThermalSensorClassifier.peakCelsius(in: $0, for: source)
             })
         case .fan:
-            snap.series = WidgetSeries.build(coordinator.fanHistory, scaleFloor: 2000, emptyMax: FanMath.fallbackMaxRPM, primary: {
+            snap.series = WidgetSeries.build(coordinator.fanHistory, scaleFloor: FanMath.fallbackMaxRPM, primary: {
                 Double($0.fans.map(\.rpm).max() ?? 0)
             })
         case .network:
@@ -97,7 +97,7 @@ public struct MenuBarIconRenderer {
         case .disk:
             snap.series = WidgetSeries.build(coordinator.diskHistory, primary: { $0.io?.bytesReadPerSec ?? 0 }, secondary: { $0.io?.bytesWrittenPerSec ?? 0 })
         case .power:
-            snap.series = WidgetSeries.build(coordinator.powerHistory, scaleFloor: 5, primary: { $0.powerDrawWatts })
+            snap.series = WidgetSeries.build(coordinator.powerHistory, scaleFloor: 20, primary: { $0.powerDrawWatts })
         }
         return snap
     }

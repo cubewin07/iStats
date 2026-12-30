@@ -6,6 +6,7 @@ import iStatsCore
 struct GeneralSettingsPage: View {
     @ObservedObject var store: PreferencesStore
     @ObservedObject var coordinator: MetricsCoordinator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var launchManager = LaunchAtLoginManager.shared
 
     @State private var isShowingResetConfirmation = false
@@ -55,20 +56,20 @@ struct GeneralSettingsPage: View {
             }
 
             SwiftUI.Section {
-                Toggle("Pause sampling", isOn: $store.isSamplingPaused)
-                    .accessibilityLabel("Pause sampling")
+                Toggle("Pause monitoring", isOn: $store.isSamplingPaused)
+                    .accessibilityLabel("Pause monitoring")
 
-                Toggle("Pause automatically in Low Power Mode", isOn: $store.autoPauseOnLowPowerMode)
-                    .accessibilityLabel("Pause sampling automatically in Low Power Mode")
+                Toggle("Pause in Low Power Mode", isOn: $store.autoPauseOnLowPowerMode)
+                    .accessibilityLabel("Pause monitoring in Low Power Mode")
 
-                Picker("Refresh interval", selection: $store.refreshInterval) {
+                Picker("Refresh every", selection: $store.refreshInterval) {
                     ForEach(intervalOptions, id: \.self) { interval in
                         Text(intervalLabel(interval)).tag(interval)
                     }
                 }
                 .disabled(store.isSamplingPaused)
             } header: {
-                Text("Sampling")
+                Text("Monitoring")
             } footer: {
                 Text(samplingFooter)
             }
@@ -94,6 +95,20 @@ struct GeneralSettingsPage: View {
             }
 
             SwiftUI.Section {
+                LabeledContent("Motion and transparency") {
+                    Button("Open Accessibility Settings…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?Seeing_Display") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+            } footer: {
+                Text(reduceMotion
+                    ? "Reduce Motion is on, so charts and fans do not animate."
+                    : "iStats follows Reduce Motion, Reduce Transparency and Increase Contrast from macOS.")
+            }
+
+            SwiftUI.Section {
                 Button("Reset All Settings…", role: .destructive) {
                     isShowingResetConfirmation = true
                 }
@@ -114,13 +129,12 @@ struct GeneralSettingsPage: View {
 
     private var samplingFooter: String {
         if store.isSamplingPaused {
-            return "Sampling is paused. The menu bar shows a minimal icon until you resume."
+            return "Monitoring is paused. The menu bar shows one small icon until you resume."
         }
         if coordinator.isLowPowerModeActive && store.autoPauseOnLowPowerMode {
-            return "Low Power Mode is on, so sampling is paused until it turns off."
+            return "Low Power Mode is on, so monitoring is paused until it turns off."
         }
-        let span = Units.formatHistoryDuration(sampleCount: 60, interval: store.refreshInterval)
-        return "Charts keep 60 samples, which covers \(span) at this interval."
+        return "A shorter interval shows changes sooner and uses more energy. While every panel is closed, temperature, fans and battery refresh every 6 seconds or slower."
     }
 
     private func resetAll() {

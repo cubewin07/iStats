@@ -57,6 +57,7 @@ public struct SegmentedControl<Option: Hashable>: View {
                             .foregroundColor(isSelected ? .primary : .secondary)
                             .padding(.horizontal, horizontalPadding)
                             .padding(.vertical, verticalPadding)
+                            .frame(maxWidth: .infinity)
                     }
                     .contentShape(Rectangle())
                 }

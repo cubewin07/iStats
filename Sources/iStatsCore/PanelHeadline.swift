@@ -139,39 +139,21 @@ public enum PanelHeadline {
             parts.append("Stopped")
         }
 
-        if s.fans.count == 1 {
-            parts.append(Units.formatRPM(maxRpm))
-        } else {
-            parts.append("\(s.fans.count) fans · \(Units.formatRPM(maxRpm)) max")
-        }
+        // The hero is the fastest fan's speed, so it is not repeated here.
+        parts.append(s.fans.count == 1 ? "1 fan" : "fastest of \(s.fans.count) fans")
 
         return parts.joined(separator: " · ")
     }
 
     // MARK: - Network
+    /// State and link. The speeds are the hero and the address has its own row.
     /// `interface` limits the text to one interface; without it, all of them count.
-    public static func network(sample: NetworkSample?, interface: InterfaceThroughput? = nil, standard: Units.ByteUnitStandard = .si) -> String {
+    public static func network(sample: NetworkSample?, interface: InterfaceThroughput? = nil) -> String {
         guard let s = sample else { return "Network telemetry unavailable" }
-        var parts: [String] = []
-
-        let down = interface?.bytesInPerSec ?? s.totalBytesInPerSec
-        let up = interface?.bytesOutPerSec ?? s.totalBytesOutPerSec
-        let total = down + up
-
-        if total > 500_000 { // > 500 KB/s
-            parts.append("Active")
-        } else {
-            parts.append("Idle")
-        }
-
-        parts.append("↓ \(Units.formatBytes(UInt64(max(0, down)), standard: standard, fractionDigits: 1))/s")
-        parts.append("↑ \(Units.formatBytes(UInt64(max(0, up)), standard: standard, fractionDigits: 1))/s")
-
-        if let ip = interface?.ipv4Address ?? s.localIPv4 {
-            parts.append(ip)
-        }
-
-        return parts.joined(separator: " · ")
+        if s.connectionHealth?.status == .disconnected { return "Offline" }
+        let total = interface.map { $0.bytesInPerSec + $0.bytesOutPerSec } ?? (s.totalBytesInPerSec + s.totalBytesOutPerSec)
+        let state = total > 500_000 ? "Active" : "Idle"
+        return [state, (interface?.type ?? s.primaryType)?.displayName].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - Disk

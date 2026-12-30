@@ -18,6 +18,8 @@ public final class MenuBarController: NSObject {
     public private(set) var currentlyShownButton: NSStatusBarButton?
     /// IDs created by the most recent sync, in creation order. Exposed so tests can verify screen ordering.
     private(set) var lastStatusItemCreationOrder: [String] = []
+    /// Left-to-right order the menu bar is known to have. A stored order that disagrees came from Settings.
+    private var knownBarOrder: [String] = []
     private let orderLogger = Logger(subsystem: "com.istats.app", category: "MenuBarOrder")
     private var statusWindowMoveObserver: NSObjectProtocol?
     private var isOrderCheckPending = false
@@ -195,13 +197,25 @@ public final class MenuBarController: NSObject {
             previousRenderStates.removeValue(forKey: id)
         }
 
-        // 2. Create and configure status items for newly active items
+        // 2. A new order chosen in Settings needs new items, because macOS has no way to move them.
+        // An open panel hangs off its item, so leave the bar alone until it closes.
+        let kept = Set(knownBarOrder).intersection(statusItems.keys)
+        if currentlyShownButton == nil,
+           knownBarOrder.filter(kept.contains) != activeConfigs.map(\.id).filter(kept.contains) {
+            statusItems.values.forEach(NSStatusBar.system.removeStatusItem)
+            statusItems.removeAll()
+            previousRenderStates.removeAll()
+            preferences.startNewMenuBarLayout()
+        }
+
+        // 3. Create and configure status items for newly active items
         // Created last-to-first because the first item created ends up rightmost in the menu bar.
-        // Existing items are never recreated: macOS owns their position, and only Cmd-drag can change it.
         lastStatusItemCreationOrder = []
         for config in activeConfigs.reversed() where statusItems[config.id] == nil {
             lastStatusItemCreationOrder.append(config.id)
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            // Without a name macOS remembers positions by creation number, which shuffles the widgets at launch.
+            item.autosaveName = "iStats.\(preferences.menuBarLayoutGeneration).\(config.id)"
             if let button = item.button {
                 button.target = self
                 button.action = #selector(statusItemClicked(_:))
@@ -211,7 +225,9 @@ public final class MenuBarController: NSObject {
             statusItems[config.id] = item
         }
 
-        // 3. Re-render all active status items
+        knownBarOrder = activeConfigs.map(\.id)
+
+        // 4. Re-render all active status items
         updateAllStatusItems()
 
         // A new item lands wherever macOS puts it, so let the stored order catch up.
@@ -266,6 +282,7 @@ public final class MenuBarController: NSObject {
             return
         }
         let stored = preferences.activeMenuBarItems.map(\.id)
+        knownBarOrder = observed
         guard observed != stored else { return }
         orderLogger.notice("Adopting bar order \(observed.joined(separator: " "), privacy: .public) over \(stored.joined(separator: " "), privacy: .public)")
         preferences.setActiveMenuBarOrder(observed)

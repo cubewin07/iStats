@@ -12,6 +12,11 @@ public struct RawVMStatistics: Sendable, Equatable {
     public let purgeablePages: UInt64
     public let externalPages: UInt64
     public let internalPages: UInt64
+    /// Cumulative pages paged in, paged out, swapped in and swapped out since boot.
+    public let pageins: UInt64
+    public let pageouts: UInt64
+    public let swapins: UInt64
+    public let swapouts: UInt64
 
     public init(
         freePages: UInt64,
@@ -21,7 +26,11 @@ public struct RawVMStatistics: Sendable, Equatable {
         compressedPages: UInt64,
         purgeablePages: UInt64,
         externalPages: UInt64,
-        internalPages: UInt64
+        internalPages: UInt64,
+        pageins: UInt64 = 0,
+        pageouts: UInt64 = 0,
+        swapins: UInt64 = 0,
+        swapouts: UInt64 = 0
     ) {
         self.freePages = freePages
         self.activePages = activePages
@@ -31,6 +40,10 @@ public struct RawVMStatistics: Sendable, Equatable {
         self.purgeablePages = purgeablePages
         self.externalPages = externalPages
         self.internalPages = internalPages
+        self.pageins = pageins
+        self.pageouts = pageouts
+        self.swapins = swapins
+        self.swapouts = swapouts
     }
 }
 
@@ -94,7 +107,11 @@ public struct HostMemoryInfoProvider: MemoryInfoProvider {
             compressedPages: UInt64(vmStats.compressor_page_count),
             purgeablePages: UInt64(vmStats.purgeable_count),
             externalPages: UInt64(vmStats.external_page_count),
-            internalPages: UInt64(vmStats.internal_page_count)
+            internalPages: UInt64(vmStats.internal_page_count),
+            pageins: vmStats.pageins,
+            pageouts: vmStats.pageouts,
+            swapins: vmStats.swapins,
+            swapouts: vmStats.swapouts
         )
 
         return (raw, UInt64(pageSize))
@@ -148,9 +165,16 @@ public final class MemorySampler: Sampler, @unchecked Sendable {
     public let category: MetricCategory = .memory
 
     private let provider: any MemoryInfoProvider
+    private let now: @Sendable () -> Date
+    private let lock = NSLock()
+    private var previous: (stats: RawVMStatistics, time: Date)?
 
-    public init(provider: any MemoryInfoProvider = HostMemoryInfoProvider()) {
+    public init(
+        provider: any MemoryInfoProvider = HostMemoryInfoProvider(),
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.provider = provider
+        self.now = now
     }
 
     /// Samples memory statistics. Runs off the main thread.
@@ -160,12 +184,33 @@ public final class MemorySampler: Sampler, @unchecked Sendable {
         let swap = try provider.swapUsage()
         let pressure = (try? provider.memoryPressure()) ?? .normal
 
+        let time = now()
+        lock.lock()
+        let last = previous
+        previous = (stats, time)
+        lock.unlock()
+
+        // The first reading has nothing to compare against, so its rates stay nil.
+        let rate: ((KeyPath<RawVMStatistics, UInt64>) -> Double)? = last.map { last in
+            { counter in
+                RateMath.bytesPerSecond(
+                    previous: last.stats[keyPath: counter] * pageSize,
+                    current: stats[keyPath: counter] * pageSize,
+                    elapsedSeconds: time.timeIntervalSince(last.time)
+                )
+            }
+        }
+
         return Self.calculateSample(
             stats: stats,
             pageSize: pageSize,
             totalPhysicalMemory: totalRAM,
             swapUsage: swap,
-            pressure: pressure
+            pressure: pressure,
+            pageInBytesPerSec: rate?(\.pageins),
+            pageOutBytesPerSec: rate?(\.pageouts),
+            swapInBytesPerSec: rate?(\.swapins),
+            swapOutBytesPerSec: rate?(\.swapouts)
         )
     }
 
@@ -175,7 +220,11 @@ public final class MemorySampler: Sampler, @unchecked Sendable {
         pageSize: UInt64,
         totalPhysicalMemory: UInt64,
         swapUsage: SwapUsageData,
-        pressure: MemoryPressure
+        pressure: MemoryPressure,
+        pageInBytesPerSec: Double? = nil,
+        pageOutBytesPerSec: Double? = nil,
+        swapInBytesPerSec: Double? = nil,
+        swapOutBytesPerSec: Double? = nil
     ) -> MemorySample {
         let wiredBytes = stats.wirePages * pageSize
         let compressedBytes = stats.compressedPages * pageSize
@@ -212,7 +261,11 @@ public final class MemorySampler: Sampler, @unchecked Sendable {
             active: activeBytes,
             inactive: inactiveBytes,
             swapTotal: swapUsage.totalBytes,
-            swapFree: swapUsage.freeBytes
+            swapFree: swapUsage.freeBytes,
+            pageInBytesPerSec: pageInBytesPerSec,
+            pageOutBytesPerSec: pageOutBytesPerSec,
+            swapInBytesPerSec: swapInBytesPerSec,
+            swapOutBytesPerSec: swapOutBytesPerSec
         )
     }
 }

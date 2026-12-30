@@ -82,6 +82,8 @@ public struct ClusterStrip: View {
                         // Micro index label
                         Text("\(bar.index)")
                             .font(Instrument.Typography.micro)
+                            .fixedSize()
+                            .frame(width: barWidth)
                             .foregroundColor(isHovered ? .primary : .secondary)
                     }
                     .contentShape(Rectangle())

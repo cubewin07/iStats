@@ -675,7 +675,7 @@ final class MenuBarControllerInteractionTests: XCTestCase {
         XCTAssertEqual(controller.lastStatusItemCreationOrder, [net.id, mem.id, cpu.id])
     }
 
-    func testChangingStoredOrderNeverRecreatesItemsOrMovesOpenPopover() {
+    func testChangingStoredOrderNeverMovesOpenPopover() {
         let (defaults, prefs, _, controller, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, controller: controller, suiteName: suiteName) }
 
@@ -694,6 +694,29 @@ final class MenuBarControllerInteractionTests: XCTestCase {
         XCTAssertEqual(controller.lastStatusItemCreationOrder, [])
         XCTAssertTrue(controller.statusItems[cpu.id]?.button === cpuButton)
         XCTAssertTrue(controller.currentlyShownButton === cpuButton)
+    }
+
+    func testNewOrderFromSettingsRecreatesItemsUnderNewNames() {
+        let (defaults, prefs, _, controller, suiteName) = makeContext()
+        defer { cleanup(defaults: defaults, controller: controller, suiteName: suiteName) }
+
+        let cpu = MenuBarItemConfig(category: .cpu, style: .gauge)
+        let mem = MenuBarItemConfig(category: .memory, style: .bar)
+        let net = MenuBarItemConfig(category: .network, style: .throughput)
+        prefs.menuBarItems = [cpu, mem, net]
+        controller.syncStatusItems()
+        let before = controller.statusItems[cpu.id]?.autosaveName
+        XCTAssertTrue(before?.hasSuffix(cpu.id) ?? false, "Each item is named after its widget")
+
+        prefs.menuBarItems = [net, cpu, mem]
+        controller.syncStatusItems()
+        XCTAssertEqual(controller.lastStatusItemCreationOrder, [mem.id, cpu.id, net.id])
+        XCTAssertNotEqual(controller.statusItems[cpu.id]?.autosaveName, before)
+
+        let button = controller.statusItems[cpu.id]?.button
+        controller.syncStatusItems()
+        XCTAssertEqual(controller.lastStatusItemCreationOrder, [], "The same order must not recreate anything")
+        XCTAssertTrue(controller.statusItems[cpu.id]?.button === button)
     }
 
     func testReEnablingCategoryOnlyCreatesThatItem() {

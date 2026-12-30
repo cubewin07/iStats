@@ -7,8 +7,8 @@ public extension MenuBarAppearance {
     var displayName: String {
         switch self {
         case .monochrome: return "Monochrome"
-        case .statusTint: return "Status Tint"
-        case .categoryColor: return "Category Color"
+        case .statusTint: return "Color When Needed"
+        case .categoryColor: return "Full Color"
         }
     }
 
@@ -16,11 +16,11 @@ public extension MenuBarAppearance {
     var summary: String {
         switch self {
         case .monochrome:
-            return "Always matches the macOS menu bar as monochrome templates."
+            return "Matches the menu bar text."
         case .statusTint:
-            return "Monochrome until a metric reaches warning or critical levels."
+            return "Matches the menu bar text, then turns amber or red when a value needs attention."
         case .categoryColor:
-            return "Uses each category's accent palette continuously."
+            return "Every widget keeps its own color."
         }
     }
 }
@@ -219,63 +219,65 @@ public enum WidgetCatalog {
         case .cpu:
             let cpuSeries: [Double] = [42, 28, 14, 34, 48, 52, 38, 42]
             return [
-                WidgetCatalogEntry(category: .cpu, style: .text, title: MetricDisplayStyle.text.displayName(for: .cpu), summary: "Total CPU utilization percentage.", sampleValues: cpuSeries),
-                WidgetCatalogEntry(category: .cpu, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .cpu), summary: "Ring gauge showing user and system load.", sampleValues: cpuSeries),
-                WidgetCatalogEntry(category: .cpu, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .cpu), summary: "Dual bar for efficiency and performance clusters.", sampleValues: cpuSeries),
-                WidgetCatalogEntry(category: .cpu, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .cpu), summary: "Live sparkline of user and system CPU load.", sampleValues: cpuSeries)
+                WidgetCatalogEntry(category: .cpu, style: .text, title: MetricDisplayStyle.text.displayName(for: .cpu), summary: "Total CPU use.", sampleValues: cpuSeries),
+                WidgetCatalogEntry(category: .cpu, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .cpu), summary: "Apps and macOS as two arcs.", sampleValues: cpuSeries),
+                WidgetCatalogEntry(category: .cpu, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .cpu), summary: "Efficiency and performance cores.", sampleValues: cpuSeries),
+                WidgetCatalogEntry(category: .cpu, style: .cells, title: MetricDisplayStyle.cells.displayName(for: .cpu), summary: "One column for every core.", sampleValues: cpuSeries),
+                WidgetCatalogEntry(category: .cpu, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .cpu), summary: "CPU use over time.", sampleValues: cpuSeries)
             ]
 
         case .memory:
             let memSeries: [Double] = [62, 58, 60, 61, 63, 62, 64, 62]
             return [
-                WidgetCatalogEntry(category: .memory, style: .text, title: MetricDisplayStyle.text.displayName(for: .memory), summary: "Percentage of physical RAM currently in use.", sampleValues: memSeries),
-                WidgetCatalogEntry(category: .memory, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .memory), summary: "Ring gauge tracking memory usage and pressure.", sampleValues: memSeries),
-                WidgetCatalogEntry(category: .memory, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .memory), summary: "Stacked capsule of App, Wired, and Compressed RAM.", sampleValues: memSeries),
-                WidgetCatalogEntry(category: .memory, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .memory), summary: "Recent RAM utilization history sparkline.", sampleValues: memSeries)
+                WidgetCatalogEntry(category: .memory, style: .text, title: MetricDisplayStyle.text.displayName(for: .memory), summary: "Share of memory in use.", sampleValues: memSeries),
+                WidgetCatalogEntry(category: .memory, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .memory), summary: "Share of memory in use.", sampleValues: memSeries),
+                WidgetCatalogEntry(category: .memory, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .memory), summary: "App, wired and compressed.", sampleValues: memSeries),
+                WidgetCatalogEntry(category: .memory, style: .cells, title: MetricDisplayStyle.cells.displayName(for: .memory), summary: "A grid that fills up.", sampleValues: memSeries),
+                WidgetCatalogEntry(category: .memory, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .memory), summary: "Memory use over time.", sampleValues: memSeries)
             ]
 
         case .gpu:
             let gpuSeries: [Double] = [36, 22, 28, 44, 52, 40, 32, 36]
             return [
-                WidgetCatalogEntry(category: .gpu, style: .text, title: MetricDisplayStyle.text.displayName(for: .gpu), summary: "Current GPU utilization percentage.", sampleValues: gpuSeries),
-                WidgetCatalogEntry(category: .gpu, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .gpu), summary: "Compact ring showing active GPU load.", sampleValues: gpuSeries),
-                WidgetCatalogEntry(category: .gpu, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .gpu), summary: "Vertical capsule bar for GPU load.", sampleValues: gpuSeries),
-                WidgetCatalogEntry(category: .gpu, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .gpu), summary: "Sparkline chart of recent GPU utilization.", sampleValues: gpuSeries)
+                WidgetCatalogEntry(category: .gpu, style: .text, title: MetricDisplayStyle.text.displayName(for: .gpu), summary: "Total GPU use.", sampleValues: gpuSeries),
+                WidgetCatalogEntry(category: .gpu, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .gpu), summary: "GPU use as a ring.", sampleValues: gpuSeries),
+                WidgetCatalogEntry(category: .gpu, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .gpu), summary: "GPU use as a bar.", sampleValues: gpuSeries),
+                WidgetCatalogEntry(category: .gpu, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .gpu), summary: "GPU use over time.", sampleValues: gpuSeries)
             ]
 
         case .thermal:
             let thermalSeries: [Double] = [58, 52, 54, 56, 60, 62, 59, 58]
             return [
-                WidgetCatalogEntry(category: .thermal, style: .text, title: MetricDisplayStyle.text.displayName(for: .thermal), summary: "Numeric reading for Peak, CPU, GPU, RAM, SSD, or Battery sensor.", sampleValues: thermalSeries),
-                WidgetCatalogEntry(category: .thermal, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .thermal), summary: "Thermometer glyph paired with live temperature.", sampleValues: thermalSeries),
-                WidgetCatalogEntry(category: .thermal, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .thermal), summary: "Peak temperature trend sparkline.", sampleValues: thermalSeries)
+                WidgetCatalogEntry(category: .thermal, style: .text, title: MetricDisplayStyle.text.displayName(for: .thermal), summary: "The sensor you choose.", sampleValues: thermalSeries),
+                WidgetCatalogEntry(category: .thermal, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .thermal), summary: "Thermometer and number.", sampleValues: thermalSeries),
+                WidgetCatalogEntry(category: .thermal, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .thermal), summary: "Hottest sensor over time.", sampleValues: thermalSeries)
             ]
 
         case .fan:
             let fanSeries: [Double] = [2400, 2600, 2100, 2250, 2400, 2550, 2450, 2400]
             return [
-                WidgetCatalogEntry(category: .fan, style: .text, title: MetricDisplayStyle.text.displayName(for: .fan), summary: "Primary fan speed in RPM.", sampleValues: fanSeries),
-                WidgetCatalogEntry(category: .fan, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .fan), summary: "Fan icon paired with live RPM.", sampleValues: fanSeries),
-                WidgetCatalogEntry(category: .fan, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .fan), summary: "Proportional fan speed capsule bars.", sampleValues: fanSeries),
-                WidgetCatalogEntry(category: .fan, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .fan), summary: "Recent fan speed history sparkline.", sampleValues: fanSeries)
+                WidgetCatalogEntry(category: .fan, style: .text, title: MetricDisplayStyle.text.displayName(for: .fan), summary: "Fastest fan.", sampleValues: fanSeries),
+                WidgetCatalogEntry(category: .fan, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .fan), summary: "Fan symbol and speed.", sampleValues: fanSeries),
+                WidgetCatalogEntry(category: .fan, style: .bar, title: MetricDisplayStyle.bar.displayName(for: .fan), summary: "How hard each fan works.", sampleValues: fanSeries),
+                WidgetCatalogEntry(category: .fan, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .fan), summary: "Fan speed over time.", sampleValues: fanSeries)
             ]
 
         case .network:
             let netSeries: [Double] = [2_400_000, 480_000, 1_100_000, 3_200_000, 2_800_000, 1_900_000, 2_400_000]
             return [
-                WidgetCatalogEntry(category: .network, style: .throughput, title: MetricDisplayStyle.throughput.displayName(for: .network), summary: "Live upload and download throughput rates.", sampleValues: netSeries),
-                WidgetCatalogEntry(category: .network, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .network), summary: "Mirrored duplex download and upload history graph.", sampleValues: netSeries),
-                WidgetCatalogEntry(category: .network, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .network), summary: "Compact download and upload activity arrows.", sampleValues: netSeries)
+                WidgetCatalogEntry(category: .network, style: .throughput, title: MetricDisplayStyle.throughput.displayName(for: .network), summary: "Upload and download speed.", sampleValues: netSeries),
+                WidgetCatalogEntry(category: .network, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .network), summary: "Download above, upload below.", sampleValues: netSeries),
+                WidgetCatalogEntry(category: .network, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .network), summary: "Arrows light up with traffic.", sampleValues: netSeries)
             ]
 
         case .disk:
             let diskSeries: [Double] = [45_000_000, 12_000_000, 22_000_000, 68_000_000, 34_000_000, 45_000_000]
             return [
-                WidgetCatalogEntry(category: .disk, style: .throughput, title: MetricDisplayStyle.throughput.displayName(for: .disk), summary: "Live storage read and write throughput.", sampleValues: diskSeries),
-                WidgetCatalogEntry(category: .disk, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .disk), summary: "Mirrored read and write I/O history graph.", sampleValues: diskSeries),
-                WidgetCatalogEntry(category: .disk, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .disk), summary: "Read and write activity LED indicators.", sampleValues: diskSeries),
-                WidgetCatalogEntry(category: .disk, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .disk), summary: "Ring gauge showing boot volume used space.", sampleValues: diskSeries),
-                WidgetCatalogEntry(category: .disk, style: .text, title: MetricDisplayStyle.text.displayName(for: .disk), summary: "Remaining free capacity on the boot volume.", sampleValues: diskSeries)
+                WidgetCatalogEntry(category: .disk, style: .throughput, title: MetricDisplayStyle.throughput.displayName(for: .disk), summary: "Read and write speed.", sampleValues: diskSeries),
+                WidgetCatalogEntry(category: .disk, style: .sparkline, title: MetricDisplayStyle.sparkline.displayName(for: .disk), summary: "Reads above, writes below.", sampleValues: diskSeries),
+                WidgetCatalogEntry(category: .disk, style: .glyph, title: MetricDisplayStyle.glyph.displayName(for: .disk), summary: "Lights up with activity.", sampleValues: diskSeries),
+                WidgetCatalogEntry(category: .disk, style: .gauge, title: MetricDisplayStyle.gauge.displayName(for: .disk), summary: "Used space on your disk.", sampleValues: diskSeries),
+                WidgetCatalogEntry(category: .disk, style: .text, title: MetricDisplayStyle.text.displayName(for: .disk), summary: "Free space on your disk.", sampleValues: diskSeries)
             ]
 
         case .power:
@@ -285,7 +287,7 @@ public enum WidgetCatalog {
                     category: .power,
                     style: .glyph,
                     title: MetricDisplayStyle.glyph.displayName(for: .power, hasBattery: hasBattery),
-                    summary: "Live battery fill glyph with charging and power state badges.",
+                    summary: "Charge inside the battery.",
                     sampleValues: powerSeries,
                     requiresBattery: true
                 ),
@@ -293,7 +295,7 @@ public enum WidgetCatalog {
                     category: .power,
                     style: .text,
                     title: MetricDisplayStyle.text.displayName(for: .power, hasBattery: hasBattery),
-                    summary: hasBattery ? "Battery percentage over time remaining or wattage." : "Live system power draw in watts.",
+                    summary: hasBattery ? "Charge and time left." : "Power use in watts.",
                     sampleValues: powerSeries,
                     requiresBattery: false
                 ),
@@ -301,7 +303,7 @@ public enum WidgetCatalog {
                     category: .power,
                     style: .sparkline,
                     title: MetricDisplayStyle.sparkline.displayName(for: .power, hasBattery: hasBattery),
-                    summary: "Recent system power draw sparkline in watts.",
+                    summary: "Power use over time.",
                     sampleValues: powerSeries,
                     requiresBattery: false
                 )

@@ -189,7 +189,7 @@ public struct NetworkPanel: View {
         let downParts = Units.rateComponents(downBytes, unit: unit, standard: std)
         let upParts = Units.rateComponents(upBytes, unit: unit, standard: std)
 
-        let headline = PanelHeadline.network(sample: currentSample, interface: chosen, standard: std)
+        let headline = PanelHeadline.network(sample: currentSample, interface: chosen)
 
         let refDate = latest?.timestamp ?? Date()
         // The chart and the insight follow the same source as the rates above.
@@ -357,6 +357,18 @@ public struct NetworkPanel: View {
                     Spacer()
                 }
 
+                // Latency, once the connection check has an answer
+                if let latency = health.latencyMs, health.status != .disconnected {
+                    MetricRow(
+                        label: "Latency",
+                        valueText: health.packetLossPercent >= 1
+                            ? String(format: "%.0f ms · %.0f%% loss", latency, health.packetLossPercent)
+                            : String(format: "%.0f ms", latency),
+                        glossaryKey: .latency,
+                        showHairline: true
+                    )
+                }
+
                 // Local IPv4 (copyable hairline row)
                 if let ip = ipAddress {
                     MetricRow(
@@ -374,7 +386,7 @@ public struct NetworkPanel: View {
                 // Bottom split row: Session Download (↓ Total) & Session Upload (↑ Total)
                 HStack(spacing: Instrument.Space.m) {
                     sessionTotalCell(
-                        label: "↓ Total",
+                        label: "Downloaded",
                         bytesText: Units.formatBytes(totalDown, standard: standard),
                         color: CategoryPalette.tint(for: .network)
                     )
@@ -384,7 +396,7 @@ public struct NetworkPanel: View {
                         .frame(width: 0.5, height: 28)
 
                     sessionTotalCell(
-                        label: "↑ Total",
+                        label: "Uploaded",
                         bytesText: Units.formatBytes(totalUp, standard: standard),
                         color: CategoryPalette.Series.networkUpload
                     )
@@ -582,7 +594,7 @@ public struct NetworkPanel: View {
         ].compactMap { $0 }
 
         if !rows.isEmpty {
-            Section("Wi-Fi Radio Telemetry") {
+            Section("Wi-Fi Signal") {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
                         MetricRow(

@@ -176,7 +176,8 @@ public struct CPUPanel: View {
             points: dualPoints,
             primaryColor: CategoryPalette.tint(for: .cpu),
             secondaryColor: CategoryPalette.Series.cpuSystem,
-            fixedMax: 100.0
+            // A quiet minute uses half the scale, so the graph is not mostly empty space.
+            fixedMax: (combined.max() ?? 0) < 45 ? 50.0 : 100.0
         )
         return PanelGlance(
             value: usage,
@@ -227,8 +228,7 @@ public struct CPUPanel: View {
         let processSample = coordinator.latestProcesses?.value
         TopConsumersModule(
             criterion: .cpu,
-            processes: processSample?.topCPU ?? [],
-            skippedCount: processSample?.skippedCount ?? 0,
+            processes: processSample?.topCPU,
             sparklines: coordinator.processCPUHistory,
             standard: preferences.byteUnitStandard
         )
@@ -247,10 +247,6 @@ public struct CPUPanel: View {
                 if let info = hoveredCoreInfo {
                     Text(info)
                         .font(Instrument.Typography.micro.monospacedDigit())
-                        .foregroundColor(.secondary)
-                } else if let freq = sample.frequencyHz, freq > 0 {
-                    Text(Units.formatFrequencyHz(freq))
-                        .font(Instrument.Typography.micro)
                         .foregroundColor(.secondary)
                 }
             }

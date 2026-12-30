@@ -16,7 +16,7 @@ public enum WidgetFamily: String, Sendable, CaseIterable {
 public enum WidgetLayout: String, Sendable, CaseIterable {
     case labelValue
     case twoLine, singleLine, dualCapsule
-    case singleCapsule, memoryAllocation
+    case singleCapsule, memoryAllocation, coreColumns, memoryCells
     case ring, cpuRing
     case sparkline, cpuSparkline, duplexGraph
     case thermometer, fanGlyph, battery, arrows, leds
@@ -25,7 +25,7 @@ public enum WidgetLayout: String, Sendable, CaseIterable {
         switch self {
         case .labelValue: return .value
         case .twoLine, .singleLine, .dualCapsule: return .dual
-        case .singleCapsule, .memoryAllocation: return .bar
+        case .singleCapsule, .memoryAllocation, .coreColumns, .memoryCells: return .bar
         case .ring, .cpuRing: return .ring
         case .sparkline, .cpuSparkline, .duplexGraph: return .graph
         case .thermometer, .fanGlyph, .battery, .arrows, .leds: return .glyph
@@ -68,7 +68,7 @@ public enum WidgetWidthClass: String, Hashable, Sendable {
     case graph            // 36 pt bare, 50 pt labeled
     case thermometer      // 42 pt minimum, grows for the worst-case string only
     case fanGlyph         // 44 pt
-    case battery          // 25 pt
+    case battery          // 28 pt
     case arrows           // 18 pt
     case leds             // 20 pt
 
@@ -85,7 +85,7 @@ public enum WidgetWidthClass: String, Hashable, Sendable {
         case .graph: return 36
         case .thermometer: return 42
         case .fanGlyph: return 44
-        case .battery: return 25
+        case .battery: return 28
         case .arrows: return 18
         case .leds: return 20
         }
@@ -139,7 +139,8 @@ public struct WidgetSeries: Hashable, Sendable {
     /// y-axis maximum for the primary series.
     public var primaryMax: Double {
         guard let peak = primary.max() else { return emptyMax }
-        return max(peak, scaleFloor)
+        // Headroom above the floor, so a steady value never fills the whole graph.
+        return peak <= scaleFloor ? scaleFloor : peak * 1.25
     }
 
     public static func == (lhs: WidgetSeries, rhs: WidgetSeries) -> Bool {
@@ -386,6 +387,19 @@ public struct WidgetModel: Hashable, Sendable {
         }
     }
 
+    /// Most columns that stay readable in a 36 pt canvas. Macs with more cores share columns.
+    static let maxCoreColumns = 16
+
+    /// Load per column in steps of 10%: finer steps are invisible at 16 pt and would redraw for nothing.
+    static func coreColumns(_ perCore: [Double]) -> [Int] {
+        guard !perCore.isEmpty else { return [] }
+        let size = (perCore.count + maxCoreColumns - 1) / maxCoreColumns
+        return stride(from: 0, to: perCore.count, by: size).map { start in
+            let group = perCore[start..<min(start + size, perCore.count)]
+            return Int((Double(quantize(group.reduce(0, +) / Double(group.count))) / 10).rounded()) * 10
+        }
+    }
+
     // MARK: Factory
 
     public static func make(
@@ -427,6 +441,10 @@ public struct WidgetModel: Hashable, Sendable {
                 }
                 m.fractions = [quantize(a), quantize(b)]
                 m.flags = [hybrid]
+            case .cells:
+                m.layout = .coreColumns; m.widthClass = .graph; m.label = lbl("CPU")
+                m.fractions = coreColumns(cpu?.perCore ?? [])
+                if let e = cpu?.efficiencyCoreCount, e > 0, let cores = cpu?.perCore.count, cores <= maxCoreColumns { m.numbers = [e] }
             case .sparkline:
                 let ser = s.series
                 m.series = ser; m.widthClass = .graph; m.label = lbl("CPU")
@@ -440,13 +458,13 @@ public struct WidgetModel: Hashable, Sendable {
         case .memory:
             let mem = s.memory
             let ratio = (mem != nil && mem!.total > 0) ? Double(mem!.used) / Double(mem!.total) * 100.0 : 0.0
-            m.status = StatusThresholds.memory(pressure: mem?.pressure ?? .normal, swapUsedBytes: mem?.swapUsed ?? 0)
+            m.status = StatusThresholds.memory(pressure: mem?.pressure ?? .normal)
             m.colorRole = resolvedColorRole(appearance: o.appearance, status: m.status)
             switch config.style {
             case .gauge, .glyph:
                 m.layout = .ring; m.widthClass = .ring; m.label = lbl("MEM")
                 m.fractions = [quantize(ratio)]
-            case .bar:
+            case .bar, .cells:
                 m.layout = .memoryAllocation; m.widthClass = .singleCapsule; m.label = "RAM"
                 if let mem, mem.total > 0 {
                     let total = Double(mem.total)
@@ -456,6 +474,9 @@ public struct WidgetModel: Hashable, Sendable {
                 } else {
                     m.fractions = [quantize(ratio), 0, 0, 0]
                     m.flags = [false]
+                }
+                if config.style == .cells {
+                    m.layout = .memoryCells; m.widthClass = .graph; m.label = lbl("RAM")
                 }
             case .sparkline:
                 m.layout = .sparkline; m.widthClass = .graph; m.label = lbl("MEM"); m.series = s.series

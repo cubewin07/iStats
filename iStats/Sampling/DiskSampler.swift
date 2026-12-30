@@ -25,11 +25,19 @@ public protocol DiskInfoProvider: Sendable {
 
     /// Returns aggregate raw disk I/O counters, or nil if unavailable.
     func diskIOCounters() throws -> RawDiskIOCounters?
+    /// SSD wear, or nil where the drive does not report it.
+    func health() -> DiskHealth?
+}
+
+public extension DiskInfoProvider {
+    func health() -> DiskHealth? { nil }
 }
 
 /// Darwin `getfsstat` and IOKit `IOBlockStorageDriver` implementation of `DiskInfoProvider`.
 public struct HostDiskInfoProvider: DiskInfoProvider {
     public init() {}
+
+    public func health() -> DiskHealth? { SSDHealthReader.read() }
 
     public func mountedVolumes() throws -> [VolumeCapacity] {
         let count = getfsstat(nil, 0, MNT_NOWAIT)
@@ -186,6 +194,9 @@ public final class DiskSampler: Sampler, @unchecked Sendable {
     private let provider: any DiskInfoProvider
     private let lock = NSLock()
     private var previousIOState: DiskIOState?
+    private var cachedHealth: (value: DiskHealth?, readAt: Date)?
+    /// Wear changes over weeks, so the SMART log is read rarely.
+    private static let healthInterval: TimeInterval = 600
 
     public init(provider: any DiskInfoProvider = HostDiskInfoProvider()) {
         self.provider = provider
@@ -211,9 +222,13 @@ public final class DiskSampler: Sampler, @unchecked Sendable {
             currentTimestamp: currentTimestamp
         )
         self.previousIOState = newPrev
+        if cachedHealth.map({ currentTimestamp.timeIntervalSince($0.readAt) >= Self.healthInterval }) ?? true {
+            cachedHealth = (provider.health(), currentTimestamp)
+        }
+        let health = cachedHealth?.value
         lock.unlock()
 
-        return DiskSample(volumes: volumes, io: diskIO)
+        return DiskSample(volumes: volumes, io: diskIO, health: health)
     }
 
     /// Pure calculation function deriving throughput rates from I/O counter snapshots.
