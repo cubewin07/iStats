@@ -22,9 +22,13 @@ public enum MachineFamily: String, Sendable, Equatable, Codable, CaseIterable {
     }
 
     /// The family to draw: an unknown Mac with a battery is a laptop, one without is drawn as a mini.
+    /// A Mac Pro has no drawing of its own and borrows the Mac Studio's, but keeps its own name.
     public func drawn(hasBattery: Bool) -> MachineFamily {
-        guard self == .unknown else { return self }
-        return hasBattery ? .macBookPro : .macMini
+        switch self {
+        case .unknown: return hasBattery ? .macBookPro : .macMini
+        case .macPro: return .macStudio
+        default: return self
+        }
     }
 }
 
