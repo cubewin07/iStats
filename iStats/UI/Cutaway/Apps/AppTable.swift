@@ -71,7 +71,7 @@ struct AppTable: View {
             footnote
         }
         // Old readings lose most of their colour (`pauseInit` in `part5.js`).
-        .saturation(moment == .paused ? 0.3 : 1)
+        .saturation(moment == .paused ? CutawayPalette.pausedCardSaturation : 1)
         .background(WindowSight { feed.setSeen($0) })
         .onAppear {
             coordinator.startProcessDemand()
@@ -92,7 +92,10 @@ struct AppTable: View {
             TextField("", text: $query)
                 // The field draws its own prompt in the colour of its text.
                 .background(alignment: .leading) {
-                    if query.isEmpty { Text("Find an app").cutaway(Cutaway.Typography.body).fixedSize().accessibilityHidden(true) }
+                    if query.isEmpty {
+                        Text("Find an app").cutaway(Cutaway.Typography.body).foregroundStyle(colors.controlText).fixedSize()
+                            .accessibilityHidden(true)
+                    }
                 }
                 .textFieldStyle(.plain).font(Cutaway.Typography.body.font).foregroundStyle(colors.text).focused($isSearching)
                 // Esc clears the field first and then leaves it. The next one closes the panel.

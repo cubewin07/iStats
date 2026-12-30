@@ -487,9 +487,9 @@ private struct AppReadingRow: View {
         let text = value.map { AppText.value($0, of: reading, standard: standard) } ?? "—"
         HStack(spacing: 12) {
             Text(title).cutaway(Cutaway.Typography.body).foregroundStyle(labelColor).frame(width: 62, alignment: .leading)
-            AppTraceLine(trace: trace)
-                .stroke(Cutaway.colors(for: Self.panel(of: reading)).accent, style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
-                .frame(height: 20)
+            MinuteArea(
+                destination: Self.panel(of: reading), size: Self.lineSize, points: trace.points,
+                longestGap: SmoothCurve.longestGap(interval: trace.interval), style: .appLine, end: trace.end, seconds: trace.end - trace.start)
             Text(text).cutaway(Cutaway.Typography.appValue).lineLimit(1).minimumScaleFactor(0.85).frame(width: 70, alignment: .trailing)
         }
         .frame(height: 31)
@@ -498,6 +498,9 @@ private struct AppReadingRow: View {
         .accessibilityLabel(title)
         .accessibilityValue(value == nil ? "no reading" : text)
     }
+
+    /// What the name, the number and the gaps leave of the card.
+    private static let lineSize = CGSize(width: 224, height: 20)
 
     /// Each reading has the colour of its own panel.
     private static func panel(of reading: AppReading) -> PanelDestination {
@@ -508,28 +511,5 @@ private struct AppReadingRow: View {
         case .disk: return .category(.disk)
         case .processorPower: return .category(.power)
         }
-    }
-}
-
-private struct AppTraceLine: Shape {
-    let trace: AppTrace
-
-    func path(in rect: CGRect) -> Path {
-        let top = (trace.points.map(\.value).max() ?? 0) * 1.15, span = trace.end - trace.start
-        var path = Path()
-        guard span > 0 else { return path }
-        // As on the board: 0 lies 1 pt above the lower edge, and the highest reading a little below the upper one.
-        func place(_ point: LiveChartMath.Point2D) -> CGPoint {
-            CGPoint(x: rect.minX + (point.x - trace.start) / span * rect.width,
-                    y: rect.maxY - 1 - (top > 0 ? point.y / top : 0) * (rect.height - 2))
-        }
-        let curve = SmoothCurve(points: trace.points, longestGap: SmoothCurve.longestGap(interval: trace.interval))
-        for run in curve.runs {
-            guard let first = run.points.first else { continue }
-            path.move(to: place(.init(x: first.timestamp, y: first.value)))
-            if run.segments.isEmpty { path.addLine(to: place(.init(x: first.timestamp, y: first.value))) }
-            for part in run.segments { path.addCurve(to: place(part.end), control1: place(part.control1), control2: place(part.control2)) }
-        }
-        return path
     }
 }

@@ -376,6 +376,7 @@ final class CutawayAppTests: XCTestCase {
     }
 
     func testTextOfTheCardHasEnoughContrast() {
+        XCTAssertTrue(Cutaway.Typography.ofAppCard.allSatisfy { $0.size >= 11 })
         for isDark in [false, true] {
             for destination in CutawayShellTests.everywhere {
                 let skin = CutawayPalette.Skin(for: destination, dark: isDark), warning = CutawayPalette.AlertStrip(dark: isDark)
