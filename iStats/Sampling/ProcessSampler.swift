@@ -8,14 +8,27 @@ import iStatsCore
 /// Runs on the background queue only when demand is active; skips unprivileged processes silently.
 public final class ProcessSampler: @unchecked Sendable {
     private var previousRecords: [Int32: ProcessCPURecord] = [:]
-    /// Name and containing app per process. Resolving a path is the slow part and it never changes.
-    private var owners: [pid_t: Owner] = [:]
+    /// What never changes about each process. Resolving a path is the slow part.
+    private var identities: [pid_t: Identity] = [:]
+    /// Name and bundle details per app path, shared by the app's processes.
+    private var bundles: [String: BundleInfo] = [:]
     private let lock = NSLock()
 
-    private struct Owner {
+    private struct Identity {
         let startTime: UInt64
+        let startDate: Date?
         let name: String
+        let processName: String
         let appPath: String?
+        let bundleID: String?
+        let isMainProcess: Bool
+        let owner: AppUsage.Owner
+    }
+
+    private struct BundleInfo {
+        let name: String
+        let bundleID: String?
+        let executableName: String?
     }
 
     private static let timebaseInfo: mach_timebase_info_data_t = {
@@ -71,10 +84,10 @@ public final class ProcessSampler: @unchecked Sendable {
             }
 
             if res == 0 {
-                let owner = owner(of: pid, startTime: rusage.ri_proc_start_abstime)
+                let identity = identity(of: pid, startTime: rusage.ri_proc_start_abstime)
                 let appInfo = effectiveAppMap[pid]
-                let name = owner.appPath == nil ? (appInfo?.name ?? owner.name) : owner.name
-                let bundleID = appInfo?.bundleID
+                let name = identity.appPath == nil ? (appInfo?.name ?? identity.name) : identity.name
+                let bundleID = identity.bundleID ?? appInfo?.bundleID
 
                 let totalTicks = rusage.ri_user_time &+ rusage.ri_system_time
                 // Convert 24 MHz Mach ticks to nanoseconds via mach_timebase_info
@@ -88,11 +101,17 @@ public final class ProcessSampler: @unchecked Sendable {
                         bundleID: bundleID,
                         totalCpuTimeNs: totalCpuNs,
                         physicalFootprintBytes: memBytes,
-                        diskBytes: rusage.ri_diskio_bytesread &+ rusage.ri_diskio_byteswritten,
+                        diskReadBytes: rusage.ri_diskio_bytesread,
+                        diskWriteBytes: rusage.ri_diskio_byteswritten,
                         energyNanojoules: rusage.ri_energy_nj,
                         timestamp: now,
                         gpuTimeNs: gpuTimes[pid] ?? 0,
-                        appPath: owner.appPath
+                        appPath: identity.appPath,
+                        processName: identity.processName,
+                        startTime: identity.startTime,
+                        startDate: identity.startDate,
+                        owner: identity.owner,
+                        isMainProcess: identity.isMainProcess
                     )
                 )
             } else {
@@ -101,7 +120,9 @@ public final class ProcessSampler: @unchecked Sendable {
         }
 
         let alive = Set(pids.prefix(count))
-        owners = owners.filter { alive.contains($0.key) }
+        identities = identities.filter { alive.contains($0.key) }
+        let openApps = Set(identities.values.compactMap(\.appPath))
+        bundles = bundles.filter { openApps.contains($0.key) }
 
         let (sample, newRecords) = ProcessRanking.rankProcesses(
             currentSnapshots: snapshots,
@@ -118,12 +139,14 @@ public final class ProcessSampler: @unchecked Sendable {
             topEnergy: sample.topEnergy,
             sleepBlockers: sleepBlockers(appMap: effectiveAppMap),
             skippedCount: sample.skippedCount,
-            topGPU: sample.topGPU
+            topGPU: sample.topGPU,
+            apps: sample.apps,
+            negligibleAppCount: sample.negligibleAppCount
         )
     }
 
-    private func owner(of pid: pid_t, startTime: UInt64) -> Owner {
-        if let known = owners[pid], known.startTime == startTime { return known }
+    private func identity(of pid: pid_t, startTime: UInt64) -> Identity {
+        if let known = identities[pid], known.startTime == startTime { return known }
 
         let path = Self.executablePath(of: pid)
         var appPath = path.flatMap(ProcessRanking.outermostApp(inPath:))
@@ -132,16 +155,49 @@ public final class ProcessSampler: @unchecked Sendable {
             appPath = Self.executablePath(of: responsible).flatMap(ProcessRanking.outermostApp(inPath:))
         }
 
-        let name: String
-        if let appPath {
-            let localized = FileManager.default.displayName(atPath: appPath)
-            name = localized.hasSuffix(".app") ? String(localized.dropLast(4)) : localized
-        } else {
-            name = path.map { ($0 as NSString).lastPathComponent } ?? Self.kernelName(pid) ?? "Process \(pid)"
-        }
-        let owner = Owner(startTime: startTime, name: name, appPath: appPath)
-        owners[pid] = owner
-        return owner
+        let processName = path.map { ($0 as NSString).lastPathComponent } ?? Self.kernelName(pid) ?? "Process \(pid)"
+        let bundle = appPath.map(bundleInfo(at:))
+        let account = Self.account(of: pid)
+        let identity = Identity(
+            startTime: startTime,
+            startDate: account?.startDate,
+            name: bundle?.name ?? processName,
+            processName: processName,
+            appPath: appPath,
+            bundleID: bundle?.bundleID,
+            isMainProcess: Self.isMain(path: path, appPath: appPath, executableName: bundle?.executableName),
+            owner: AppUsage.owner(executablePath: path, appPath: appPath, belongsToUser: account?.userID == getuid())
+        )
+        identities[pid] = identity
+        return identity
+    }
+
+    private func bundleInfo(at appPath: String) -> BundleInfo {
+        if let known = bundles[appPath] { return known }
+        let localized = FileManager.default.displayName(atPath: appPath)
+        // Reads Info.plist without keeping a Bundle in memory for every app.
+        let plist = CFBundleCopyInfoDictionaryInDirectory(URL(fileURLWithPath: appPath) as CFURL) as? [String: Any]
+        let info = BundleInfo(
+            name: localized.hasSuffix(".app") ? String(localized.dropLast(4)) : localized,
+            bundleID: plist?[kCFBundleIdentifierKey as String] as? String,
+            executableName: plist?[kCFBundleExecutableKey as String] as? String
+        )
+        bundles[appPath] = info
+        return info
+    }
+
+    private static func isMain(path: String?, appPath: String?, executableName: String?) -> Bool {
+        guard let path, let appPath, let executableName else { return false }
+        return path == "\(appPath)/Contents/MacOS/\(executableName)"
+    }
+
+    /// Start date and user. `ri_proc_start_abstime` cannot give the date, because that clock stops during sleep.
+    private static func account(of pid: pid_t) -> (startDate: Date, userID: uid_t)? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        let seconds = Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000
+        return (Date(timeIntervalSince1970: seconds), info.pbi_uid)
     }
 
     private static func executablePath(of pid: pid_t) -> String? {
@@ -188,7 +244,7 @@ public final class ProcessSampler: @unchecked Sendable {
                 return (kind, assertion[kIOPMAssertionNameKey] as? String ?? type)
             }.min { $0.kind < $1.kind }
             guard let held else { continue }
-            result.append(SleepBlocker(pid: pid, name: owners[pid]?.name ?? appMap[pid]?.name ?? Self.kernelName(pid) ?? "Process \(pid)", reason: held.reason, kind: held.kind))
+            result.append(SleepBlocker(pid: pid, name: identities[pid]?.name ?? appMap[pid]?.name ?? Self.kernelName(pid) ?? "Process \(pid)", reason: held.reason, kind: held.kind))
         }
         return result.sorted { ($0.kind, $0.name) < ($1.kind, $1.name) }
     }

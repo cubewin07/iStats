@@ -30,6 +30,26 @@ final class ProcessSamplerTests: XCTestCase {
         }
     }
 
+    func testThisProcessIsListedWithItsStartAndAsTheUsers() throws {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let sampler = ProcessSampler()
+        _ = sampler.sample(appMap: [:])
+        usleep(100_000)
+        let sample = sampler.sample(appMap: [:])
+
+        let app = try XCTUnwrap(sample.apps.first { $0.parts.contains { $0.pid == pid } })
+        let part = try XCTUnwrap(app.parts.first { $0.pid == pid })
+        let start = try XCTUnwrap(part.startDate)
+        XCTAssertLessThan(start, Date())
+        XCTAssertGreaterThan(start, Date(timeIntervalSinceNow: -3600), "Tests do not run for an hour")
+        XCTAssertNotNil(app.startDate)
+        XCTAssertEqual(app.owner, .user)
+        XCTAssertFalse(part.name.isEmpty)
+
+        XCTAssertEqual(Set(sample.apps.map(\.id)).count, sample.apps.count, "Ids are unique")
+        XCTAssertGreaterThan(sample.apps.count, 5)
+    }
+
     /// App lists refresh every 2 s while a panel that shows one is open.
     func testAppListsCostLittleWhileAPanelIsOpen() {
         let sampler = ProcessSampler()
