@@ -85,16 +85,19 @@ public struct AppStack: Sendable, Equatable {
     public let moments: [Moment]
 
     /// - Parameters:
+    ///   - leadIn: Seconds before the last minute to include as well, so that a line can begin at the edge of its
+    ///     chart. The top three are still those of the minute.
     ///   - totals: What the whole Mac used, in the unit of `reading`. For CPU: usage times the number of cores.
     /// - Returns: Nil if no app was read in this time.
     public static func make(
-        history: AppHistory, reading: AppReading, span: Span, totals: [ChartPoint] = [],
+        history: AppHistory, reading: AppReading, span: Span, leadIn: TimeInterval = 0, totals: [ChartPoint] = [],
         tones: inout AppTones, at date: Date
     ) -> AppStack? {
-        let grid = AppGrid(apps: history.apps, reading: reading, span: span, at: date)
-        guard !grid.moments.isEmpty else { return nil }
+        let grid = AppGrid(apps: history.apps, reading: reading, span: span, leadIn: leadIn, at: date)
+        let start = span == .minute ? date.timeIntervalSince1970 - AppGrid.minuteSeconds : -.infinity
+        guard grid.moments.contains(where: { $0.timestamp > start }) else { return nil }
 
-        let top = grid.busiest(AppTones.count)
+        let top = grid.busiest(AppTones.count, after: start)
         let assigned = tones.assign(top)
         let layers = top
             .compactMap { id in assigned[id].map { Layer(id: id, name: history[id]?.name ?? id, tone: $0) } }
@@ -135,12 +138,12 @@ struct AppGrid {
     /// Oldest first.
     let moments: [Moment]
 
-    init(apps: [AppHistory.App], reading: AppReading, span: AppStack.Span, at date: Date) {
+    init(apps: [AppHistory.App], reading: AppReading, span: AppStack.Span, leadIn: TimeInterval = 0, at date: Date) {
         let end = date.timeIntervalSince1970
         var found: [TimeInterval: Moment] = [:]
         for app in apps {
             let points = span == .minute
-                ? app.recentPoints(at: date).filter { $0.timestamp > end - Self.minuteSeconds }
+                ? app.recentPoints(at: date).filter { $0.timestamp > end - Self.minuteSeconds - leadIn }
                 : app.minutePoints(at: date).filter { $0.timestamp <= end }
             for point in points {
                 let value = reading.value(of: point)
@@ -169,9 +172,9 @@ struct AppGrid {
     }
 
     /// The apps that used the most over the whole time, without those that used nothing.
-    func busiest(_ count: Int) -> [String] {
+    func busiest(_ count: Int, after start: TimeInterval = -.infinity) -> [String] {
         var sums: [String: Double] = [:]
-        for moment in moments {
+        for moment in moments where moment.timestamp > start {
             for (id, value) in moment.values { sums[id, default: 0] += value * moment.seconds }
         }
         return sums.filter { $0.value > 0 }

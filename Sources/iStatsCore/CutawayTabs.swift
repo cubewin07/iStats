@@ -81,6 +81,8 @@ public struct BottomBarReading: Equatable, Sendable {
             category: category, snapshot: reading, history: [], availability: availability, hasBattery: hasBattery, units: units)
         guard tile.hasData else { return "—" }
         switch (category, reading) {
+        // Rounded like the number in the picture.
+        case (.cpu, .cpu(let sample)): return percent(sample.value.totalUsage)
         // A share needs less room than gigabytes, and says more at a glance.
         case (.memory, .memory(let sample)):
             guard sample.value.total > 0 else { return "—" }

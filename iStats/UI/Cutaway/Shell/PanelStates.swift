@@ -127,22 +127,29 @@ struct WaitingCard: View {
     let destination: PanelDestination
 
     var body: some View {
+        PanelCard(destination: destination, title: "Waiting for the first reading") { WaitingShapes(destination: destination) }
+    }
+}
+
+/// A chart and four rows without anything in them.
+struct WaitingShapes: View {
+    let destination: PanelDestination
+
+    var body: some View {
         let track = Cutaway.colors(for: destination).track
-        PanelCard(destination: destination, title: "Waiting for the first reading") {
-            VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 14, style: .circular).fill(track).frame(height: 86).padding(.bottom, 13)
-                ForEach([92, 118, 74, 104] as [CGFloat], id: \.self) { width in
-                    HStack(spacing: 9) {
-                        RoundedRectangle(cornerRadius: 5, style: .circular).fill(track).frame(width: 20, height: 20)
-                        Capsule().fill(track).frame(width: width, height: 12)
-                        Spacer(minLength: 0)
-                        Capsule().fill(track).frame(width: 38, height: 12)
-                    }
-                    .frame(height: 29)
+        VStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 14, style: .circular).fill(track).frame(height: 86).padding(.bottom, 13)
+            ForEach([92, 118, 74, 104] as [CGFloat], id: \.self) { width in
+                HStack(spacing: 9) {
+                    RoundedRectangle(cornerRadius: 5, style: .circular).fill(track).frame(width: 20, height: 20)
+                    Capsule().fill(track).frame(width: width, height: 12)
+                    Spacer(minLength: 0)
+                    Capsule().fill(track).frame(width: 38, height: 12)
                 }
+                .frame(height: 29)
             }
-            .accessibilityHidden(true)
         }
+        .accessibilityHidden(true)
     }
 }
 

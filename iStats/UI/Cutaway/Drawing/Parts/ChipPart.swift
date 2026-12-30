@@ -106,15 +106,19 @@ extension ChipReading {
     }
 
     func detail(ofCore index: Int) -> String {
-        let clock: UInt64?
-        switch layout.group(ofCore: index) {
-        case .efficiency: clock = efficiencyClockHz
-        case .performance: clock = performanceClockHz
-        default: clock = nil
-        }
-        let busy = "\(Self.whole(cores[index].percent))% busy"
-        return clock.map { busy + String(format: " at %.1f GHz", Double($0) / 1e9) } ?? busy
+        "\(Self.whole(cores[index].percent))% busy" + (clock(ofCore: index).map { " at " + $0 } ?? "")
     }
+
+    /// The clock of its cluster, the only one macOS reports.
+    func clock(ofCore index: Int) -> String? {
+        switch layout.group(ofCore: index) {
+        case .efficiency: return efficiencyClockHz.map(Self.clock)
+        case .performance: return performanceClockHz.map(Self.clock)
+        default: return nil
+        }
+    }
+
+    static func clock(_ hertz: UInt64) -> String { String(format: "%.1f GHz", Double(hertz) / 1e9) }
 
     static func whole(_ percent: Double) -> String {
         percent.isFinite ? String(Int(min(max(percent, 0), 100).rounded())) : "—"
@@ -143,8 +147,12 @@ final class ChipFeed: ObservableObject {
         }.store(in: &subscriptions)
         // Used with the next processor reading, so that both change in one drawing.
         coordinator.$latestProcesses.sink { [weak self] in
-            self?.busiest = $0?.value.apps.max { $0.cpuPercent < $1.cpuPercent }.map { ($0.name, $0.cpuPercent) }
+            guard let self else { return }
+            let isFirst = busiest == nil
+            busiest = $0?.value.apps.max { $0.cpuPercent < $1.cpuPercent }.map { ($0.name, $0.cpuPercent) }
                 ?? $0?.value.topCPU.first.map { ($0.name, $0.cpuPercent) }
+            // An opened panel names the app at once. This changes the sentence only, not the picture.
+            if isFirst, busiest != nil { update() }
         }.store(in: &subscriptions)
         if coordinator.latestCPU == nil {
             Task { [weak self] in
@@ -316,6 +324,9 @@ struct ChipPicture: View {
     @Binding var selected: Int
     var cache: PictureCache = .shared
 
+    /// The arrow keys, after a click on a core or with the Tab key.
+    @State private var keys = ChipKeys.Focus()
+
     private let colors = Cutaway.colors(for: ChipArt.destination)
     private var hasReading: Bool { reading != nil && stage.moment != .first }
 
@@ -327,13 +338,14 @@ struct ChipPicture: View {
                 PictureHeadline(
                     stage: stage, number: reading.map { ChipReading.whole($0.totalPercent) }, unit: "%", sentence: reading?.sentence,
                     spokenValue: reading.map { "CPU, \(ChipReading.whole($0.totalPercent)) percent" })
+                    .accessibilitySortPriority(1_000)
                 if stage.showsDrawing {
                     if let reading = shown(layout) {
                         CoreMinutes(reading: reading, selected: selected, isPaused: stage.moment == .paused)
                             .place(pane).accessibilityHidden(true)
                     }
+                    ChipKeys(layout: layout, selected: selected, isOn: shown(layout) != nil, focus: keys) { selected = $0 }.place(pane)
                     cores(layout, shown(layout)).place(pane)
-                    // Last, because VoiceOver reads the parts in this order.
                     if let reading = shown(layout), ChipArt.showsDetail(in: stage) { detail(reading) }
                 }
             }
@@ -354,22 +366,29 @@ struct ChipPicture: View {
 
     private func cores(_ layout: CoreArrangement, _ reading: ChipReading?) -> some View {
         ZStack(alignment: .topLeading) {
+            // In the order in which VoiceOver reads them: the name of a group, its cores, then the next group.
             ForEach(layout.clusters, id: \.group) { cluster in
                 clusterTitle(cluster, layout, reading)
-            }
-            ForEach(0..<layout.coreCount, id: \.self) { index in
-                if let cell = layout.cell(ofCore: index) {
-                    CoreCell(
-                        name: layout.showsLabels ? layout.shortName(ofCore: index) : nil,
-                        fullName: layout.name(ofCore: index),
-                        percent: reading.map { ChipReading.whole($0.cores[index].percent) },
-                        isTall: cell.height > 60, isNarrow: cell.width < 60, isSelected: reading != nil && index == selected
-                    ) { selected = index }
-                    .equatable()
-                    .place(cell.rect)
+                ForEach(cluster.firstCore..<cluster.firstCore + cluster.coreCount, id: \.self) { index in
+                    if let cell = layout.cell(ofCore: index) { self.cell(index, cell, layout, reading) }
                 }
             }
         }
+    }
+
+    private func cell(_ index: Int, _ cell: CellGrid.Cell, _ layout: CoreArrangement, _ reading: ChipReading?) -> some View {
+        CoreCell(
+            name: layout.showsLabels ? layout.shortName(ofCore: index) : nil,
+            fullName: layout.name(ofCore: index),
+            percent: reading.map { ChipReading.whole($0.cores[index].percent) },
+            isTall: cell.height > 60, isNarrow: cell.width < 60, isSelected: reading != nil && index == selected,
+            clock: index == selected ? reading?.clock(ofCore: index) : nil, saysMore: !layout.showsLabels || !ChipArt.showsDetail(in: stage)
+        ) {
+            selected = index
+            keys.take()
+        }
+        .equatable()
+        .place(cell.rect)
     }
 
     private func clusterTitle(_ cluster: CoreArrangement.Cluster, _ layout: CoreArrangement, _ reading: ChipReading?) -> some View {
@@ -426,6 +445,10 @@ private struct CoreCell: View, Equatable {
     let isTall: Bool
     let isNarrow: Bool
     let isSelected: Bool
+    /// Only of the selected core, so that the others stay untouched when it changes.
+    let clock: String?
+    /// Without the line below the picture, or a number in the cell, the pointer gets the words.
+    let saysMore: Bool
     let select: () -> Void
 
     private static let nameColor = Color(nsColor: Cutaway.dynamic(
@@ -433,6 +456,13 @@ private struct CoreCell: View, Equatable {
 
     nonisolated static func == (a: CoreCell, b: CoreCell) -> Bool {
         a.name == b.name && a.fullName == b.fullName && a.percent == b.percent && a.isTall == b.isTall && a.isNarrow == b.isNarrow && a.isSelected == b.isSelected
+            && a.clock == b.clock && a.saysMore == b.saysMore
+    }
+
+    private func words(unit: String) -> String {
+        guard let percent else { return "\(fullName), no reading" }
+        let speed = clock.map { " at \($0)" } ?? ""
+        return "\(fullName), \(percent)\(unit)\(speed)"
     }
 
     var body: some View {
@@ -456,11 +486,75 @@ private struct CoreCell: View, Equatable {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // One stop for the Tab key is enough for all cores; the arrow keys go from one to the next.
+        .focusable(false)
         // Without a number in the cell, pointing at it is enough.
         .onHover { if $0, name == nil { select() } }
-        .help(name == nil ? percent.map { "\(fullName), \($0)%" } ?? "" : "")
-        .accessibilityLabel(percent.map { "\(fullName), \($0) percent" } ?? "\(fullName), no reading")
+        .help(saysMore && percent != nil ? words(unit: "%") : "")
+        .accessibilityLabel(words(unit: " percent"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Takes the arrow keys for the chip. Until it has the focus they belong to the panel, which changes tabs with them.
+struct ChipKeys: NSViewRepresentable {
+    @MainActor
+    final class Focus {
+        fileprivate weak var view: KeyView?
+        /// After a click. The selected cell shows where the keys go, so there is no second ring around it.
+        func take() {
+            guard let view, view.window?.firstResponder !== view else { return }
+            view.focusRingType = .none
+            view.window?.makeFirstResponder(view)
+        }
+    }
+
+    let layout: CoreArrangement
+    let selected: Int
+    let isOn: Bool
+    let focus: Focus
+    let select: (Int) -> Void
+
+    func makeNSView(context: Context) -> KeyView { KeyView() }
+    func updateNSView(_ view: KeyView, context: Context) {
+        focus.view = view
+        view.keys = self
+        view.noteFocusRingMaskChanged()
+    }
+
+    final class KeyView: NSView {
+        var keys: ChipKeys?
+
+        override var isFlipped: Bool { true }
+        override var acceptsFirstResponder: Bool { keys?.isOn == true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        // VoiceOver has the cells themselves.
+        override func isAccessibilityElement() -> Bool { false }
+
+        override func keyDown(with event: NSEvent) {
+            let direction: CoreArrangement.Direction
+            switch event.specialKey {
+            case .leftArrow: direction = .left
+            case .rightArrow: direction = .right
+            case .upArrow: direction = .up
+            case .downArrow: direction = .down
+            default: return super.keyDown(with: event)
+            }
+            guard let keys, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return super.keyDown(with: event) }
+            // At the edge the key does nothing, so that it never changes the tab by surprise.
+            if let next = keys.layout.neighbor(ofCore: keys.selected, toward: direction) { keys.select(next) }
+        }
+
+        override func resignFirstResponder() -> Bool {
+            focusRingType = .default
+            return super.resignFirstResponder()
+        }
+
+        override var focusRingMaskBounds: NSRect { keys?.layout.cell(ofCore: keys?.selected ?? 0)?.rect ?? .zero }
+        override func drawFocusRingMask() {
+            let radius = keys?.layout.cornerRadius ?? 0
+            NSBezierPath(roundedRect: focusRingMaskBounds, xRadius: radius, yRadius: radius).fill()
+        }
     }
 }
 
