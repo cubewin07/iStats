@@ -1,5 +1,5 @@
 """Checks every board, or those named: python3 check.py [A-CPU,A-CPU-Dark]
-Contrast, small and cut-off text on the real pixels, on every tab of the panel, then every button clicked. `python3 check.py shot out.png A-CPU,A-Disk [scale]` takes a picture.
+Contrast, small and cut-off text on the real pixels, on every tab of the panel, then every button clicked. `python3 check.py paused [names]` does the same after a click on pause. `python3 check.py shot out.png A-CPU,A-Disk [scale]` takes a picture.
 Needs Google Chrome, numpy and Pillow. Accepted findings: text dimmed behind the app card, and the 10 px speeds in the sample menu bar."""
 import subprocess,json,re,sys,os,html,shutil,signal,tempfile,threading
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +26,9 @@ OPEN='''<script>addEventListener('load',()=>setTimeout(()=>setState(location.pat
 CLICK='''<script>window.E=[];addEventListener('error',e=>E.push(String(e.message)));const ce=console.error;console.error=(...a)=>{E.push(a.join(' '));ce(...a)};addEventListener('load',()=>setTimeout(()=>{let n=0;const N=document.querySelectorAll('button').length;const seen=new Set();for(let i=0;i<400;i++){const b=[...document.querySelectorAll('button')].find(q=>{const k=(q.getAttribute('aria-label')||'')+q.textContent.trim()+q.getAttribute('title');return !seen.has(k)});if(!b)break;seen.add((b.getAttribute('aria-label')||'')+b.textContent.trim()+b.getAttribute('title'));try{b.click();n++}catch(e){E.push('click '+e)};if(/NaN|undefined|\\{\\{/.test(document.querySelector('x-dc').innerHTML.replaceAll('selected="{{ true }}"','').replace(/data:image\\/png;base64,[A-Za-z0-9+\\/=]+/g,''))){E.push('bad value after '+[...seen].pop());break}}
 const p=document.createElement('pre');p.id='OUT';p.textContent=n+'|'+[...new Set(E)].join(' ; ');document.body.appendChild(p)},200))</script>'''
 HIDE='<style>*{color:transparent!important;animation:none!important}svg text{fill:transparent!important}input::placeholder{color:transparent!important}</style>'
+PAUSE='''<script>addEventListener('load',()=>setTimeout(()=>{if(![...document.querySelectorAll('button')].some(b=>b.textContent==='Resume'))document.querySelector('[aria-label="Pause monitoring"]')?.click()},50))</script>'''
+PAUSED=sys.argv[1:2]==['paused']
+if PAUSED: sys.argv.pop(1);TABS=TABS.replace('[0,1].flatMap','[0].flatMap').replace("n==='Apps'?","n==='-'?")+PAUSE  # the bar is the gap
 serve.INJECT.update(r=lambda b:b+TABS+MEASURE,n=lambda b:b+TABS+OPEN+HIDE,c=lambda b:CLICK+b)
 SRV=serve.server(0);PORT=SRV.server_port  # a free port, so that several checks can run side by side
 threading.Thread(target=SRV.serve_forever,daemon=True).start()

@@ -43,14 +43,14 @@ imac:{w:372,h:252,x:24,y:46,r:18,sg:50,name:'iMac',view:'seen from the front wit
 ${fan(45,190,28,15,3.6)}${fan(327,190,28,15,3.4)}${grille(18,232,55,8)}${grille(300,232,55,8)}<circle cx="186" cy="10" r="2.400" fill="#fff" fill-opacity="${t(.9,.45)}"/>`},
  edge(){return `<path d="M142 246H230L236 268a4 4 0 0 1 -4 5H140a4 4 0 0 1 -4 -5Z" fill="#fff" fill-opacity="${t(.5,.12)}" stroke="#fff" stroke-opacity="${t(.9,.3)}" stroke-width=".8"/>`},
  labels:[['Left speaker',77,70],['Right speaker',295,70]]},
-// Mac mini: a small square with one fan over the chip, power supply on one side, storage on the other
+// Mac mini: a small square. The power supply is a bare board that spans the case, the fan lies in its own layer over it, the chip in front, storage on the right
 mini:{w:276,h:276,x:72,y:46,r:58,
  at:{cpu:[84,152,58,66],gpu:[146,152,50,66],memory:[84,226,112,25],ssd:[210,66,54,92]},
  P:[[138,80,33],[36,110,34],[36,210,28],[240,220,29],[138,10,28],[138,262,29],[20,30,27],[256,30,27],[72,186,35],[214,190,33]],
- draw(){return `${quiet(12,62,40,140,13)}${line('M21 76h22M21 84h22M21 92h22',1.4)}${pipe('M112 140C112 128 118 122 138 122S164 128 164 140',10)}
-${fan(138,78,56,21,5)}${quiet(56,144,148,82,18)}${part(62,152,18,66,7)}`},
+ draw(){return `${part(20,17,236,41,19,t(.3,.1))}${line(Array.from({length:8},(_,i)=>`M${205+i*5} 30v15`).join(''),1.2)}${pipe('M112 140C112 128 118 122 138 122S164 128 164 140',10)}
+<circle cx="138" cy="81" r="60" fill="${t('#B0521A','#000')}" opacity="${t(.2,.4)}" filter="url(#hbl)"/>${fan(138,78,56,21,5)}${quiet(56,144,148,82,18)}${part(62,152,18,66,7)}`},
  edge(){return `${port(64,-1,22,4)}${port(96,-1,18,4)}${port(122,-1,20,4)}${port(152,-1,13,4)}${port(171,-1,13,4)}${port(190,-1,13,4)}${port(92,273,13,4)}${port(112,273,13,4)}${port(170,273,7,4)}`},
- mem:[[62,152,18,66,7]],labels:[['Power supply',32,148]]},
+ mem:[[62,152,18,66,7]],labels:[['Power supply',54,40]]},
 // Mac Studio: two large fans across the back, one wide chip ringed by memory, storage modules in the front corners
 studio:{w:276,h:276,x:72,y:46,r:42,
  at:{cpu:[70,140,54,72],gpu:[128,140,78,72],memory:[90,227,96,25],ssd:[14,226,68,40]},
