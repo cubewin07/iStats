@@ -22,7 +22,7 @@ const glowOf=(k,wide)=>{const [b,p,q,r]=PAL[k][DK?1:0],z=wide?[['70% 62%','8% 24
 const skin=(k,wide)=>{const [L,D,ac,hd]=PAL[k],b=(DK?D:L)[0];return {BG:glowOf(k,wide),BASE:b,ACC:DK?hd:ac,SOLID:ac,INK:t(mix(ac,'#0B0B14',.8),mix(hd,'#ffffff',.93)),SUB:t(mix(ac,'#34343F',.66),mix(hd,'#ffffff',.76)),SSUB:t(mix(ac,'#15151D',.62),mix(hd,'#ffffff',.76)),
  HAIR:t(al(mix(ac,'#0B0B14',.6),.12),'rgba(255,255,255,.12)'),CARD:t('rgba(255,255,255,.62)','rgba(255,255,255,.075)'),SOFTUP:t(`inset 0 0 0 1px rgba(255,255,255,.75), 0 14px 34px -18px ${al(mix(ac,'#0B0B14',.3),.36)}`,'inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.05)'),
  CARDS:t(mix(b,'#ffffff',.72),mix(b,'#ffffff',.12)),SHEET:t(mix(b,'#ffffff',.6),mix(b,'#ffffff',.07)),TRK:t(al(ac,.13),'rgba(255,255,255,.13)'),BTN:t(mix(ac,'#0B0B14',.72),'#ffffff'),BTNFG:t('#ffffff',mix(ac,'#0B0B14',.8)),
- SEL:t('#ffffff','rgba(255,255,255,.08)'),QUIET:t(mix(mix(ac,'#8E8E9E',.66),'#ffffff',.42),mix(hd,b,.6)),TN:t([ac,mix(ac,'#ffffff',.44),mix(ac,'#ffffff',.7)],['#FFFFFF',mix(hd,b,.24),mix(hd,b,.5)]),
+ SEL:t('#ffffff','rgba(255,255,255,.08)'),RSEL:t('#ffffff','rgba(255,255,255,.06)'),QUIET:t(mix(mix(ac,'#8E8E9E',.66),'#ffffff',.42),mix(hd,b,.6)),TN:t([ac,mix(ac,'#ffffff',.44),mix(ac,'#ffffff',.7)],['#FFFFFF',mix(hd,b,.24),mix(hd,b,.5)]),
  ONBG:t(ac,'#ffffff'),ONFG:t('#ffffff',mix(ac,'#0B0B14',.72))}};
 const FONT="system-ui, -apple-system, 'SF Pro Text', sans-serif",ROUND="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif";
 const BR=DK?E.HUE:{cpu:'#7F63FF',memory:'#1CC4AD',gpu:'#F4549F',thermal:'#FF8A4C',fan:'#33A6E4',network:'#4389FF',disk:'#3FC86B',power:'#A6D330'};

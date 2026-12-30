@@ -12,12 +12,17 @@ def size(b): return (1000,740) if 'Settings' in b else (420,788)
 MEASURE='''<script>const measure=()=>{const o=[];const w=document.createTreeWalker(document.body,4);while(w.nextNode()){const n=w.currentNode;if(!n.data.trim()||/SCRIPT|STYLE|OPTION|TITLE/i.test(n.parentElement.tagName))continue;const e=n.parentElement;const r=document.createRange();r.selectNodeContents(n);for(const b of r.getClientRects()){if(b.width<2||b.right>innerWidth+1||b.left<-1||b.bottom>innerHeight||b.top<0){continue}const c=getComputedStyle(e);let op=1;for(let q=e;q&&q.nodeType===1;q=q.parentElement)op*=+getComputedStyle(q).opacity;if(op<.5||c.visibility==='hidden')continue;const m=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);let sc=false;for(let q=e;q;q=q.parentElement){const k=q.getBoundingClientRect(),cs=getComputedStyle(q);if(/hidden|auto|scroll/.test(cs.overflowY)&&(b.top<k.top-1||b.bottom>k.bottom+1)){sc=true}}if(sc){continue}o.push([n.data.trim().slice(0,40),b.left,b.top,b.width,b.height,e.namespaceURI.includes('svg')?c.fill:c.color,parseFloat(c.fontSize),+c.fontWeight])}}
 const ov=[...document.querySelectorAll('span,button,strong,p,div')].filter(e=>e.children.length===0&&e.scrollWidth>e.clientWidth+1&&e.clientWidth>0&&getComputedStyle(e).overflowX==='hidden').map(e=>e.textContent.slice(0,40));
 return {o,ov}};
-addEventListener('load',()=>setTimeout(async()=>{const T=tabs(),s=Math.max(0,T.findIndex(b=>b.getAttribute('aria-pressed')==='true')),out=[[-1,T[s]?.textContent.trim()||'',measure()]];
-for(let i=0;i<T.length;i++)if(i!==s){tabs()[i].click();await new Promise(f=>setTimeout(f,250));out.push([i,tabs()[i].textContent.trim(),measure()])}
+addEventListener('load',()=>setTimeout(async()=>{const T=tabs(),s=Math.max(0,T.findIndex(b=>b.getAttribute('aria-pressed')==='true')),out=[['-1.-1.0',T[s]?.textContent.trim()||'',measure()]];
+for(let i=0;i<T.length;i++)if(i!==s){tabs()[i].click();await new Promise(f=>setTimeout(f,250));out.push([i+'.-1.0',tabs()[i].textContent.trim(),measure()])}
+for(const [v,name] of extra()){setState(v);await new Promise(f=>setTimeout(f,250));out.push([v,name,measure()])}
 const p=document.createElement('pre');p.id='OUT';p.textContent=JSON.stringify(out);document.body.appendChild(p)},300))</script>'''
-# The picture shrinks on the other tabs, so the text sits on another part of the light: /r/ lists the text of every tab, /n/<tab>/ is the picture of one (-1: as drawn).
-TABS='''<script>const tabs=()=>[...document.querySelectorAll('nav[aria-label=Pages] button')]</script><style>*{transition:none!important}</style>'''
-OPEN='''<script>addEventListener('load',()=>setTimeout(()=>{const i=+location.pathname.split('/')[2];if(i>=0)tabs()[i].click()},100))</script>'''
+# A state is tab.range.gap, each -1 or 0 when left as drawn. The gap is the 50 px an alert strip takes: it moves the tabs, Apps and History onto brighter light.
+# The picture shrinks on the other tabs, so the text sits on another part of the light: /r/ lists the text of every tab, /n/<state>/ is the picture of one, without text.
+TABS='''<script>const tabs=()=>[...document.querySelectorAll('nav[aria-label=Pages] button')]
+const ranges=()=>[...document.querySelectorAll('button')].filter(b=>/^(1 min|5 min|15 min|1 hour|24 hours)$/.test(b.textContent.trim())&&b.hasAttribute('aria-pressed'));
+const setState=v=>{const [i,r,g]=v.split('.').map(Number);if(i>=0)tabs()[i].click();if(r>=0)ranges()[r].click();const n=document.querySelector('nav[aria-label=Pages]');if(n)n.style.marginTop=g?'58px':'8px'};
+const extra=()=>tabs().flatMap((b,i)=>{const n=b.textContent.trim();return n==='Apps'?[[i+'.-1.1',n+', gap']]:n==='History'?[0,1].flatMap(g=>['1 min','5 min','15 min','1 hour','24 hours'].map((r,k)=>[i+'.'+k+'.'+g,n+', '+r+(g?', gap':'')])):[]})</script><style>*{transition:none!important}</style>'''
+OPEN='''<script>addEventListener('load',()=>setTimeout(()=>setState(location.pathname.split('/')[2]),100))</script>'''
 CLICK='''<script>window.E=[];addEventListener('error',e=>E.push(String(e.message)));const ce=console.error;console.error=(...a)=>{E.push(a.join(' '));ce(...a)};addEventListener('load',()=>setTimeout(()=>{let n=0;const N=document.querySelectorAll('button').length;const seen=new Set();for(let i=0;i<400;i++){const b=[...document.querySelectorAll('button')].find(q=>{const k=(q.getAttribute('aria-label')||'')+q.textContent.trim()+q.getAttribute('title');return !seen.has(k)});if(!b)break;seen.add((b.getAttribute('aria-label')||'')+b.textContent.trim()+b.getAttribute('title'));try{b.click();n++}catch(e){E.push('click '+e)};if(/NaN|undefined|\\{\\{/.test(document.querySelector('x-dc').innerHTML.replaceAll('selected="{{ true }}"','').replace(/data:image\\/png;base64,[A-Za-z0-9+\\/=]+/g,''))){E.push('bad value after '+[...seen].pop());break}}
 const p=document.createElement('pre');p.id='OUT';p.textContent=n+'|'+[...new Set(E)].join(' ; ');document.body.appendChild(p)},200))</script>'''
 HIDE='<style>*{color:transparent!important;animation:none!important}svg text{fill:transparent!important}input::placeholder{color:transparent!important}</style>'
@@ -43,16 +48,19 @@ def picture(name,args,url):
         if os.path.exists(f): return f
 def contrast(b):
     w,h=size(b);base=['--hide-scrollbars',f'--window-size={max(w,500)},{h}','--virtual-time-budget=4000'];url=f'http://127.0.0.1:{PORT}'
-    out=output('r_'+b,base+['--dump-dom',f'{url}/r/{b}.dc.html'])
+    out=output('r_'+b,base[:2]+['--virtual-time-budget=9000','--dump-dom',f'{url}/r/{b}.dc.html'])
     if not out: return b,['no output'],0
     bad=[];n=0
-    for i,tab,J in json.loads(out)[:1 if 'Detail' in b else None]:  # the app card dims the tabs under it; A-CPU has the same ones
+    states=json.loads(out)[:1 if 'Detail' in b else None]  # the app card dims the tabs under it; A-CPU has the same ones
+    for i,tab,J in states:
         f=picture(f'n_{b}_{i}',base,f'{url}/n/{i}/{b}.dc.html');at=f'[{tab}] ' if tab else '';n+=len(J['o'])
         if not f: bad.append(at+'no picture');continue
-        bad+=[at+x for x in judge(J,np.array(Image.open(f).convert('RGB')).astype(float))];os.remove(f)
+        bad+=[at+q for q in judge(J,np.array(Image.open(f).convert('RGB')).astype(float))];os.remove(f)
+        LOW.append(min(((v-need,f'{v:.2f}, needs {need}: {b} {at}"{t}"') for v,need,t in J['low']),default=(9,'')))
     return b,bad,n
+LOW=[]  # the weakest text of every state
 def judge(J,im):
-    bad=[]
+    bad=[];J['low']=[]
     for t,x,y,ww,hh,c,fs,fw in J['o']:
         k=[float(v) for v in re.findall(r'[\d.]+',c)]
         if len(k)<3: continue
@@ -60,6 +68,7 @@ def judge(J,im):
         if not len(px): continue
         a=k[3] if len(k)>3 else 1;fg=np.array(k[:3])*a+px*(1-a);A,B=lum(fg),lum(px);r=(np.maximum(A,B)+.05)/(np.minimum(A,B)+.05);v=np.percentile(r,8)
         need=3 if fs>=24 or (fs>=18.6 and fw>=700) else 4.5
+        J['low'].append((v,need,t))
         if v<need: bad.append(f'{v:.2f}<{need} {fs}px "{t}"')
         if fs<11: bad.append(f'small {fs}px "{t}"')
     return bad+['cut off: '+t for t in J['ov']]
@@ -77,7 +86,8 @@ try:
     if a[:1]==['shot']: shot(a[1],a[2].split(','),float(a[3]) if len(a)>3 else 1.5)
     else:
         B=a[0].split(',') if a else sorted(META)
-        with ThreadPoolExecutor(6) as ex:
+        with ThreadPoolExecutor(8) as ex:
             for b,bad,n in ex.map(lambda b:contrast(b),B): print(('OK  ' if not bad else 'BAD ')+b,n,*(['\n     '+x for x in bad]),flush=True)
+            print('LOWEST',*(x for _,x in sorted(LOW)[:5]),sep='\n     ')
             for b,o in ex.map(click,B): print('CLICKS',b,o[:300])
 finally: shutil.rmtree(TMP,ignore_errors=True)
