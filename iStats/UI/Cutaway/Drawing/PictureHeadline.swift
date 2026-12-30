@@ -32,7 +32,8 @@ struct PictureHeadline: View {
 
     var body: some View {
         let colors = Cutaway.colors(for: stage.destination)
-        let lines = Self.lines(text)
+        // The boards leave out the first period only here.
+        let lines = isWaiting ? (first: "Taking the first reading", second: "It takes about 2 seconds.") : Self.lines(text)
         HStack(alignment: .bottom, spacing: 15) {
             if isWaiting {
                 RoundedRectangle(cornerRadius: 16, style: .circular).fill(colors.track).frame(width: 104, height: 46)
@@ -40,6 +41,7 @@ struct PictureHeadline: View {
                 HStack(alignment: .firstTextBaseline, spacing: unit.count > 1 ? 6 : 2) {
                     Text(hasNumber ? number ?? "—" : "—")
                         .cutaway(Cutaway.Typography.mainNumber)
+                        .fontWeight(hasNumber ? nil : .regular)
                         .foregroundStyle(hasNumber && stage.moment != .paused ? colors.text : colors.secondTextOnLight)
                     if hasNumber {
                         Text(unit)

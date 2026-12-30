@@ -128,6 +128,8 @@ public struct TemperaturePanel: View {
                 detailPage(sample: sample, groups: derived.groupedSensors)
             case .history:
                 HistoryPage(category: .thermal, coordinator: coordinator, preferences: preferences)
+            case .apps, .health, .charger:
+                EmptyView() // Only in the Cutaway panels.
             }
         }
         .onChange(of: selectedTab) { newTab in

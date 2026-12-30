@@ -5,7 +5,18 @@ import AppKit
 @testable import iStats
 
 @MainActor
-final class PanelControllerLifecycleTests: XCTestCase {
+final class CutawayPanelControllerLifecycleTests: PanelControllerLifecycleTests {
+    override var metrics: PanelMetrics { .cutaway }
+}
+
+@MainActor
+class PanelControllerLifecycleTests: XCTestCase {
+
+    /// The size of the interface under test. `CutawayPanelControllerLifecycleTests` runs everything again with the other one.
+    var metrics: PanelMetrics { .instrument }
+
+    override func setUp() async throws { PanelController.shared.metrics = metrics }
+    override func tearDown() async throws { PanelController.shared.metrics = .current }
 
     private func makeContext() -> (UserDefaults, PreferencesStore, MetricsCoordinator, String) {
         let suiteName = "test.istats.panel.lifecycle.\(UUID().uuidString)"
@@ -235,8 +246,9 @@ final class PanelControllerLifecycleTests: XCTestCase {
             return
         }
 
+        let low = metrics.minimumHeight + 60 // 220 in the old interface
         PanelController.shared.show(category: .cpu, relativeTo: button) {
-            Color.clear.frame(width: Instrument.Size.panelWidth, height: 220)
+            Color.clear.frame(width: metrics.width, height: low)
         }
 
         guard let panel = PanelController.shared.transientPanel else {
@@ -248,24 +260,24 @@ final class PanelControllerLifecycleTests: XCTestCase {
         if let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first {
             let topFrame = NSRect(
                 x: panel.frame.origin.x,
-                y: screen.visibleFrame.maxY - 226.0,
+                y: screen.visibleFrame.maxY - low - 6,
                 width: panel.frame.width,
-                height: 220.0
+                height: low
             )
             panel.setFrame(topFrame, display: false)
         }
         let initialMaxY = panel.frame.maxY
-        XCTAssertEqual(panel.frame.height, 220.0, accuracy: 2.0)
+        XCTAssertEqual(panel.frame.height, low, accuracy: 2.0)
 
-        // Resize taller (360 pt): top edge maxY must remain stationary
-        PanelController.shared.setContentHeight(360.0, for: .cpu, animated: false)
+        // Resize taller: top edge maxY must remain stationary
+        PanelController.shared.setContentHeight(low + 140, for: .cpu, animated: false)
         XCTAssertEqual(panel.frame.maxY, initialMaxY, accuracy: 0.5, "Top edge must stay anchored during height resize")
-        XCTAssertEqual(panel.frame.height, 360.0, accuracy: 2.0)
+        XCTAssertEqual(panel.frame.height, low + 140, accuracy: 2.0)
 
-        // Resize past maxHeight (2000 pt): clamped to Instrument.Size.maxHeight and visible bottom margin
+        // Resize past maxHeight (2000 pt): clamped to the largest height and visible bottom margin
         PanelController.shared.setContentHeight(2000.0, for: .cpu, animated: false)
         XCTAssertEqual(panel.frame.maxY, initialMaxY, accuracy: 0.5, "Top edge must stay anchored when clamped")
-        XCTAssertLessThanOrEqual(panel.frame.height, Instrument.Size.maxHeight + 0.5)
+        XCTAssertLessThanOrEqual(panel.frame.height, metrics.maximumHeight + 0.5)
         if let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first {
             XCTAssertGreaterThanOrEqual(panel.frame.minY, screen.visibleFrame.minY + 8.0 - 0.5)
         }
@@ -279,18 +291,19 @@ final class PanelControllerLifecycleTests: XCTestCase {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         defer { NSStatusBar.system.removeStatusItem(statusItem) }
         let button = try XCTUnwrap(statusItem.button)
+        let low = metrics.minimumHeight + 60
         PanelController.shared.show(category: .network, relativeTo: button) {
-            Color.clear.frame(width: Instrument.Size.panelWidth, height: 220)
+            Color.clear.frame(width: metrics.width, height: low)
         }
         let panel = try XCTUnwrap(PanelController.shared.transientPanel)
 
-        // The state issue #29 describes: the content wants 400, the window is still 560.
-        panel.setFrame(NSRect(x: panel.frame.minX, y: 200, width: panel.frame.width, height: 560), display: false)
-        panel.targetHeight = 400
+        // The state issue #29 describes: the content wants 400, the window is still 560 (more in the large panel).
+        panel.setFrame(NSRect(x: panel.frame.minX, y: 200, width: panel.frame.width, height: low + 340), display: false)
+        panel.targetHeight = low + 180
         let top = panel.frame.maxY
         PanelController.shared.settleHeight(of: panel)
 
-        XCTAssertEqual(panel.frame.height, 400, accuracy: 0.5)
+        XCTAssertEqual(panel.frame.height, low + 180, accuracy: 0.5)
         XCTAssertEqual(panel.frame.maxY, top, accuracy: 0.5)
     }
 
@@ -325,7 +338,7 @@ final class PanelControllerLifecycleTests: XCTestCase {
         XCTAssertEqual(PanelController.shared.statusItemHitTest?(NSPoint(x: -5000, y: -5000)), false)
     }
 
-    func testPinRestoresSavedOriginAndUnpinClearsPanel() {
+    func testPinRestoresSavedOriginAndUnpinClearsPanel() throws {
         let (defaults, prefs, _, suiteName) = makeContext()
         defer { cleanup(defaults: defaults, suiteName: suiteName) }
 
@@ -350,8 +363,13 @@ final class PanelControllerLifecycleTests: XCTestCase {
             return
         }
         if let main = NSScreen.main, main.visibleFrame.intersects(CGRect(origin: saved, size: pinned.frame.size)) {
-            XCTAssertEqual(pinned.frame.origin.x, saved.x, accuracy: 1.0)
-            XCTAssertEqual(pinned.frame.origin.y, saved.y, accuracy: 1.0)
+            // The large panel also moves back if it hangs over an edge.
+            let expected = metrics.fitsScreen
+                ? try XCTUnwrap(PanelPlacement.movedOnScreen(
+                    CGRect(origin: saved, size: pinned.frame.size), visibleFrames: NSScreen.screens.map(\.visibleFrame))).origin
+                : saved
+            XCTAssertEqual(pinned.frame.origin.x, expected.x, accuracy: 1.0)
+            XCTAssertEqual(pinned.frame.origin.y, expected.y, accuracy: 1.0)
         }
 
         PanelController.shared.unpin(category: .cpu)

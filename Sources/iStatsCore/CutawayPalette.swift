@@ -90,6 +90,11 @@ public enum CutawayPalette {
         public let selectedItemText: RGBColor
         /// Tinted parts in Overview and the Settings map.
         public let tile: RGBColor
+        /// The filled button, such as "Resume" (`BTN` and `BTNFG` in `theme.js`).
+        public let button: RGBColor
+        public let buttonText: RGBColor
+        /// Opaque, behind the help (`SHEET`).
+        public let sheet: RGBColor
 
         public init(for destination: PanelDestination, dark: Bool) {
             let light = CutawayPalette.light(for: destination, dark: dark)
@@ -121,6 +126,9 @@ public enum CutawayPalette {
                 // White needs the deep light-mode accent for the text on it.
                 selectedItemText = CutawayPalette.light(for: destination, dark: false).accent.mixed(with: ink, by: 0.72)
                 tile = accent
+                button = white
+                buttonText = accent.mixed(with: ink, by: 0.8)
+                sheet = light.base.mixed(with: white, by: 0.07)
             } else {
                 text = accent.mixed(with: ink, by: 0.8)
                 secondTextOnCard = accent.mixed(with: RGBColor(rgb: 0x34343F), by: 0.66)
@@ -143,6 +151,9 @@ public enum CutawayPalette {
                 selectedItem = accent
                 selectedItemText = white
                 tile = CutawayPalette.lightTile(for: destination) ?? accent
+                button = accent.mixed(with: ink, by: 0.72)
+                buttonText = white
+                sheet = light.base.mixed(with: white, by: 0.6)
             }
         }
     }
@@ -160,6 +171,39 @@ public enum CutawayPalette {
         case .power: return RGBColor(rgb: 0xA6D330)
         }
     }
+
+    // MARK: - Alerts and explanations
+
+    /// The strip above the tabs while an alert is going on (the Disk board in `part2.js`). The same on every panel.
+    public struct AlertStrip: Equatable, Sendable {
+        /// From the left to the right.
+        public let from: RGBColor
+        public let to: RGBColor
+        public let ring: RGBColor
+        public let text: RGBColor
+        public let button: RGBColor
+        public let buttonText: RGBColor
+
+        public init(dark: Bool) {
+            let white = PaletteContrast.white
+            from = dark ? RGBColor(rgb: 0xFF823C).withAlpha(0.26) : RGBColor(rgb: 0xFFD9BD)
+            to = dark ? RGBColor(rgb: 0xFF823C).withAlpha(0.16) : RGBColor(rgb: 0xFFE7D3)
+            ring = white.withAlpha(dark ? 0.1 : 0.7)
+            text = RGBColor(rgb: dark ? 0xFFE0C9 : 0x6E2C05)
+            button = RGBColor(rgb: dark ? 0xFFC29A : 0xA3440C)
+            buttonText = dark ? RGBColor(rgb: 0x3A1604) : white
+        }
+    }
+
+    /// The dot on an item of the bottom bar.
+    public static func alertDot(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFF9A5C : 0xE0560F) }
+
+    /// The dark card behind an "i" (`POP`), and "Typical: …" on it. Its other text is white.
+    public static func explanation(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x343C43 : 0x14181C) }
+    public static let explanationTypical = RGBColor(rgb: 0xF2D48A)
+
+    /// Behind the pin while the panel is pinned.
+    public static let pinned = RGBColor(rgb: 0x7F7F7F).withAlpha(0.3)
 
     // MARK: - CPU cores
 

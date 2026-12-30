@@ -91,6 +91,8 @@ public struct PowerPanel: View {
                 healthPage(sample: sample)
             case .history:
                 HistoryPage(category: .power, coordinator: coordinator, preferences: preferences)
+            case .apps, .health, .charger:
+                EmptyView() // Only in the Cutaway panels.
             }
         }
         .onChange(of: selectedTab) { newTab in

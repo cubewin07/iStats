@@ -33,6 +33,14 @@
 		102000000000000000000008 /* ChipPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000007 /* ChipPart.swift */; };
 		102000000000000000000006 /* PictureCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000005 /* PictureCache.swift */; };
 		102000000000000000000004 /* LayeredPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000003 /* LayeredPicture.swift */; };
+		109000000000000000000A02 /* CardGround.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000A01 /* CardGround.swift */; };
+		109000000000000000000902 /* PanelFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000901 /* PanelFeed.swift */; };
+		109000000000000000000802 /* ExplanationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000801 /* ExplanationCard.swift */; };
+		109000000000000000000702 /* PanelStates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000701 /* PanelStates.swift */; };
+		109000000000000000000602 /* TabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000601 /* TabBar.swift */; };
+		109000000000000000000502 /* BottomBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000501 /* BottomBar.swift */; };
+		109000000000000000000402 /* PanelHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000401 /* PanelHeader.swift */; };
+		109000000000000000000302 /* CutawayPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000301 /* CutawayPanel.swift */; };
 		109000000000000000000202 /* PictureHeadline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000201 /* PictureHeadline.swift */; };
 		109000000000000000000102 /* PictureStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000101 /* PictureStage.swift */; };
 		102000000000000000000002 /* Finish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000001 /* Finish.swift */; };
@@ -230,6 +238,14 @@
 		102000000000000000000007 /* ChipPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/ChipPart.swift; sourceTree = "<group>"; };
 		102000000000000000000005 /* PictureCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/PictureCache.swift; sourceTree = "<group>"; };
 		102000000000000000000003 /* LayeredPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/LayeredPicture.swift; sourceTree = "<group>"; };
+		109000000000000000000A01 /* CardGround.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/CardGround.swift; sourceTree = "<group>"; };
+		109000000000000000000901 /* PanelFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/PanelFeed.swift; sourceTree = "<group>"; };
+		109000000000000000000801 /* ExplanationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/ExplanationCard.swift; sourceTree = "<group>"; };
+		109000000000000000000701 /* PanelStates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/PanelStates.swift; sourceTree = "<group>"; };
+		109000000000000000000601 /* TabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/TabBar.swift; sourceTree = "<group>"; };
+		109000000000000000000501 /* BottomBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/BottomBar.swift; sourceTree = "<group>"; };
+		109000000000000000000401 /* PanelHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/PanelHeader.swift; sourceTree = "<group>"; };
+		109000000000000000000301 /* CutawayPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/CutawayPanel.swift; sourceTree = "<group>"; };
 		109000000000000000000201 /* PictureHeadline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/PictureHeadline.swift; sourceTree = "<group>"; };
 		109000000000000000000101 /* PictureStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/PictureStage.swift; sourceTree = "<group>"; };
 		102000000000000000000001 /* Finish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Finish.swift; sourceTree = "<group>"; };
@@ -481,6 +497,14 @@
 				102000000000000000000007 /* ChipPart.swift */,
 				102000000000000000000005 /* PictureCache.swift */,
 				102000000000000000000003 /* LayeredPicture.swift */,
+				109000000000000000000A01 /* CardGround.swift */,
+				109000000000000000000901 /* PanelFeed.swift */,
+				109000000000000000000801 /* ExplanationCard.swift */,
+				109000000000000000000701 /* PanelStates.swift */,
+				109000000000000000000601 /* TabBar.swift */,
+				109000000000000000000501 /* BottomBar.swift */,
+				109000000000000000000401 /* PanelHeader.swift */,
+				109000000000000000000301 /* CutawayPanel.swift */,
 				109000000000000000000201 /* PictureHeadline.swift */,
 				109000000000000000000101 /* PictureStage.swift */,
 				102000000000000000000001 /* Finish.swift */,
@@ -792,6 +816,14 @@
 				102000000000000000000008 /* ChipPart.swift in Sources */,
 				102000000000000000000006 /* PictureCache.swift in Sources */,
 				102000000000000000000004 /* LayeredPicture.swift in Sources */,
+				109000000000000000000A02 /* CardGround.swift in Sources */,
+				109000000000000000000902 /* PanelFeed.swift in Sources */,
+				109000000000000000000802 /* ExplanationCard.swift in Sources */,
+				109000000000000000000702 /* PanelStates.swift in Sources */,
+				109000000000000000000602 /* TabBar.swift in Sources */,
+				109000000000000000000502 /* BottomBar.swift in Sources */,
+				109000000000000000000402 /* PanelHeader.swift in Sources */,
+				109000000000000000000302 /* CutawayPanel.swift in Sources */,
 				109000000000000000000202 /* PictureHeadline.swift in Sources */,
 				109000000000000000000102 /* PictureStage.swift in Sources */,
 				102000000000000000000002 /* Finish.swift in Sources */,

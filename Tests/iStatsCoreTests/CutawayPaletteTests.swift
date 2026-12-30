@@ -51,8 +51,8 @@ final class CutawayPaletteTests: XCTestCase {
     }
 
     /// Strips that can lie above the tabs and push everything below them down, onto the brightest spot:
-    /// none, "Monitoring is paused" (36 pt) or an alert (50 pt with its margins). Never both: dark Memory would fall to 4.43.
-    private let strips: [Double] = [0, 36, 50]
+    /// none, or "Paused" or an alert (50 pt with its margins each). Never both: dark Memory would fall to 4.43.
+    private let strips: [Double] = [0, 50]
 
     private func tabLabels(for category: MetricCategory) -> [Area] {
         let layout = layout(for: category)

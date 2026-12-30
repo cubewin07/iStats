@@ -87,6 +87,8 @@ public struct DiskPanel: View {
                 detailsPage(sample: sample)
             case .history:
                 HistoryPage(category: .disk, coordinator: coordinator, preferences: preferences)
+            case .apps, .health, .charger:
+                EmptyView() // Only in the Cutaway panels.
             }
         }
         .onChange(of: selectedTab) { newTab in

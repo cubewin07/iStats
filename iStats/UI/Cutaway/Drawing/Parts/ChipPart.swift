@@ -337,9 +337,10 @@ struct ChipPicture: View {
                     if let reading = shown(layout) {
                         CoreMinutes(reading: reading, selected: selected, isPaused: stage.moment == .paused)
                             .place(pane).accessibilityHidden(true)
-                        if ChipArt.showsDetail(in: stage) { detail(reading) }
                     }
                     cores(layout, shown(layout)).place(pane)
+                    // Last, because VoiceOver reads the parts in this order.
+                    if let reading = shown(layout), ChipArt.showsDetail(in: stage) { detail(reading) }
                 }
             }
             .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
@@ -417,6 +418,7 @@ struct ChipPicture: View {
                     .frame(width: 150, height: 28)
                     .accessibilityHidden(true)
             }
+            .accessibilityElement(children: .combine)
             .place(CGRect(x: 22, y: ChipArt.pane(in: stage).maxY + 6, width: 376, height: 36), alignment: .center)
         }
     }

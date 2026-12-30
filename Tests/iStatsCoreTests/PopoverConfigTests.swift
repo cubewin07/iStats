@@ -79,6 +79,69 @@ final class PopoverConfigTests: XCTestCase {
         }
     }
 
+    // MARK: - Tabs of the Cutaway panels
+
+    func testCutawayTabs() {
+        func titles(_ category: MetricCategory, hasBattery: Bool = true, hasFans: Bool = true) -> [String] {
+            CutawayTabs.tabs(for: .category(category), hasBattery: hasBattery, hasFans: hasFans).map { CutawayTabs.title($0, for: category) }
+        }
+        XCTAssertTrue(CutawayTabs.tabs(for: .overview).isEmpty)
+        for category in [MetricCategory.cpu, .memory, .gpu] {
+            XCTAssertEqual(titles(category), ["Now", "Apps", "Details", "History"])
+        }
+        XCTAssertEqual(titles(.thermal), ["Now", "Sensors", "History"])
+        XCTAssertEqual(titles(.fan), ["Now", "Details", "History"])
+        XCTAssertEqual(titles(.fan, hasFans: false), [])
+        XCTAssertEqual(titles(.network), ["Now", "Connection", "History"])
+        XCTAssertEqual(titles(.disk), ["Now", "Apps", "Volumes", "Health", "History"])
+        XCTAssertEqual(titles(.power), ["Now", "Charger", "Apps", "Health", "History"])
+        XCTAssertEqual(titles(.power, hasBattery: false), ["Now", "Apps", "History"])
+    }
+
+    func testASavedTabThatIsGoneOpensNow() {
+        XCTAssertEqual(CutawayTabs.opening(.history, for: .category(.cpu)), .history)
+        XCTAssertEqual(CutawayTabs.opening(nil, for: .category(.cpu)), .overview)
+        XCTAssertEqual(CutawayTabs.opening(.detail, for: .category(.power)), .overview, "Saved by the old interface")
+        XCTAssertEqual(CutawayTabs.opening(.charger, for: .category(.power), hasBattery: false), .overview)
+        XCTAssertEqual(CutawayTabs.opening(.history, for: .category(.fan), hasFans: false), .overview)
+        XCTAssertEqual(CutawayTabs.opening(.history, for: .overview), .overview)
+        XCTAssertNil(PopoverTab(rawValue: "somethingElse"))
+    }
+
+    func testOldPanelsKeepTheirSavedTabs() {
+        XCTAssertEqual(PopoverTab.allCases.map(\.forInstrument), [.overview, .detail, .history, .overview, .overview, .overview])
+    }
+
+    func testBottomBarOnADesktopMac() {
+        let all = Set(MetricCategory.allCases)
+        XCTAssertEqual(BottomBarReading.destinations(enabled: all, hasBattery: true).count, 9)
+        XCTAssertEqual(Set(BottomBarReading.order), all)
+        XCTAssertEqual(BottomBarReading.order.count, all.count)
+        let desktop = BottomBarReading.destinations(enabled: all, hasBattery: false)
+        XCTAssertEqual(desktop.count, 8)
+        XCTAssertFalse(desktop.contains(.category(.power)))
+        XCTAssertEqual(BottomBarReading.destinations(enabled: [.disk], hasBattery: true), [.overview, .category(.disk)])
+    }
+
+    func testBottomBarReadings() {
+        func text(_ category: MetricCategory, _ reading: MetricReading?, _ availability: Availability? = .available) -> String {
+            BottomBarReading.text(for: category, reading: reading, availability: availability, hasBattery: true, units: .init())
+        }
+        let now = Date()
+        XCTAssertEqual(text(.cpu, nil, nil), "", "Nothing during the first seconds")
+        XCTAssertEqual(text(.gpu, nil, .unavailable(reason: "No GPU")), "—")
+        XCTAssertEqual(text(.cpu, .cpu(Sample(value: CPUSample(totalUsage: 34.4, perCore: [34], user: 30, system: 4, idle: 66), timestamp: now))), "34%")
+        XCTAssertEqual(text(.fan, .fan(Sample(value: FanSample(fans: []), timestamp: now))), "None")
+
+        func spoken(_ text: String, alerts: Int = 0) -> String {
+            BottomBarReading(destination: .category(.disk), name: "Disk", text: text, alertCount: alerts).spokenText
+        }
+        XCTAssertEqual(spoken("62%", alerts: 1), "Disk, 62%, 1 alert")
+        XCTAssertEqual(spoken("—"), "Disk, no reading")
+        XCTAssertEqual(spoken(""), "Disk")
+        XCTAssertEqual(BottomBarReading(destination: .overview, name: "Overview", text: "All").spokenText, "Overview")
+    }
+
     // MARK: - 4. Decode JSON with Legacy popoverStyle Key
 
     func testDecodeJSONWithLegacyPopoverStyleKey() throws {

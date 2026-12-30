@@ -31,6 +31,8 @@ public enum Cutaway {
         public static let card: CGFloat = 24
         public static let tabs: CGFloat = 17
         public static let bottomBar: CGFloat = 27
+        public static let strip: CGFloat = 21
+        public static let explanation: CGFloat = 14
     }
 
     public enum Size {
@@ -39,6 +41,10 @@ public enum Cutaway {
         public static let header: CGFloat = 46
         public static let tabs: CGFloat = 34
         public static let bottomBar: CGFloat = 54
+        /// The circle of a selected item in the bottom bar.
+        public static let barItem: CGFloat = 42
+        public static let strip: CGFloat = 42
+        public static let headerButton: CGFloat = 28
     }
 
     // MARK: - Type
@@ -83,6 +89,10 @@ public enum Cutaway {
         public static let cardTitle = Style(13, .semibold)
         public static let body = Style(13)
         public static let bodyStrong = Style(13, .semibold)
+        /// Tabs and strips.
+        public static let bodyMedium = Style(13, .medium)
+        /// A term in the explanations.
+        public static let helpTitle = Style(14, .semibold)
         public static let bodyNumber = Style(13, .medium, tabular: true)
         /// The percentage in a tall or a low core cell.
         public static let coreNumber = Style(17, .semibold, tabular: true)
@@ -95,9 +105,15 @@ public enum Cutaway {
         /// IP addresses and other identifiers.
         public static let identifier = Style(13, design: .monospaced)
 
+        // Symbols. The boards draw them 16, 18 and 14 pt high; these sizes give the same height.
+        public static let headerIcon = Style(12, .medium)
+        public static let barIcon = Style(15)
+        public static let infoIcon = Style(12)
+
         static let all = [
             mainNumber, mainNumberCompact, mainUnit, mainUnitSymbol, chartNumber, panelTitle, cardTitle,
-            body, bodyStrong, bodyNumber, coreNumber, coreNumberSmall, small, smallStrong, smallNumber, smallest, identifier,
+            body, bodyStrong, bodyMedium, helpTitle, bodyNumber, coreNumber, coreNumberSmall, small, smallStrong, smallNumber, smallest, identifier,
+            headerIcon, barIcon, infoIcon,
         ]
     }
 
@@ -124,6 +140,10 @@ public enum Cutaway {
         public var appTones: [Color] {
             zip(lightSkin.appTones, darkSkin.appTones).map { Color(nsColor: Cutaway.dynamic(light: $0, dark: $1)) }
         }
+    }
+
+    static func color(light: iStatsCore.RGBColor, dark: iStatsCore.RGBColor) -> Color {
+        Color(nsColor: dynamic(light: light, dark: dark))
     }
 
     static func dynamic(light: iStatsCore.RGBColor, dark: iStatsCore.RGBColor) -> NSColor {

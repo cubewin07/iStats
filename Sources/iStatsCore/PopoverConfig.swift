@@ -5,6 +5,10 @@ public enum PopoverTab: String, Codable, CaseIterable, Identifiable, Sendable {
     case overview
     case detail
     case history
+    // Only in the Cutaway panels, see `CutawayTabs`.
+    case apps
+    case health
+    case charger
 
     public var id: String { rawValue }
 
@@ -15,6 +19,8 @@ public enum PopoverTab: String, Codable, CaseIterable, Identifiable, Sendable {
             return "Overview"
         case .history:
             return "History"
+        case .apps, .health, .charger:
+            return CutawayTabs.title(self, for: category)
         case .detail:
             switch category {
             case .cpu: return "Cores"
@@ -26,6 +32,14 @@ public enum PopoverTab: String, Codable, CaseIterable, Identifiable, Sendable {
             case .disk: return "Volumes"
             case .power: return "Health"
             }
+        }
+    }
+
+    /// The tab an old panel opens for a saved one. The tabs that only the Cutaway panels have open the first page.
+    public var forInstrument: PopoverTab {
+        switch self {
+        case .overview, .detail, .history: return self
+        case .apps, .health, .charger: return .overview
         }
     }
 
