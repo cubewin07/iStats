@@ -16,8 +16,10 @@ struct CPUNow: View {
         _feed = StateObject(wrappedValue: CPUMinuteFeed(coordinator: coordinator, preferences: preferences))
     }
 
+    static let title = "Busiest apps, last minute"
+
     var body: some View {
-        PanelCard(destination: CPUCards.destination, title: "Busiest apps, last minute", term: .cpuUsage, note: "100% is one core") {
+        PanelCard(destination: CPUCards.destination, title: Self.title, term: .cpuUsage, note: "100% is one core") {
             if let minute = feed.minute {
                 VStack(spacing: 0) {
                     StackedMinute(

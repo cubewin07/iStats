@@ -157,7 +157,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
                         destination: destination, state: empty, isUnavailable: state.moment != .paused, openSettings: actions.openSettings,
                         tryAgain: { destination.category.map(coordinator.triggerImmediateSample) }, copyDiagnostics: copyDiagnostics)
                 } else if state.moment == .first {
-                    WaitingCard(destination: destination)
+                    WaitingCard(destination: destination, tab: tab)
                 } else {
                     cards(tab, state.moment)
                 }

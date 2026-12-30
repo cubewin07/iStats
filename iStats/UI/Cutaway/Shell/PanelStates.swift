@@ -125,9 +125,17 @@ struct StripView: View {
 /// The empty shapes of a card until its first reading.
 struct WaitingCard: View {
     let destination: PanelDestination
+    let tab: PopoverTab
 
     var body: some View {
-        PanelCard(destination: destination, title: "Waiting for the first reading") { WaitingShapes(destination: destination) }
+        // The card that is about to come, where a panel names it. Later panels add theirs.
+        let card: (title: String, term: MetricTerm)? = switch (destination, tab) {
+        case (.category(.cpu), .overview): (CPUNow.title, .cpuUsage)
+        default: nil
+        }
+        PanelCard(destination: destination, title: card?.title ?? "Waiting for the first reading", term: card?.term) {
+            WaitingShapes(destination: destination)
+        }
     }
 }
 
