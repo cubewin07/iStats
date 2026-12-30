@@ -1,0 +1,242 @@
+{
+ "A-CPU": {
+  "title": "Cutaway: CPU",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Memory": {
+  "title": "Cutaway: Memory",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-GPU": {
+  "title": "Cutaway: GPU",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature": {
+  "title": "Temperature on a MacBook Pro",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature-Mini": {
+  "title": "Temperature on a Mac mini",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature-Studio": {
+  "title": "Temperature on a Mac Studio",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Fans": {
+  "title": "Cutaway: Fans",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Fans-Loud": {
+  "title": "Cutaway: Fans, working hard",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Network": {
+  "title": "Cutaway: Network",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Disk": {
+  "title": "Cutaway: Disk",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery": {
+  "title": "Battery: on battery",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery-Charging": {
+  "title": "Battery: charging",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery-Plugged": {
+  "title": "Battery: full and plugged in",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main": {
+  "title": "Cutaway: Overview",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Settings": {
+  "title": "Settings: Menu bar",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Temperature": {
+  "title": "Settings: a part of your Mac",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Alerts": {
+  "title": "Settings: Alerts",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Basics": {
+  "title": "Settings: The basics",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-CPU-Dark": {
+  "title": "Cutaway: CPU, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Memory-Dark": {
+  "title": "Cutaway: Memory, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-GPU-Dark": {
+  "title": "Cutaway: GPU, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature-Dark": {
+  "title": "Temperature on a MacBook Pro, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature-Mini-Dark": {
+  "title": "Temperature on a Mac mini, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Temperature-Studio-Dark": {
+  "title": "Temperature on a Mac Studio, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Fans-Dark": {
+  "title": "Cutaway: Fans, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Fans-Loud-Dark": {
+  "title": "Cutaway: Fans, working hard, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Network-Dark": {
+  "title": "Cutaway: Network, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Disk-Dark": {
+  "title": "Cutaway: Disk, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery-Dark": {
+  "title": "Battery: on battery, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery-Charging-Dark": {
+  "title": "Battery: charging, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Battery-Plugged-Dark": {
+  "title": "Battery: full and plugged in, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "Main-Dark": {
+  "title": "Cutaway: Overview, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
+ "A-Settings-Dark": {
+  "title": "Settings: Menu bar, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Temperature-Dark": {
+  "title": "Settings: a part of your Mac, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Alerts-Dark": {
+  "title": "Settings: Alerts, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Basics-Dark": {
+  "title": "Settings: The basics, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-CPU-Apps": {
+  "title": "Every app, sortable",
+  "w": 420,
+  "h": 772,
+  "radius": 18
+ },
+ "A-CPU-Detail": {
+  "title": "One app, up close",
+  "w": 420,
+  "h": 772,
+  "radius": 18
+ },
+ "A-CPU-Apps-Dark": {
+  "title": "Every app, sortable, dark",
+  "w": 420,
+  "h": 772,
+  "radius": 18
+ },
+ "A-CPU-Detail-Dark": {
+  "title": "One app, up close, dark",
+  "w": 420,
+  "h": 772,
+  "radius": 18
+ }
+}

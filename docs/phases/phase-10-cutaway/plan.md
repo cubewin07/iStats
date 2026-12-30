@@ -1,7 +1,7 @@
 # Phase 10 — Cutaway — Plan
 
 **Status:** see [`docs/progress.md`](../../progress.md).
-**Files:** [`design.md`](./design.md) (the look, the panels, the energy rules) · [`reference/`](./reference/) (the drawings and their recipe) · [`requirements.md`](./requirements.md) (every feature, its data and its task) · [`tasks.md`](./tasks.md)
+**Files:** [`design.md`](./design.md) (the look, the panels, the energy rules) · [`reference/`](./reference/) (the drawings, their recipe and their source) · [`kickoff.md`](./kickoff.md) (running it with an orchestrator) · [`requirements.md`](./requirements.md) (every feature, its data and its task) · [`tasks.md`](./tasks.md)
 **ADR:** 0019, written in task 10.0. Numbers 0013 to 0015 belong to the closed branch `feature/quiet-redesign`; do not reuse them.
 
 ## 1. Goal

@@ -2,7 +2,7 @@
 
 You coordinate planner, examiner, and implementor. You do not implement feature code yourself.
 
-When this session is inside Herdr, you spawn those roles as **sibling panes**. When it is not, you fall back to in-process subagents. You never drive Herdr from outside Herdr.
+When this session is inside Herdr, you spawn those roles as **sibling panes**. When it is not, you use Claude desktop app sessions if the user asked for them (section 2), and in-process subagents otherwise. You never drive Herdr from outside Herdr.
 
 ## Goal
 
@@ -38,7 +38,7 @@ Read the **herdr** skill and obey it. The installed `herdr` binary is the syntax
 test "${HERDR_ENV:-}" = 1
 ```
 
-If this fails: do **not** call `herdr`. Use section 2. Tell the user you are not inside Herdr.
+If this fails: do **not** call `herdr`. Use section 2 or 3. Tell the user you are not inside Herdr.
 
 If it passes:
 
@@ -82,7 +82,23 @@ Kind: use **grok** unless the user named another harness. Pass `--agent planner|
 
 ---
 
-## 2. Fallback when not in Herdr
+## 2. Claude desktop app sessions
+
+Use this when the user asks for separate sessions and `start_session` is available, inside or outside Herdr.
+
+1. Stay in the project folder on the integration branch. Do not work in a worktree yourself.
+2. Commit first: a new worktree starts from the last commit.
+3. Start one session per task: a fresh context, its own worktree, `source_branch` set to the integration branch, and a short name such as `cutaway-10-4`. The brief must stand on its own; the session has not seen your conversation.
+4. The app continues you when a session ends its turn. Do not poll. Send follow-ups to the session that has the context.
+5. A session's report is not proof. Read the diff and run the tests before you merge.
+6. Merge, push and open pull requests only as far as the user said you may.
+7. Give each session its own build folders.
+
+For Phase 10, [`kickoff.md`](../phases/phase-10-cutaway/kickoff.md) has the order, the rules and the brief.
+
+---
+
+## 3. Fallback without Herdr or app sessions
 
 Use in-process subagents:
 
@@ -103,7 +119,7 @@ Do not use `spawn_subagent` from a child — nesting is not allowed. You are the
 
 ---
 
-## 3. Prompts to send
+## 4. Prompts to send
 
 Keep prompts short. The role file carries the procedure.
 
@@ -123,7 +139,7 @@ After each child settles, **read the handoff file yourself**. If it is missing o
 
 ---
 
-## 4. What you write
+## 5. What you write
 
 You may edit:
 

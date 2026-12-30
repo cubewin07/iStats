@@ -12,8 +12,8 @@ The only status file. Agent specs (`AGENTS.md`, `CLAUDE.md`) and phase plans do 
 
 | Field | Value |
 |-------|--------|
-| Phase | **9** — Native-premium redesign (identity, panel shell v3, widgets, Settings, alerts, onboarding) |
-| Next task | — (Phase 9 complete; manual visual pass open, 9F deferred) |
+| Phase | **10** — Cutaway redesign, branch `feature/cutaway`. Phase 9 is complete; its manual visual pass is open and 9F is deferred |
+| Next task | **10.0**: the owner accepts [ADR 0019](./architecture/adr/0019-cutaway-redesign.md). Then 10.1, 10.4 and 10.8 as in [`kickoff.md`](./phases/phase-10-cutaway/kickoff.md) |
 | Last closed | **9.12** Verification and Phase 9 report |
 | In review | Signature visual per category, new per-app readings, menu bar icons and Settings ([ADR 0016](./architecture/adr/0016-signature-visuals.md)), branch `feature/refined-panels`; hover and clicks not yet checked in the live app |
 | In review (stacked) | Production readiness: memory, panel height, sleep, login item, update announcements, CI, signing ([ADR 0017](./architecture/adr/0017-production-behavior.md)), branch `feature/production-readiness`. Fixes #29 and #30. CI and the release workflow have not run on GitHub yet |
