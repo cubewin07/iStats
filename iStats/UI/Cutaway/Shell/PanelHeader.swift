@@ -30,11 +30,11 @@ struct PanelHeader: View {
             Text(name).cutaway(Cutaway.Typography.panelTitle).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             HeaderButton(
-                symbol: isPaused ? "play.fill" : "pause", label: isPaused ? "Resume" : "Pause", help: isPaused ? "Resume" : "Pause",
+                icon: isPaused ? .play : .pause, label: isPaused ? "Resume" : "Pause", help: isPaused ? "Resume" : "Pause",
                 hover: colors.track, action: actions.togglePause)
-            HeaderButton(symbol: "gearshape", label: "Settings", help: "Settings  ⌘,", hover: colors.track, action: actions.openSettings)
+            HeaderButton(icon: .gear, style: .headerSettings, label: "Settings", help: "Settings  ⌘,", hover: colors.track, action: actions.openSettings)
             HeaderButton(
-                symbol: isPinned ? "pin.fill" : "pin", label: isPinned ? "Unpin" : "Pin", help: isPinned ? "Unpin  ⌘P" : "Pin  ⌘P",
+                icon: .pin, label: isPinned ? "Unpin" : "Pin", help: isPinned ? "Unpin  ⌘P" : "Pin  ⌘P",
                 hover: colors.track, isOn: isPinned, action: actions.togglePin)
                 .accessibilityAddTraits(isPinned ? .isSelected : [])
             menu(hover: colors.track)
@@ -63,7 +63,10 @@ struct PanelHeader: View {
             Divider()
             Button("Quit iStats  ⌘Q", action: actions.quit)
         } label: {
-            HeaderIcon(symbol: "ellipsis", hover: hover)
+            HeaderIcon(icon: .more, hover: hover)
+                // A menu whose label is all hidden is missing for VoiceOver.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(updates.pendingUpdate == nil ? "More" : "More, update available")
                 .overlay(alignment: .topTrailing) {
                     if updates.pendingUpdate != nil {
                         Circle()
@@ -82,7 +85,8 @@ struct PanelHeader: View {
 }
 
 private struct HeaderButton: View {
-    let symbol: String
+    let icon: PartIcon
+    var style = Cutaway.Icon.header
     let label: String
     let help: String
     let hover: Color
@@ -90,7 +94,7 @@ private struct HeaderButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { HeaderIcon(symbol: symbol, hover: hover, isOn: isOn) }
+        Button(action: action) { HeaderIcon(icon: icon, style: style, hover: hover, isOn: isOn) }
             .buttonStyle(.plain)
             .help(help)
             .accessibilityLabel(label)
@@ -98,14 +102,14 @@ private struct HeaderButton: View {
 }
 
 private struct HeaderIcon: View {
-    let symbol: String
+    let icon: PartIcon
+    var style = Cutaway.Icon.header
     let hover: Color
     var isOn = false
     @State private var isHovered = false
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(Cutaway.Typography.headerIcon.font)
+        icon.view(style)
             .frame(width: Cutaway.Size.headerButton, height: Cutaway.Size.headerButton)
             .background(Circle().fill(isOn ? Color(CutawayPalette.pinned) : isHovered ? hover : .clear))
             .contentShape(Circle())

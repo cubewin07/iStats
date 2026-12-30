@@ -235,6 +235,32 @@ extension Cutaway.Typography {
     static let ofCharts = [smallNumberMedium, rowValue, secondChartNumber]
 }
 
+// MARK: - Icons (10.3e)
+
+extension Cutaway {
+    /// How large an icon is, and how wide its lines are in its own square of 24: the two numbers of `ic` in `lib.js`.
+    struct Icon {
+        let size: CGFloat
+        let lineWidth: CGFloat
+
+        /// Pause, pin, more and close (`ibtn` in `part0.js`), and the larger Settings.
+        static let header = Icon(size: 16, lineWidth: 1.6)
+        static let headerSettings = Icon(size: 17, lineWidth: 1.7)
+        static let bar = Icon(size: 18, lineWidth: 1.5)
+        /// The strip that says "Paused", and an alert.
+        static let strip = Icon(size: 16, lineWidth: 1.7)
+        static let alert = Icon(size: 17, lineWidth: 1.7)
+        static let info = Icon(size: 14, lineWidth: 1.7)
+        static let search = Icon(size: 15, lineWidth: 1.7)
+        static let unfold = Icon(size: 12, lineWidth: 2.2)
+
+        /// On the grey tile of macOS and everything else (`icon` in `appdata.js`), and on the app card.
+        static func onTile(side: CGFloat) -> Icon {
+            side > 22 ? Icon(size: 32, lineWidth: 1.7) : Icon(size: (side * 0.72).rounded(), lineWidth: 2)
+        }
+    }
+}
+
 /// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.
 struct CutawayPlaceholder: View {
     static let size = CGSize(width: Cutaway.Size.panelWidth, height: 160)

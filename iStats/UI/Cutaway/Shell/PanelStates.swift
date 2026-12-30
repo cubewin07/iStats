@@ -69,7 +69,7 @@ struct StripView: View {
             switch strip {
             case .paused(let text):
                 HStack(spacing: 9) {
-                    Image(systemName: "pause").font(Cutaway.Typography.headerIcon.font).frame(width: 16).accessibilityHidden(true)
+                    PartIcon.pause.view(.strip)
                     line(text)
                     PillButton(title: "Resume", fill: colors.button, text: colors.buttonText, action: resume)
                 }
@@ -79,14 +79,14 @@ struct StripView: View {
                 .background(CardGround(destination: destination, radius: Cutaway.Radius.strip))
             case .alert(let alert) where alert.isProblem:
                 let tint = CutawayPalette.AlertStrip(dark: colorScheme == .dark)
-                content(alert, symbol: "exclamationmark.triangle", text: Color(tint.text), button: Color(tint.button), buttonText: Color(tint.buttonText))
+                content(alert, icon: .warn, text: Color(tint.text), button: Color(tint.button), buttonText: Color(tint.buttonText))
                     .background {
                         Capsule(style: .circular)
                             .fill(LinearGradient(colors: [Color(tint.from), Color(tint.to)], startPoint: .leading, endPoint: .trailing))
                             .overlay(Capsule(style: .circular).strokeBorder(Color(tint.ring), lineWidth: 1))
                     }
             case .alert(let alert):
-                content(alert, symbol: "checkmark.circle", text: colors.text, button: colors.button, buttonText: colors.buttonText)
+                content(alert, icon: .check, text: colors.text, button: colors.button, buttonText: colors.buttonText)
                     .background(CardGround(destination: destination, radius: Cutaway.Radius.strip))
             }
         }
@@ -100,9 +100,9 @@ struct StripView: View {
             .frame(maxWidth: .infinity, alignment: .leading).help(text)
     }
 
-    private func content(_ alert: PanelStrip.Alert, symbol: String, text: Color, button: Color, buttonText: Color) -> some View {
+    private func content(_ alert: PanelStrip.Alert, icon: PartIcon, text: Color, button: Color, buttonText: Color) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(Cutaway.Typography.headerIcon.font).frame(width: 17).accessibilityHidden(true)
+            icon.view(.alert)
             line(alert.text).accessibilityLabel((alert.isProblem ? "Alert: " : "") + alert.text)
             PillButton(title: "Hide", fill: .clear, text: text, inset: 9) { hide(alert.kinds) }
             if let action = alert.action {

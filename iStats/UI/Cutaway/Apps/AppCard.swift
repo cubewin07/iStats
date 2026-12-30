@@ -285,7 +285,7 @@ struct AppCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: model.close) {
-                Image(systemName: "xmark").font(Cutaway.Typography.headerIcon.font)
+                PartIcon.cross.view(.header)
                     .frame(width: Cutaway.Size.headerButton, height: Cutaway.Size.headerButton)
                     .background(Circle().fill(colors.track)).contentShape(Circle())
             }
@@ -351,7 +351,7 @@ struct AppCard: View {
         return HStack {
             Text(title).cutaway(isLink ? Cutaway.Typography.bodyMedium : Cutaway.Typography.body)
                 .foregroundStyle(isLink ? colors.text : colors.secondTextOnCard).lineLimit(1).truncationMode(.middle)
-            if isLink { Image(systemName: "chevron.down").font(Cutaway.Typography.smallest.font).accessibilityHidden(true) }
+            if isLink { PartIcon.unfold.view(.unfold) }
             Spacer(minLength: 12)
             Text(AppText.value(value, of: reading, standard: preferences.byteUnitStandard)).cutaway(Cutaway.Typography.appPartValue)
         }

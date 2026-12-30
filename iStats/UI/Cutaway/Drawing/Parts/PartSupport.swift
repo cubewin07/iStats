@@ -103,6 +103,9 @@ struct ScrubDot: View {
 /// The line icons of the boards (`lib.js`, `part4.js`), in a square of 24.
 enum PartIcon {
     case plug, mac, down, up, cross
+    // In `BoardIcons.swift`.
+    case grid, cpu, memory, gpu, thermal, fan, network, disk, battery, bolt
+    case pin, more, pause, play, gear, info, search, warn, check, unfold, macOS, everythingElse
 
     func path(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()
@@ -130,16 +133,11 @@ enum PartIcon {
         case .cross:
             line((6.5, 6.5), (17.5, 17.5))
             line((17.5, 6.5), (6.5, 17.5))
+        default:
+            for mark in marks { path.addPath(mark.outline) }
         }
         var place = CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 24, y: rect.height / 24)
         return path.copy(using: &place) ?? path
-    }
-
-    func view(size: CGFloat, lineWidth: CGFloat) -> some View {
-        Path(path(in: CGRect(x: 0, y: 0, width: size, height: size)))
-            .stroke(style: StrokeStyle(lineWidth: lineWidth * size / 24, lineCap: .round, lineJoin: .round))
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
 
