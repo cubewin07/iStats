@@ -30,9 +30,17 @@ struct LayeredPicture<Live: View>: View {
         }
         .frame(width: size.width, height: size.height)
         .onAppear { layers.show(art, key, in: cache) }
-        .onChange(of: key) { layers.show(art, $0, in: cache) }
+        .onChange(of: Wanted(key: key, art: art)) { layers.show($0.art, $0.key, in: cache) }
         .onDisappear { layers.hide() }
     }
+}
+
+/// The art travels with its key: on macOS 13 the closure of `onChange` still sees the art of the view before the change.
+private struct Wanted: Equatable {
+    let key: PictureCache.Key
+    let art: any PictureArt
+
+    static func == (a: Wanted, b: Wanted) -> Bool { a.key == b.key }
 }
 
 /// Holds the pictures of one view. The old ones stay on screen until the new ones are drawn.

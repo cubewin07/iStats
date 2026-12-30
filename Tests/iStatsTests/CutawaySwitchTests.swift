@@ -25,26 +25,25 @@ final class CutawaySwitchTests: XCTestCase {
         for destination in PanelDestination.strip(categories: MetricCategory.allCases) {
             let panel = NSHostingView(rootView: PanelFactory.makePanelView(
                 destination: destination, coordinator: coordinator, preferences: preferences))
-            XCTAssertNotEqual(panel.fittingSize, CutawayPlaceholder.size, destination.storageKey)
+            XCTAssertEqual(panel.fittingSize.width, Instrument.Size.panelWidth, accuracy: 2, destination.storageKey)
 
             let cutaway = NSHostingView(rootView: PanelFactory.makePanelView(
                 destination: destination, coordinator: coordinator, preferences: preferences, cutaway: true))
-            let expected = destination == .category(.cpu)
-                ? CGSize(width: Cutaway.Size.panelWidth, height: Cutaway.Size.panelHeight) : CutawayPlaceholder.size
-            XCTAssertEqual(cutaway.fittingSize, expected, destination.storageKey)
+            XCTAssertEqual(
+                cutaway.fittingSize, CGSize(width: Cutaway.Size.panelWidth, height: Cutaway.Size.panelHeight), destination.storageKey)
         }
     }
 
     func testTheWindowWithoutTheSwitchIsAsBefore() {
-        XCTAssertEqual(PanelWindowStyle.current, PanelWindowStyle(cutaway: false), "Tests run without the launch argument")
-        let old = PanelWindowStyle(cutaway: false)
+        XCTAssertEqual(PanelMetrics.current, .instrument, "Tests run without the launch argument")
+        let old = PanelMetrics.instrument
         XCTAssertEqual(old.width, 352)
-        XCTAssertEqual(old.maxHeight, 640)
+        XCTAssertEqual(old.maximumHeight, 640)
         // The height never depended on the screen here.
-        XCTAssertEqual(old.height(900, on: CGRect(x: 0, y: 0, width: 1280, height: 500)), 640)
-        XCTAssertEqual(old.height(20), 160)
+        XCTAssertEqual(old.height(for: 900, on: CGRect(x: 0, y: 0, width: 1280, height: 500)), 640)
+        XCTAssertEqual(old.height(for: 20), 160)
 
-        let background = PanelBackgroundView(style: old)
+        let background = PanelBackgroundView(metrics: old)
         XCTAssertEqual(background.subviews.count, 1, "The glass is there")
         XCTAssertNil(background.layer?.backgroundColor)
         XCTAssertEqual(background.layer?.cornerRadius, Instrument.Radius.panel)
@@ -52,17 +51,17 @@ final class CutawaySwitchTests: XCTestCase {
     }
 
     func testTheWindowWithTheSwitchIsLargeSolidAndOnTheScreen() {
-        let new = PanelWindowStyle(cutaway: true)
-        XCTAssertEqual(new.height(788, on: CGRect(x: 0, y: 0, width: 2560, height: 1400)), 788)
-        XCTAssertEqual(CGSize(width: new.width, height: new.maxHeight), CGSize(width: 420, height: 788))
+        let new = PanelMetrics.cutaway
+        XCTAssertEqual(new.height(for: 788, on: CGRect(x: 0, y: 0, width: 2560, height: 1400)), 788)
+        XCTAssertEqual(CGSize(width: new.width, height: new.maximumHeight), CGSize(width: 420, height: 788))
 
         // A small display: 1280 x 800 with a menu bar and the Dock.
         let visible = CGRect(x: 0, y: 70, width: 1280, height: 700)
-        let size = CGSize(width: new.width, height: new.height(788, on: visible))
+        let size = CGSize(width: new.width, height: new.height(for: 788, on: visible))
         let frame = PanelPlacement.frame(for: CGRect(x: 1000, y: 770, width: 50, height: 30), panelSize: size, visibleFrame: visible)
         XCTAssertTrue(visible.contains(frame), "\(frame)")
 
-        let background = PanelBackgroundView(style: new)
+        let background = PanelBackgroundView(metrics: new)
         XCTAssertTrue(background.subviews.isEmpty, "No glass")
         XCTAssertEqual(background.layer?.backgroundColor?.alpha, 1)
         XCTAssertEqual(background.layer?.cornerRadius, Cutaway.Radius.panel)

@@ -16,7 +16,12 @@ public final class CopyHoverCoordinator: ObservableObject {
 
     @discardableResult
     public func copyActiveText() -> Bool {
-        guard let text = activeHoveredText, !text.isEmpty else { return false }
+        copy(activeHoveredText)
+    }
+
+    @discardableResult
+    func copy(_ text: String?) -> Bool {
+        guard let text, !text.isEmpty else { return false }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
 

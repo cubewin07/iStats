@@ -148,6 +148,8 @@ public struct NetworkPanel: View {
                 connectionPage(sample: sample)
             case .history:
                 HistoryPage(category: .network, coordinator: coordinator, preferences: preferences)
+            case .apps, .health, .charger:
+                EmptyView() // Only in the Cutaway panels.
             }
         }
         .onChange(of: selectedTab) { newTab in

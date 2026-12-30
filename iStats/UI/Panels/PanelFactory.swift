@@ -19,7 +19,7 @@ public enum PanelFactory {
         switch destination {
         case .overview:
             if cutaway {
-                CutawayPlaceholder(title: "Overview", destination: .overview)
+                cutawayPanel(.overview, initialTab: .overview, rememberLastTab: false, coordinator: coordinator, preferences: preferences)
             } else {
                 OverviewView(
                     coordinator: coordinator,
@@ -73,23 +73,43 @@ public enum PanelFactory {
         preferences: PreferencesStore = .shared,
         cutaway: Bool = Cutaway.isEnabled
     ) -> some View {
-        if cutaway, category == .cpu {
-            ChipPanel(coordinator: coordinator)
-        } else if cutaway {
-            CutawayPlaceholder(
-                title: CategoryIdentity(category).displayName(),
-                destination: .category(category)
-            )
+        if cutaway {
+            cutawayPanel(
+                .category(category), initialTab: initialTab, rememberLastTab: rememberLastTab, coordinator: coordinator,
+                preferences: preferences)
         } else {
             instrumentPanel(
                 category: category,
-                initialTab: initialTab,
+                initialTab: initialTab.forInstrument,
                 rememberLastTab: rememberLastTab,
                 focusSource: focusSource,
                 coordinator: coordinator,
                 preferences: preferences
             )
         }
+    }
+
+    /// Pictures and cards arrive with tasks 10.10 to 10.21. Until then a panel shows its light and its frame.
+    private static func cutawayPanel(
+        _ destination: PanelDestination, initialTab: PopoverTab, rememberLastTab: Bool, coordinator: MetricsCoordinator,
+        preferences: PreferencesStore
+    ) -> some View {
+        CutawayPanel(
+            destination: destination, initialTab: initialTab, rememberLastTab: rememberLastTab, coordinator: coordinator,
+            preferences: preferences
+        ) { stage in
+            if destination == .category(.cpu) { ChipPanelPicture(stage: stage, coordinator: coordinator) }
+        } cards: { tab, _ in
+            PanelCard(
+                destination: destination, title: destination.category.map { CutawayTabs.title(tab, for: $0) } ?? "Overview",
+                term: destination.category.flatMap { MetricGlossary.entries(for: $0).first?.key }
+            ) {
+                Text("Not built yet in the new interface.").cutaway(Cutaway.Typography.body)
+                    .foregroundStyle(Cutaway.colors(for: destination).secondTextOnCard)
+            }
+        }
+        // The window keeps its content view, so another panel must not take over the tab of the one before.
+        .id(destination)
     }
 
     @ViewBuilder

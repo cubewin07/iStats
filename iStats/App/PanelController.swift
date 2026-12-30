@@ -44,6 +44,8 @@ public final class PanelController: NSObject, ObservableObject {
     private var preferencesStore: PreferencesStore?
     private var transitionGeneration: UInt64 = 0
     internal var animateInTests: Bool = false
+    /// Tests give the size of the other interface.
+    internal var metrics = PanelMetrics.current
 
     private var shouldAnimateTransitions: Bool {
         (NSClassFromString("XCTestCase") == nil) || animateInTests
@@ -133,7 +135,7 @@ public final class PanelController: NSObject, ObservableObject {
         if let existing = transientPanel {
             panel = existing
         } else {
-            panel = MetricPanel()
+            panel = MetricPanel(metrics: metrics)
             panel.onCloseRequested = { [weak self] in
                 self?.close()
             }
@@ -167,6 +169,7 @@ public final class PanelController: NSObject, ObservableObject {
         }
 
         // Inject content into persistent host (A11)
+        if metrics.isSolid && isSwitching { panel.fadeContent() }
         panel.setSwiftUIContent(builtView)
 
         if !wasVisible {
@@ -514,7 +517,7 @@ public final class PanelController: NSObject, ObservableObject {
     private func setContentHeight(_ height: CGFloat, forPanel panel: MetricPanel, destination: PanelDestination?, animated: Bool) {
         guard panel.isVisible else { return }
 
-        let clampedHeight = PanelWindowStyle.current.height(height, on: panel.screen?.visibleFrame)
+        let clampedHeight = metrics.height(for: height, on: panel.screen?.visibleFrame)
         var targetFrame = panel.frame
         let referenceHeight = panel.targetHeight ?? targetFrame.height
         if abs(referenceHeight - clampedHeight) < 1.0 && abs(targetFrame.height - clampedHeight) < 1.0 {
@@ -531,10 +534,10 @@ public final class PanelController: NSObject, ObservableObject {
             if targetFrame.minY < minY {
                 targetFrame.origin.y = minY
                 let available = topY - minY
-                if available >= 160.0 {
+                if available >= metrics.minimumHeight {
                     targetFrame.size.height = available
                 } else {
-                    targetFrame.size.height = min(clampedHeight, max(160.0, screen.visibleFrame.height - 16.0))
+                    targetFrame.size.height = min(clampedHeight, max(metrics.minimumHeight, screen.visibleFrame.height - 16.0))
                 }
             }
         }
@@ -576,8 +579,8 @@ public final class PanelController: NSObject, ObservableObject {
 
     private func measureHeight<V: View>(of view: V) -> CGFloat {
         let measurer = NSHostingController(rootView: AnyView(view))
-        let measured = measurer.sizeThatFits(in: CGSize(width: PanelWindowStyle.current.width, height: PanelWindowStyle.current.maxHeight))
-        return PanelWindowStyle.current.height(measured.height)
+        let measured = measurer.sizeThatFits(in: CGSize(width: metrics.width, height: metrics.maximumHeight))
+        return metrics.height(for: measured.height)
     }
 
     private func reposition(panel: MetricPanel, relativeTo button: NSStatusBarButton, targetHeight: CGFloat, animated: Bool) {
@@ -587,8 +590,8 @@ public final class PanelController: NSObject, ObservableObject {
         let buttonRectOnScreen = window.convertToScreen(buttonRectInWindow)
 
         let targetSize = CGSize(
-            width: PanelWindowStyle.current.width,
-            height: PanelWindowStyle.current.height(targetHeight, on: screen.visibleFrame)
+            width: metrics.width,
+            height: metrics.height(for: targetHeight, on: screen.visibleFrame)
         )
 
         let targetFrame = PanelPlacement.frame(
@@ -610,11 +613,11 @@ public final class PanelController: NSObject, ObservableObject {
 
     private func reposition(panel: MetricPanel, anchoredTo anchorFrame: NSRect, targetHeight: CGFloat) {
         let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(anchorFrame) }) ?? NSScreen.main
-        let clampedHeight = PanelWindowStyle.current.height(targetHeight, on: screen?.visibleFrame)
+        let clampedHeight = metrics.height(for: targetHeight, on: screen?.visibleFrame)
         var targetFrame = NSRect(
             x: anchorFrame.minX,
             y: anchorFrame.maxY - clampedHeight,
-            width: PanelWindowStyle.current.width,
+            width: metrics.width,
             height: clampedHeight
         )
 
@@ -633,6 +636,9 @@ public final class PanelController: NSObject, ObservableObject {
         guard !screens.isEmpty else { return origin }
 
         let targetRect = CGRect(origin: origin, size: size)
+        if metrics.fitsScreen, let moved = PanelPlacement.movedOnScreen(targetRect, visibleFrames: screens.map(\.visibleFrame)) {
+            return moved.origin
+        }
         for screen in screens {
             if screen.visibleFrame.intersects(targetRect) {
                 return origin

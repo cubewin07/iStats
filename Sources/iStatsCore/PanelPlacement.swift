@@ -59,4 +59,19 @@ public enum PanelPlacement {
             height: round(panelSize.height)
         )
     }
+
+    /// Moves a pinned panel that hangs over an edge back onto the screen it is mostly on. Nil if it is on none.
+    /// A place saved at the old, smaller size can leave the large panel partly outside.
+    public static func movedOnScreen(_ frame: CGRect, visibleFrames: [CGRect], margin: CGFloat = 8) -> CGRect? {
+        func overlap(_ screen: CGRect) -> CGFloat {
+            let common = screen.intersection(frame)
+            return common.isNull ? 0 : common.width * common.height
+        }
+        guard let screen = visibleFrames.max(by: { overlap($0) < overlap($1) }), overlap(screen) > 0 else { return nil }
+        var moved = frame
+        moved.origin.x = max(min(frame.minX, screen.maxX - margin - frame.width), screen.minX + margin)
+        // Too high for the screen: better cut off below than above, where the title and the buttons are.
+        moved.origin.y = min(max(frame.minY, screen.minY + margin), screen.maxY - frame.height)
+        return moved
+    }
 }

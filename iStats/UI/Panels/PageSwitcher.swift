@@ -26,6 +26,8 @@ public struct PageSwitcher: View {
             return "Details"
         case .history:
             return "History"
+        case .apps, .health, .charger:
+            return "" // Only in the Cutaway panels.
         }
     }
 

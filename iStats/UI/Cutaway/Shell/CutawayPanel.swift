@@ -1,0 +1,239 @@
+import SwiftUI
+import iStatsCore
+
+/// The frame every Cutaway panel shares: light, picture, strip, tabs, cards and bottom bar.
+///
+/// The window has one height, that of the panel or of a low screen. `StageLayout` divides it, so a change of tab moves
+/// the parts inside and never the window.
+struct CutawayPanel<Picture: View, Cards: View>: View {
+    let destination: PanelDestination
+    @ViewBuilder let picture: (PictureStage) -> Picture
+    /// The cards of a tab. Asked only when there are readings, also old ones while paused.
+    @ViewBuilder let cards: (PopoverTab, PictureStage.Moment) -> Cards
+
+    private let coordinator: MetricsCoordinator
+    private let preferences: PreferencesStore
+    private let rememberLastTab: Bool
+    @StateObject private var feed: PanelFeed
+    @ObservedObject private var controller = PanelController.shared
+    @State private var selection: PopoverTab
+    @State private var explained: MetricTerm?
+    @State private var isShowingHelp = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        destination: PanelDestination, initialTab: PopoverTab = .overview, rememberLastTab: Bool = true,
+        coordinator: MetricsCoordinator, preferences: PreferencesStore,
+        @ViewBuilder picture: @escaping (PictureStage) -> Picture,
+        @ViewBuilder cards: @escaping (PopoverTab, PictureStage.Moment) -> Cards
+    ) {
+        self.destination = destination
+        self.coordinator = coordinator
+        self.preferences = preferences
+        self.rememberLastTab = rememberLastTab
+        self.picture = picture
+        self.cards = cards
+        _feed = StateObject(wrappedValue: PanelFeed(destination: destination, coordinator: coordinator, preferences: preferences))
+        _selection = State(initialValue: initialTab)
+    }
+
+    private var state: PanelFrameState { feed.state }
+    private var tabs: [PopoverTab] {
+        CutawayTabs.tabs(for: destination, hasBattery: state.hasBattery, hasFans: state.hasFans)
+    }
+    /// A saved tab may belong to the old interface or to another Mac.
+    private var tab: PopoverTab {
+        CutawayTabs.opening(selection, for: destination, hasBattery: state.hasBattery, hasFans: state.hasFans)
+    }
+    private var isPinned: Bool { controller.isPinned(for: destination) }
+
+    var body: some View {
+        GeometryReader { proxy in
+            frame(height: proxy.size.height)
+        }
+        .frame(width: Cutaway.Size.panelWidth)
+        .frame(minHeight: 0, idealHeight: Cutaway.Size.panelHeight, maxHeight: Cutaway.Size.panelHeight)
+        .background(WindowSight { feed.setSeen($0) })
+        .background(PanelLink(
+            closeOverlay: isShowingHelp || explained != nil ? { closeOverlay() } : nil,
+            reading: { [weak feed] in feed?.readingToCopy() }, command: handle))
+        .environment(\.explain) { term in explained = explained == term ? nil : term }
+    }
+
+    // MARK: - Parts
+
+    private func frame(height: CGFloat) -> some View {
+        let layout = StageLayout(
+            for: destination, tab: tab, availableHeight: height, hasStrip: state.strip != nil, hasBattery: state.hasBattery,
+            hasFans: state.hasFans)
+        let stage = PictureStage(
+            for: destination, tab: tab, availableHeight: height, hasStrip: state.strip != nil, hasBattery: state.hasBattery,
+            hasFans: state.hasFans, moment: state.moment)
+        let picturePart = layout?.picture ?? stage.height
+        return ZStack(alignment: .top) {
+            LayeredPicture(
+                art: PanelLightArt(destination: destination), size: PanelLightArt.size, ground: Cutaway.colors(for: destination).base
+            ) { EmptyView() }
+                .frame(height: height, alignment: .top)
+                .accessibilityHidden(true)
+            picture(stage)
+                .frame(height: picturePart + (stage.showsDrawing ? PictureStage.bleed : 0), alignment: .top)
+                .clipped()
+                .accessibilityElement(children: .contain)
+                .accessibilitySortPriority(2)
+            VStack(spacing: 0) {
+                if let strip = state.strip {
+                    StripView(
+                        destination: destination, strip: strip, resume: actions.togglePause, act: act,
+                        hide: { $0.forEach(coordinator.dismissAlert) })
+                }
+                if let category = destination.category, !tabs.isEmpty {
+                    TabBar(category: category, tabs: tabs, selected: tab, select: select)
+                }
+                cardArea
+                BottomBar(destination: destination, hasBattery: state.hasBattery, feed: feed.bar, select: actions.go)
+            }
+            .padding(.top, picturePart)
+            .accessibilityElement(children: .contain)
+            .accessibilitySortPriority(1)
+            PanelHeader(
+                destination: destination, name: state.name, isPaused: state.isPaused, isPinned: isPinned, hasBattery: state.hasBattery,
+                actions: actions)
+                .accessibilitySortPriority(3)
+        }
+        .frame(width: Cutaway.Size.panelWidth, height: height, alignment: .top)
+        .clipped()
+        .accessibilityHidden(isShowingHelp)
+        .overlay(alignment: .bottom) {
+            if let explained { ExplanationCard(entry: MetricGlossary.entry(for: explained)) { self.explained = nil } }
+        }
+        .overlay {
+            if isShowingHelp {
+                PanelHelp(destination: destination, enabled: state.enabled, hasBattery: state.hasBattery) { isShowingHelp = false }
+            }
+        }
+    }
+
+    private var cardArea: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: Cutaway.Space.cardGap) {
+                if let empty = state.empty {
+                    EmptyStateCard(
+                        destination: destination, state: empty, isUnavailable: state.moment != .paused, openSettings: actions.openSettings,
+                        tryAgain: { destination.category.map(coordinator.triggerImmediateSample) }, copyDiagnostics: copyDiagnostics)
+                } else if state.moment == .first {
+                    WaitingCard(destination: destination)
+                } else {
+                    cards(tab, state.moment)
+                }
+            }
+            .padding(EdgeInsets(top: 10, leading: Cutaway.Space.cardInset, bottom: 8, trailing: Cutaway.Space.cardInset))
+        }
+        .id(tab)
+        .frame(maxHeight: .infinity)
+    }
+
+    // MARK: - Actions
+
+    private var actions: PanelActions {
+        let staysOpen = isPinned
+        return PanelActions(
+            go: { if $0 != destination { controller.swap(to: $0, from: destination) } },
+            togglePause: { coordinator.toggleSamplingPaused() },
+            openSettings: { PanelChromeActions.openSettings(for: destination, closeTransientIfUnpinned: !staysOpen) },
+            togglePin: { controller.togglePin(for: destination) },
+            close: { staysOpen ? controller.unpin(destination: destination) : controller.close() },
+            showHelp: {
+                explained = nil
+                isShowingHelp = true
+            },
+            openUpdate: { PanelChromeActions.openUpdate(from: destination, closeTransientIfUnpinned: !staysOpen) },
+            perform: { PanelChromeActions.perform($0, closeTransientIfUnpinned: !staysOpen, destination: destination) },
+            quit: { PanelChromeActions.quitApp() })
+    }
+
+    private func act(_ action: PanelStrip.Alert.Action) {
+        switch action {
+        case .show(let target): actions.go(target)
+        case .open(let quick): actions.perform(quick)
+        }
+    }
+
+    private func closeOverlay() {
+        if isShowingHelp { isShowingHelp = false } else { explained = nil }
+    }
+
+    private func copyDiagnostics() {
+        let availability = coordinator.categoryAvailability
+        Task {
+            let report = await Task.detached { DiagnosticsReport.current(availability: availability).render() }.value
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(report, forType: .string)
+        }
+    }
+
+    private func select(_ next: PopoverTab) {
+        guard next != tab else { return }
+        withAnimation(reduceMotion || state.isLowPower ? nil : .easeOut(duration: 0.22)) { selection = next }
+        explained = nil
+        if rememberLastTab, let category = destination.category { preferences.setLastSelectedTab(next, for: category) }
+    }
+
+    private func handle(_ command: PanelCommand) {
+        switch command {
+        case .previousPage, .nextPage:
+            guard !isShowingHelp, let index = tabs.firstIndex(of: tab) else { return }
+            let next = index + (command == .nextPage ? 1 : -1)
+            if tabs.indices.contains(next) { select(tabs[next]) }
+        case .selectDestination(let index):
+            if state.destinations.indices.contains(index) { actions.go(state.destinations[index]) }
+        case .nextDestination: actions.go(neighbor(1))
+        case .previousDestination: actions.go(neighbor(-1))
+        case .togglePin: actions.togglePin()
+        case .openPreferences: actions.openSettings()
+        case .quit: actions.quit()
+        case .showGlossary: if isShowingHelp { isShowingHelp = false } else { actions.showHelp() }
+        case .close: actions.close()
+        }
+    }
+
+    private func neighbor(_ offset: Int) -> PanelDestination {
+        destination.neighbor(offset: offset, in: state.destinations.compactMap(\.category))
+    }
+}
+
+/// Connects the window's keyboard to the panel in it.
+private struct PanelLink: NSViewRepresentable {
+    let closeOverlay: (() -> Void)?
+    let reading: () -> String?
+    let command: (PanelCommand) -> Void
+
+    func makeNSView(context: Context) -> LinkView { LinkView() }
+    func updateNSView(_ view: LinkView, context: Context) {
+        view.link = self
+        view.connect()
+    }
+
+    final class LinkView: NSView {
+        var link: PanelLink?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); connect() }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if let panel = window as? MetricPanel, newWindow !== panel, panel.contentOwner === self {
+                panel.closeOverlay = nil
+                panel.readingToCopy = nil
+                panel.contentCommand = nil
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        func connect() {
+            guard let panel = window as? MetricPanel, let link else { return }
+            panel.contentOwner = self
+            panel.closeOverlay = link.closeOverlay
+            panel.readingToCopy = link.reading
+            panel.contentCommand = link.command
+        }
+    }
+}

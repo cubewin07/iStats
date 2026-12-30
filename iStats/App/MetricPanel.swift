@@ -22,32 +22,9 @@ extension Notification.Name {
     public static let panelCommandReceived = Notification.Name("iStats.panelCommandReceived")
 }
 
-/// Size and background of the panel window: the only place where `-iStatsCutaway YES` changes the window.
-/// Task 10.9 replaces it with `PanelMetrics`.
-struct PanelWindowStyle: Equatable {
-    static let current = PanelWindowStyle(cutaway: Cutaway.isEnabled)
-
-    let width: CGFloat
-    let maxHeight: CGFloat
-    let cornerRadius: CGFloat
-    /// Cutaway panels are solid (ADR 0019): glass would be blended again even below an opaque picture.
-    let isSolid: Bool
-    /// The large panel is taller than a small screen. The old one keeps its height as before.
-    let fitsScreen: Bool
-
-    init(cutaway: Bool) {
-        width = cutaway ? Cutaway.Size.panelWidth : Instrument.Size.panelWidth
-        maxHeight = cutaway ? Cutaway.Size.panelHeight : Instrument.Size.maxHeight
-        cornerRadius = cutaway ? Cutaway.Radius.panel : Instrument.Radius.panel
-        isSolid = cutaway
-        fitsScreen = cutaway
-    }
-
-    /// `visible` is the part of the screen without menu bar and Dock. 14 pt: 6 below the menu bar and 8 at the bottom.
-    func height(_ height: CGFloat, on visible: CGRect? = nil) -> CGFloat {
-        let limit = fitsScreen ? min(maxHeight, visible.map { $0.height - 14 } ?? maxHeight) : maxHeight
-        return min(max(height, 160.0), limit)
-    }
+extension PanelMetrics {
+    /// The set that matches `-iStatsCutaway`.
+    static let current = PanelMetrics.current(isCutaway: Cutaway.isEnabled)
 }
 
 /// A custom borderless glass panel hosting SwiftUI instrument views (ADR 0009 / Task 8.3, ADR 0011 / Task 9.3).
@@ -74,15 +51,29 @@ public final class MetricPanel: NSPanel {
     public var onContentHeightChanged: ((CGFloat) -> Void)?
 
     /// Persistent glass backdrop + SwiftUI host (reused across category switches; A11 / 8.5.6a).
-    internal let backgroundContainer = PanelBackgroundView()
+    internal let backgroundContainer: PanelBackgroundView
     internal let hostingView = NSHostingView(rootView: AnyView(EmptyView()))
     internal var targetHeight: CGFloat?
     /// Counts frame animations, so a finished one can tell whether a newer one has replaced it.
     internal var frameAnimationCount: UInt64 = 0
 
-    public init(contentRect: NSRect? = nil) {
+    /// Takes the commands instead of the notification, which every other panel that is still in memory hears too.
+    var contentCommand: ((PanelCommand) -> Void)?
+    /// The view that set the closures here. The one it replaces leaves later and must not clear them.
+    weak var contentOwner: NSView?
+    /// Set while something lies over the panel, such as the help. Esc closes that first.
+    var closeOverlay: (() -> Void)?
+    /// The panel's main reading as text, for ⌘C while the pointer is over nothing to copy.
+    var readingToCopy: (() -> String?)?
+
+    public convenience init(contentRect: NSRect? = nil) {
+        self.init(contentRect: contentRect, metrics: .current)
+    }
+
+    init(contentRect: NSRect? = nil, metrics: PanelMetrics) {
+        backgroundContainer = PanelBackgroundView(metrics: metrics)
         super.init(
-            contentRect: contentRect ?? NSRect(x: 0, y: 0, width: PanelWindowStyle.current.width, height: 400),
+            contentRect: contentRect ?? NSRect(x: 0, y: 0, width: metrics.width, height: 400),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -145,9 +136,14 @@ public final class MetricPanel: NSPanel {
             userInfo: info.isEmpty ? nil : info
         )
         onCommand?(command)
+        contentCommand?(command)
     }
 
     public override func keyDown(with event: NSEvent) {
+        if event.keyCode == PanelKeyMap.escapeKeyCode, let closeOverlay {
+            closeOverlay()
+            return
+        }
         let flags = event.modifierFlags
         let input = PanelKeyInput(
             keyCode: event.keyCode,
@@ -172,7 +168,7 @@ public final class MetricPanel: NSPanel {
         case .unpin:
             onUnpinRequested?()
         case .copy:
-            if !CopyHoverCoordinator.shared.copyActiveText() {
+            if !CopyHoverCoordinator.shared.copyActiveText(), !CopyHoverCoordinator.shared.copy(readingToCopy?()) {
                 super.keyDown(with: event)
             }
         case .selectDestination(let index):
@@ -197,6 +193,11 @@ public final class MetricPanel: NSPanel {
         }
     }
 
+    /// Esc from a text field arrives here instead of in `keyDown`.
+    public override func cancelOperation(_ sender: Any?) {
+        if let closeOverlay { closeOverlay() } else { super.cancelOperation(sender) }
+    }
+
     /// Swaps the SwiftUI root view in place on the persistent hosting view without rebuilding AppKit layers.
     public func setSwiftUIContent<V: View>(_ view: V) {
         let wrapped = view
@@ -206,6 +207,16 @@ public final class MetricPanel: NSPanel {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         hostingView.rootView = AnyView(wrapped)
+    }
+
+    /// The new panel appears through the old one, once. The display system blends two still images.
+    func fadeContent() {
+        guard NSClassFromString("XCTestCase") == nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.15
+        hostingView.layer?.add(fade, forKey: "contentFade")
     }
 
     /// Tears down hosted SwiftUI content so timelines stop and `onDisappear` fires cleanly.
@@ -249,16 +260,16 @@ public final class MetricPanel: NSPanel {
 
 final class PanelBackgroundView: NSView {
 
-    private let style: PanelWindowStyle
+    private let metrics: PanelMetrics
 
-    init(frame frameRect: NSRect = .zero, style: PanelWindowStyle = .current) {
-        self.style = style
+    init(frame frameRect: NSRect = .zero, metrics: PanelMetrics = .current) {
+        self.metrics = metrics
         super.init(frame: frameRect)
         setupBackground()
     }
 
     required init?(coder: NSCoder) {
-        style = .current
+        metrics = .current
         super.init(coder: coder)
         setupBackground()
     }
@@ -287,20 +298,20 @@ final class PanelBackgroundView: NSView {
         } else {
             layer?.borderColor = NSColor.black.withAlphaComponent(isHighContrast ? 0.28 : 0.12).cgColor
         }
-        if style.isSolid {
+        if metrics.isSolid {
             layer?.backgroundColor = CutawayPalette.light(for: .overview, dark: isDark).base.cgColor
         }
     }
 
     private func setupBackground() {
         wantsLayer = true
-        layer?.cornerRadius = style.cornerRadius
+        layer?.cornerRadius = metrics.cornerRadius
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         layer?.borderWidth = 0.5
         updateBorderAppearance()
 
-        if style.isSolid { return }
+        if metrics.isSolid { return }
 
         if #available(macOS 26.0, *) {
             let glassView = NSGlassEffectView()
