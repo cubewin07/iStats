@@ -17,6 +17,12 @@ public struct PanelGlance: Sendable {
     public var visual: CategoryVisual?
     public var scrubFormat: (@Sendable (Double) -> String)?
 
+    /// The big number as text, with separators from 1,000 up.
+    func numberText(_ value: Double) -> String {
+        guard format == "%.0f", value.isFinite, value >= 1_000, value < 1e15 else { return String(format: format, value) }
+        return Units.groupedCount(Int(value.rounded()))
+    }
+
     public init(
         value: Double? = nil,
         formattedValue: String? = nil,
@@ -370,6 +376,11 @@ public struct PanelScaffold<Content: View>: View {
         .padding(.top, topPadding)
         .padding(.bottom, bottomPadding)
         .frame(width: Instrument.Size.panelWidth)
+        .background(alignment: .top) {
+            if let category = destination.category {
+                PanelGlow(tint: CategoryPalette.tint(for: category))
+            }
+        }
         .coordinateSpace(name: "PanelScaffoldProbe")
         .background(
             GeometryReader { proxy in
@@ -433,7 +444,7 @@ public struct PanelScaffold<Content: View>: View {
                                 .foregroundColor(CategoryPalette.tint(for: category))
                             LiveNumber(
                                 value: glance.value ?? 0,
-                                format: { String(format: glance.format, $0) },
+                                format: glance.numberText,
                                 font: Instrument.Typography.displayCompact,
                                 unit: glance.unit
                             )
@@ -445,7 +456,7 @@ public struct PanelScaffold<Content: View>: View {
                                 .foregroundColor(sec.color)
                             LiveNumber(
                                 value: sec.value,
-                                format: { String(format: glance.format, $0) },
+                                format: glance.numberText,
                                 font: Instrument.Typography.displayCompact,
                                 unit: sec.unit
                             )
@@ -467,7 +478,7 @@ public struct PanelScaffold<Content: View>: View {
                     } else {
                         LiveNumber(
                             value: glance.value ?? 0,
-                            format: { String(format: glance.format, $0) },
+                            format: glance.numberText,
                             font: Instrument.Typography.display,
                             unit: glance.unit.isEmpty ? nil : glance.unit
                         )
@@ -509,7 +520,7 @@ public struct PanelScaffold<Content: View>: View {
 
             // Headline
             if chrome.isLoading {
-                Text("Loading...")
+                Text("Taking the first reading…")
                     .font(Instrument.Typography.headline)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
@@ -647,7 +658,7 @@ public struct PanelScaffold<Content: View>: View {
         if let custom = glance.formattedValue {
             primaryText = glance.unit.isEmpty ? custom : "\(custom) \(glance.unit)"
         } else {
-            let num = String(format: glance.format, glance.value ?? 0)
+            let num = glance.numberText(glance.value ?? 0)
             primaryText = glance.unit.isEmpty ? num : "\(num) \(glance.unit)"
         }
         if glance.headline.isEmpty {
@@ -743,8 +754,10 @@ public struct PanelScaffold<Content: View>: View {
                     category: category,
                     mode: mode,
                     height: glance.chartHeight,
+                    showsScaleTop: true,
                     valueFormatter: resolvedScrubFormatter
                 )
+                .padding(.horizontal, Instrument.Space.xl)
                 .opacity(chrome.isPaused ? 0.4 : 1.0)
                 .transition(.opacity)
             } else {
@@ -768,15 +781,10 @@ public struct PanelScaffold<Content: View>: View {
             )
             .padding(.top, 14)
         } else if chrome.isLoading {
-            VStack(spacing: Instrument.Space.m) {
-                ProgressView()
-                    .scaleEffect(0.8)
-                Text("Acquiring telemetry...")
-                    .font(Instrument.Typography.caption)
-                    .foregroundColor(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 120)
-            .padding(.top, 10)
+            ProgressView()
+                .controlSize(.small)
+                .frame(maxWidth: .infinity, minHeight: 120)
+                .padding(.top, 10)
         } else {
             let bodyFits = (measuredBodyHeight ?? 0) <= scrollVisibleHeight + 0.5
             let transition: AnyTransition = (selection == .history && policy == .full)

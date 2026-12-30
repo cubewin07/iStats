@@ -44,7 +44,7 @@ public struct RingStack: View {
                     // Track
                     Circle()
                         .stroke(
-                            Instrument.Surface.inset,
+                            Color.primary.opacity(0.08),
                             style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
                         )
                         .frame(width: radius * 2.0, height: radius * 2.0)

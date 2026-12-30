@@ -130,6 +130,12 @@ public enum Units {
         return (value, suffixes[index], format)
     }
 
+    /// Byte count at reading precision: one decimal below 10, none above ("8.0 GiB", "512 MiB").
+    public static func formatBytesCompact(_ bytes: UInt64, standard: ByteUnitStandard = .iec) -> String {
+        let parts = byteComponents(bytes, standard: standard)
+        return "\(String(format: parts.format, parts.value)) \(parts.unit)"
+    }
+
     /// Convenience SI byte formatter (1000 base).
     public static func formatBytesSI(_ bytes: Int64, fractionDigits: Int = 1) -> String {
         formatBytes(UInt64(max(0, bytes)), standard: .si, fractionDigits: fractionDigits)
@@ -279,14 +285,18 @@ public enum Units {
 
     /// Format a rotational speed in Revolutions Per Minute (RPM) (Requirements 4.1, 11.3).
     public static func formatRPM(_ rpm: Int) -> String {
+        "\(groupedCount(rpm)) RPM"
+    }
+
+    /// A whole number with thousands separators, e.g. "2,502".
+    public static func groupedCount(_ count: Int) -> String {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US")
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = true
         formatter.groupingSeparator = ","
         formatter.groupingSize = 3
-        let formatted = formatter.string(from: NSNumber(value: max(0, rpm))) ?? "\(max(0, rpm))"
-        return "\(formatted) RPM"
+        return formatter.string(from: NSNumber(value: max(0, count))) ?? "\(max(0, count))"
     }
 
 

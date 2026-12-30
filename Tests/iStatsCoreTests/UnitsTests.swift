@@ -114,6 +114,19 @@ final class UnitsTests: XCTestCase {
         XCTAssertEqual(Units.formatRPM(-500), "0 RPM")
     }
 
+    func testFormatBytesCompactKeepsOneDecimalOnlyBelowTen() {
+        let gib: UInt64 = 1024 * 1024 * 1024
+        XCTAssertEqual(Units.formatBytesCompact(8 * gib), "8.0 GiB")
+        XCTAssertEqual(Units.formatBytesCompact(994 * gib), "994 GiB")
+        XCTAssertEqual(Units.formatBytesCompact(gib / 2), "512 MiB")
+    }
+
+    func testGroupedCount() {
+        XCTAssertEqual(Units.groupedCount(950), "950")
+        XCTAssertEqual(Units.groupedCount(2502), "2,502")
+        XCTAssertEqual(Units.groupedCount(-5), "0")
+    }
+
     func testFormatFanBounds() {
         XCTAssertEqual(Units.formatFanBounds(min: 1200, max: 5500), "1,200 RPM – 5,500 RPM")
         XCTAssertEqual(Units.formatFanBounds(min: 1200, max: nil), "Min: 1,200 RPM")

@@ -175,6 +175,14 @@ public enum ThermalRamp {
         ColorStop(temp: 105.0, r: 0xFF/255.0, g: 0x4D/255.0, b: 0x4D/255.0)
     ]
 
+    /// The ramp laid out on a 30 to 110 °C bar, each color at its own temperature.
+    static let scale = LinearGradient(
+        stops: stops.map { stop in
+            Gradient.Stop(color: color(celsius: stop.temp), location: (stop.temp - 30) / 80)
+        },
+        startPoint: .leading, endPoint: .trailing
+    )
+
     public static var linearGradient: LinearGradient {
         LinearGradient(
             gradient: Gradient(colors: stops.map {

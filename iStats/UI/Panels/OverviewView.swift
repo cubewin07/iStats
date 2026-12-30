@@ -121,7 +121,8 @@ public struct OverviewView: View {
                 .padding(.bottom, Instrument.Space.xs)
 
                 overviewTitleRow
-                    .padding(.bottom, Instrument.Space.s)
+                    .frame(height: Instrument.Size.titleRowHeight)
+                    .padding(.bottom, Instrument.Space.xs)
 
                 if coordinator.isSamplingPaused {
                     StatusRibbon(
@@ -317,8 +318,9 @@ public struct OverviewView: View {
             guard let boot = coordinator.latestDisk?.value.volumes.first(where: { $0.mountPoint == "/" }), boot.total > 0 else { return nil }
             return .capacity(Double(boot.used) / Double(boot.total))
         case .power:
-            // The tile's number is the charge, so the picture shows how much power the Mac has been using.
-            return .draw(coordinator.store.scalarHistory(for: .powerWatts, maxPoints: 30))
+            // A desktop Mac has no charge to show, so it keeps the line graph of its power use.
+            guard let power = coordinator.latestPower?.value, power.hasBattery, let charge = power.charge else { return nil }
+            return .battery(charge: charge, isCharging: power.state == .charging, symbol: nil)
         }
     }
 
@@ -429,12 +431,9 @@ struct BusiestAppsRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 16)
             }
-            .padding(.horizontal, Instrument.Space.m)
-            .padding(.vertical, Instrument.Space.s)
-            .background(
-                RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
-                    .fill(isHovered ? Instrument.Surface.moduleHover : Instrument.Surface.module)
-            )
+            .padding(.horizontal, 10)
+            .padding(.vertical, Instrument.Space.m)
+            .cardBackground(isHovered: isHovered)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -455,7 +454,6 @@ public struct OverviewTile: View {
     public let action: () -> Void
 
     @State private var isHovered: Bool = false
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     public init(
         model: OverviewTileModel,
@@ -489,29 +487,10 @@ public struct OverviewTile: View {
                 valueRow
                 bottomZone
             }
-            .padding(.horizontal, Instrument.Space.m)
-            .padding(.vertical, Instrument.Space.s)
+            .padding(.horizontal, 10)
+            .padding(.vertical, Instrument.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
-                    .fill(isHovered ? Instrument.Surface.moduleHover : Instrument.Surface.module)
-            )
-            .overlay {
-                if colorSchemeContrast == .increased {
-                    RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
-                        .stroke(Color.primary.opacity(0.35), lineWidth: 1.0)
-                } else {
-                    RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Instrument.Surface.edgeHighlight, .clear],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 0.5
-                        )
-                }
-            }
+            .cardBackground(isHovered: isHovered)
             .contentShape(RoundedRectangle(cornerRadius: Instrument.Radius.module, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -526,9 +505,10 @@ public struct OverviewTile: View {
     private var headerRow: some View {
         HStack(spacing: Instrument.Space.xs) {
             Image(systemName: model.symbolName)
-                .font(Instrument.Typography.icon(Instrument.Icon.regular, weight: .medium))
+                // The battery symbol is drawn twice as wide as the others.
+                .font(Instrument.Typography.icon(model.symbolName.hasPrefix("battery") ? 8 : Instrument.Icon.regular, weight: .medium))
                 .foregroundColor(isUnavailable ? .secondary : accentColor)
-                .frame(width: 14, alignment: .center)
+                .frame(width: 15, alignment: .center)
 
             Text(model.displayName)
                 .font(Instrument.Typography.captionStrong)
@@ -548,6 +528,8 @@ public struct OverviewTile: View {
                     .frame(width: 6, height: 6)
             }
         }
+        // Symbols differ in height; the tiles must not.
+        .frame(height: 14)
     }
 
     private var valueRow: some View {
@@ -555,6 +537,7 @@ public struct OverviewTile: View {
             HStack(alignment: .firstTextBaseline, spacing: Instrument.Space.xxs) {
                 Text(model.headline)
                     .font(Instrument.Typography.tileValue)
+                    .padding(.leading, Instrument.opticalInset(for: model.headline, size: 22))
                     .foregroundColor(model.hasData ? .primary : .secondary.opacity(0.6))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)

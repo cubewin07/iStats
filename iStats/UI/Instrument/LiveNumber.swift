@@ -93,8 +93,11 @@ public struct LiveNumber: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Instrument.Space.xxs) {
+        HStack(alignment: .firstTextBaseline, spacing: isHero && unit?.first?.isLetter == true ? 5 : Instrument.Space.xxs) {
             numberView
+                .padding(.leading, font == Instrument.Typography.display ? Instrument.opticalInset(
+                    for: format(bypassCadenceGate ? value : gate.displayedValue), size: 44
+                ) : 0)
             if let shownUnit = (bypassCadenceGate ? unit : gate.displayedUnit) ?? unit {
                 Text(shownUnit)
                     .font(unitFont)
@@ -183,6 +186,10 @@ public struct LiveNumber: View {
                     .tracking(opticalTracking)
             }
         }
+    }
+
+    private var isHero: Bool {
+        font == Instrument.Typography.display || font == Instrument.Typography.displayCompact
     }
 
     private var opticalTracking: CGFloat {

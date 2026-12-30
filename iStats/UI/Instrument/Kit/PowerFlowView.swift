@@ -12,6 +12,10 @@ public struct PowerFlowView: View {
 
     private static let dashPattern: [CGFloat] = [5.0, 7.0]
     private static let dashPeriod: Double = 12.0
+    private static let nodeWidth: CGFloat = 64
+    private static let nodeCenterY: CGFloat = 40
+    private static let macDiameter: CGFloat = 42
+    private static let sideDiameter: CGFloat = 34
 
     public init(flow: PowerFlow, variant: PowerStateVariant) {
         self.flow = flow
@@ -54,26 +58,30 @@ public struct PowerFlowView: View {
             let elapsed = max(0.0, timeline.date.timeIntervalSinceReferenceDate - animationOrigin)
 
             Canvas { context, size in
-                let adapterPos = CGPoint(x: 45, y: 54)
-                let macPos = CGPoint(x: size.width / 2.0, y: 18)
-                let batteryPos = CGPoint(x: size.width - 45, y: 54)
+                let row = Self.nodeCenterY
+                let adapter = CGPoint(x: Self.nodeWidth / 2, y: row)
+                let mac = CGPoint(x: size.width / 2, y: row)
+                let battery = CGPoint(x: size.width - Self.nodeWidth / 2, y: row)
+                let gap: CGFloat = 5
+                let side = Self.sideDiameter / 2 + gap
+                let center = Self.macDiameter / 2 + gap
 
-                // Path 1: Adapter -> Mac
+                // Power always moves along these paths from start to end.
                 var pathAdapterToMac = Path()
-                pathAdapterToMac.move(to: CGPoint(x: adapterPos.x + 14, y: adapterPos.y - 8))
-                pathAdapterToMac.addLine(to: CGPoint(x: macPos.x - 14, y: macPos.y + 10))
+                pathAdapterToMac.move(to: CGPoint(x: adapter.x + side, y: row))
+                pathAdapterToMac.addLine(to: CGPoint(x: mac.x - center, y: row))
 
-                // Path 2: Battery -> Mac
                 var pathBatteryToMac = Path()
-                pathBatteryToMac.move(to: CGPoint(x: batteryPos.x - 14, y: batteryPos.y - 8))
-                pathBatteryToMac.addLine(to: CGPoint(x: macPos.x + 14, y: macPos.y + 10))
+                pathBatteryToMac.move(to: CGPoint(x: battery.x - side, y: row))
+                pathBatteryToMac.addLine(to: CGPoint(x: mac.x + center, y: row))
 
-                // Path 3: Adapter -> Battery (Curved along bottom)
+                // Charging passes the Mac by, over the top.
                 var pathAdapterToBattery = Path()
-                pathAdapterToBattery.move(to: CGPoint(x: adapterPos.x, y: adapterPos.y + 16))
-                pathAdapterToBattery.addQuadCurve(
-                    to: CGPoint(x: batteryPos.x, y: batteryPos.y + 16),
-                    control: CGPoint(x: size.width / 2.0, y: 88)
+                pathAdapterToBattery.move(to: CGPoint(x: adapter.x + 8, y: row - side))
+                pathAdapterToBattery.addCurve(
+                    to: CGPoint(x: battery.x - 8, y: row - side),
+                    control1: CGPoint(x: adapter.x + 50, y: -6),
+                    control2: CGPoint(x: battery.x - 50, y: -6)
                 )
 
                 // Draw baseline tracks
@@ -120,7 +128,7 @@ public struct PowerFlowView: View {
             }
             .frame(height: 92)
             .overlay(
-                HStack(alignment: .top) {
+                HStack(alignment: .top, spacing: 0) {
                     // Node 1: Adapter
                     let adapterW = (flow.adapterToMac ?? 0) + (flow.adapterToBattery ?? 0)
                     powerNode(
@@ -129,7 +137,6 @@ public struct PowerFlowView: View {
                         watts: adapterW > 0 ? adapterW : nil,
                         isActive: adapterW > 0
                     )
-                    .padding(.top, 36)
 
                     Spacer()
 
@@ -138,6 +145,7 @@ public struct PowerFlowView: View {
                     powerNode(
                         icon: "laptopcomputer",
                         label: "Mac",
+                        diameter: Self.macDiameter,
                         watts: macW > 0 ? macW : nil,
                         isActive: macW > 0
                     )
@@ -150,12 +158,12 @@ public struct PowerFlowView: View {
                         icon: "battery.100percent",
                         label: "Battery",
                         watts: battW,
-                        wattsPrefix: flow.adapterToBattery != nil ? "+" : (flow.batteryToMac != nil ? "-" : nil),
+                        wattsPrefix: flow.adapterToBattery != nil ? "+" : (flow.batteryToMac != nil ? "\u{2212}" : nil),
                         isActive: battW != nil && battW! > 0
                     )
-                    .padding(.top, 36)
                 }
-                .padding(.horizontal, 10)
+                .padding(.top, Self.nodeCenterY - Self.macDiameter / 2),
+                alignment: .top
             )
         }
     }
@@ -197,24 +205,25 @@ public struct PowerFlowView: View {
     private func powerNode(
         icon: String,
         label: String,
+        diameter: CGFloat = PowerFlowView.sideDiameter,
         watts: Double?,
         wattsPrefix: String? = nil,
         isActive: Bool
     ) -> some View {
-        VStack(spacing: 3) {
+        VStack(spacing: Instrument.Space.xxs) {
             ZStack {
                 Circle()
-                    .fill(Color.primary.opacity(0.06))
-                    .frame(width: 32, height: 32)
-
+                    .fill(isActive ? activeColor.opacity(0.14) : Color.primary.opacity(0.05))
                 Circle()
-                    .stroke(isActive ? activeColor : inactiveColor, lineWidth: 1.5)
-                    .frame(width: 32, height: 32)
+                    .strokeBorder(isActive ? activeColor : inactiveColor, lineWidth: 1.5)
 
                 Image(systemName: icon)
-                    .font(Instrument.Typography.icon(Instrument.Icon.medium, weight: .semibold))
+                    .font(Instrument.Typography.icon(diameter > Self.sideDiameter ? 17 : Instrument.Icon.medium, weight: .semibold))
                     .foregroundColor(isActive ? activeColor : .secondary)
             }
+            .frame(width: diameter, height: diameter)
+            // Every label starts on the same line, whatever the size of its circle.
+            .frame(height: Self.macDiameter)
 
             Text(label)
                 .font(Instrument.Typography.micro)
@@ -223,15 +232,15 @@ public struct PowerFlowView: View {
             if let w = watts, w > 0 {
                 let prefix = wattsPrefix ?? ""
                 Text("\(prefix)\(String(format: "%.1f", w)) W")
-                    .font(Instrument.Typography.micro.monospacedDigit())
+                    .font(Instrument.Typography.value)
                     .foregroundColor(isActive ? .primary : .secondary)
             } else {
                 Text("—")
-                    .font(Instrument.Typography.micro.monospacedDigit())
+                    .font(Instrument.Typography.value)
                     .foregroundColor(.secondary.opacity(0.5))
             }
         }
-        .frame(width: 64)
+        .frame(width: Self.nodeWidth)
     }
 }
 
