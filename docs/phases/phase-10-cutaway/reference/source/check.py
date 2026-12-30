@@ -1,5 +1,5 @@
 """Checks every board, or those named: python3 check.py [A-CPU,A-CPU-Dark]
-Contrast, small and cut-off text on the real pixels, on every tab of the panel, then every button clicked. `python3 check.py paused [names]` does the same after a click on pause. `python3 check.py shot out.png A-CPU,A-Disk [scale]` takes a picture.
+Contrast, small and cut-off text on the real pixels, on every tab of the panel, then every button clicked. `python3 check.py paused [names]` does the same after a click on pause. `python3 check.py shot out.png A-CPU,A-Disk [scale]` takes a picture, `python3 check.py export [names]` one of each board at 2x into ../boards/, as JPEG. Both with fans and power dots standing still.
 Needs Google Chrome, numpy and Pillow. Accepted findings: text dimmed behind the app card, and the 10 px speeds in the sample menu bar."""
 import subprocess,json,re,sys,os,html,shutil,signal,tempfile,threading
 from concurrent.futures import ThreadPoolExecutor
@@ -76,17 +76,27 @@ def judge(J,im):
         if fs<11: bad.append(f'small {fs}px "{t}"')
     return bad+['cut off: '+t for t in J['ov']]
 def click(b): return b,output('c_'+b,['--window-size=1000,800','--virtual-time-budget=4000','--dump-dom',f'http://127.0.0.1:{PORT}/c/{b}.dc.html']) or 'NO OUTPUT'
+serve.INJECT['e']=lambda b:b+'<style>*{animation:none!important}</style>'  # fans and power dots stand still, so every picture is the same
 def shot(out,names,sc):
     def go(b):
-        w,h=size(b);f=picture('s_'+b,['--hide-scrollbars',f'--force-device-scale-factor={sc}',f'--window-size={max(w,500)},{h}','--virtual-time-budget=2500'],f'http://127.0.0.1:{PORT}/{b}.dc.html')
+        w,h=size(b);f=picture('s_'+b,['--hide-scrollbars',f'--force-device-scale-factor={sc}',f'--window-size={max(w,500)},{h}','--virtual-time-budget=2500'],f'http://127.0.0.1:{PORT}/e/{b}.dc.html')
         return Image.open(f).convert('RGB').crop((0,0,int(w*sc),int(h*sc)))
     with ThreadPoolExecutor(4) as ex: ims=list(ex.map(go,names))
+    if len(ims)==1: return ims[0].save(out)  # exactly the board, for comparing
     g=int(12*sc);o=Image.new('RGB',(sum(i.width+g for i in ims)+g,max(i.height for i in ims)+2*g),'#7a7a7a');x=g
     for i in ims: o.paste(i,(x,g));x+=i.width+g
     o.save(out)
+def export(names):
+    out=os.environ.get('BOARDS') or os.path.join(serve.HERE,'..','boards');os.makedirs(out,exist_ok=True)
+    def go(b):
+        w,h=size(b);f=picture('e_'+b,['--hide-scrollbars','--force-device-scale-factor=2',f'--window-size={max(w,500)},{h}','--virtual-time-budget=2500'],f'http://127.0.0.1:{PORT}/e/{b}.dc.html')
+        if not f: return b
+        Image.open(f).convert('RGB').crop((0,0,w*2,h*2)).save(f'{out}/{b}.jpg',quality=90,subsampling=0,optimize=True,progressive=True);os.remove(f)
+    with ThreadPoolExecutor(6) as ex: print('exported',len(names),'failed',[b for b in ex.map(go,names) if b])
 try:
     a=sys.argv[1:]
     if a[:1]==['shot']: shot(a[1],a[2].split(','),float(a[3]) if len(a)>3 else 1.5)
+    elif a[:1]==['export']: export(a[1].split(',') if len(a)>1 else sorted(META))
     else:
         B=a[0].split(',') if a else sorted(META)
         with ThreadPoolExecutor(8) as ex:
