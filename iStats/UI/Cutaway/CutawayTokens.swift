@@ -159,6 +159,31 @@ public enum Cutaway {
     }
 }
 
+// MARK: - Battery, Network and Disk pictures (10.3c)
+
+/// Sizes of the boards that no style above has.
+extension Cutaway.Typography {
+    /// The two speeds of the Network picture (`big` in `part3.js`) and their unit.
+    static let trafficNumber = Style(48, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+    static let trafficUnit = Style(15, .medium)
+    /// The charge inside the battery (`num(pn, 38)` in `part4.js`) and the time beside it.
+    static let chargeNumber = Style(38, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+    static let chargeTime = Style(16, .semibold)
+    /// The name of a drive, its sizes, and the read and write speeds with their unit (`part3.js`).
+    static let driveName = Style(14, .semibold)
+    static let driveSize = Style(17, .semibold)
+    static let driveRate = Style(21, .semibold, design: .rounded)
+    static let driveRateUnit = Style(12, .semibold, design: .rounded)
+
+    /// The time and charge pointed at, below the battery (`{{bt.lab}}`).
+    static let smallNumberStrong = Style(12, .semibold, tabular: true)
+
+    static let ofBatteryNetworkAndDisk = [
+        smallNumberStrong,
+        trafficNumber, trafficUnit, chargeNumber, chargeTime, driveName, driveSize, driveRate, driveRateUnit,
+    ]
+}
+
 /// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.
 struct CutawayPlaceholder: View {
     static let size = CGSize(width: Cutaway.Size.panelWidth, height: 160)

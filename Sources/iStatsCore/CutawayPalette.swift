@@ -366,6 +366,87 @@ public enum CutawayPalette {
     }
 }
 
+// MARK: - Battery, Network and Disk pictures (10.3c)
+
+/// Exact copies from `part3.js`, `part4.js` and `art.js` in `reference/source`.
+extension CutawayPalette {
+    public typealias Stop = (position: Double, color: RGBColor)
+
+    private static func stops(_ from: UInt32, _ fromAlpha: Double, _ to: UInt32, _ toAlpha: Double) -> [Stop] {
+        [(0, RGBColor(rgb: from).withAlpha(fromAlpha)), (1, RGBColor(rgb: to).withAlpha(toAlpha))]
+    }
+
+    // MARK: Battery (`part4.js`)
+
+    /// Today's charge, from its highest point down (gradient `bf`).
+    public static func chargeFill(dark: Bool) -> [Stop] {
+        dark ? stops(0x8FB52E, 0.74, 0x54701A, 0.5) : stops(0xA6D330, 1, 0xD9EF97, 0.95)
+    }
+    /// The forecast (gradient `hat`).
+    public static func forecastFill(dark: Bool) -> [Stop] {
+        dark ? stops(0xC6E55E, 0.36, 0xC6E55E, 0.08) : stops(0xA6D330, 0.55, 0xA6D330, 0.2)
+    }
+    public static func chargeLine(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xE9FAA8 : 0x7FA814) }
+    /// Ring of the marker at the current charge. In light mode it is the accent.
+    public static func chargeMarkerRing(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x2B3A05 : 0x4B7D0C) }
+    public static func chargeMarkerHalo(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.22 : 0.55) }
+    /// The pole of the battery shell.
+    public static func batteryPoleEdge(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.1 : 0.75) }
+    /// Amber (`AM`), for a charger that is too weak and a link that is broken.
+    public static func attention(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFB35C : 0xB4560A) }
+
+    // MARK: Network (`part3.js`)
+
+    /// The word "Down" (accent in dark mode) and "Up" (`UPT`).
+    public static func downloadText(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x8BB8FF : 0x1450BD) }
+    public static func uploadText(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xD3C2FF : 0x5B35C6) }
+    /// The line itself; its glow has the accent.
+    public static func downloadLine(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xA9C8FF : 0x1D62DF) }
+    public static func uploadLine(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xCDB8FF : 0x7446EA) }
+    /// Gradients `nd` and `nu`, both from top to bottom.
+    public static func downloadFill(dark: Bool) -> [Stop] {
+        dark ? stops(0x8BB8FF, 0.7, 0x8BB8FF, 0.06) : stops(0x1D62DF, 0.62, 0x1D62DF, 0.06)
+    }
+    public static func uploadFill(dark: Bool) -> [Stop] {
+        dark ? stops(0xCDB8FF, 0.1, 0xCDB8FF, 0.6) : stops(0x7446EA, 0.1, 0x7446EA, 0.55)
+    }
+
+    /// The laptop, router and globe (`obj` in `art.js`). The same in both modes, except the waves.
+    public enum RouteObject {
+        public static let shadow = RGBColor(red: 0, green: 0, blue: 0, alpha: 0.18)
+        public static let laptopBody = stops(0xEDF1F5, 1, 0x98A5B2, 1)
+        public static let laptopScreen = stops(0x5E97F6, 1, 0x173F92, 1)
+        public static let laptopFrame = RGBColor(rgb: 0x10161D)
+        public static let laptopNotch = RGBColor(rgb: 0x7B8894)
+        public static let laptopSheen = PaletteContrast.white.withAlpha(0.18)
+        public static let routerBody = stops(0xFFFFFF, 1, 0xC3CDD8, 1)
+        public static let routerLamp = RGBColor(rgb: 0x2F7BEA)
+        public static func waves(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x9CC0FF : 0x2163D6) }
+        public static let globe: [Stop] = [(0, RGBColor(rgb: 0xA9CBFF)), (0.5, RGBColor(rgb: 0x3F7FEA)), (1, RGBColor(rgb: 0x173F92))]
+        public static let globeLines = PaletteContrast.white.withAlpha(0.5)
+        public static let edge = PaletteContrast.white
+    }
+
+    // MARK: Disk (`part3.js`)
+
+    /// Used space. An upright drive is filled from its darker end up, so it takes the stops in reverse.
+    public static func usedSpace(dark: Bool, nearlyFull: Bool) -> [Stop] {
+        switch (dark, nearlyFull) {
+        case (false, false): return stops(0x55C479, 1, 0x8FE3A6, 1)
+        case (false, true): return stops(0xFF9A5C, 1, 0xFFC49A, 1)
+        case (true, false): return stops(0x30944E, 0.3, 0x288444, 0.5)
+        case (true, true): return stops(0xC45A20, 0.36, 0xC45A20, 0.62)
+        }
+    }
+    /// The lit end of the used space.
+    public static func usedSpaceEdge(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.5 : 0.8) }
+    /// Stripes on space that macOS can clear.
+    public static func purgeableStripe(dark: Bool) -> RGBColor {
+        dark ? RGBColor(rgb: 0x79DD93).withAlpha(0.4) : RGBColor(rgb: 0x25803B).withAlpha(0.3)
+    }
+    public static func writeLine(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xC4E07A : 0x4E9E2A) }
+}
+
 extension RGBColor {
     public init(rgb: UInt32) {
         self.init(

@@ -15,6 +15,9 @@ struct GalleryPart: Identifiable {
         .chip,
         .memory,
         .gpu,
+        .battery,
+        .network,
+        .disk,
     ]
 
     /// Used in file names, such as "memory".
