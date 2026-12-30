@@ -327,4 +327,18 @@ final class CutawayPaletteTests: XCTestCase {
             XCTAssertEqual(CutawayPalette.heatScale(dark: dark).count, 9)
         }
     }
+
+    /// Copied from `part1.js` and `theme.js`.
+    func testChipColoursMatchTheDrawing() {
+        XCTAssertEqual(CutawayPalette.coreFill(dark: false).map(\.color), [
+            RGBColor(rgb: 0x7A5CFF).withAlpha(0.85), RGBColor(rgb: 0x8B70FF).withAlpha(0.5), RGBColor(rgb: 0xA994FF).withAlpha(0.22),
+        ])
+        XCTAssertEqual(CutawayPalette.coreFill(dark: true).map(\.position), [0, 0.55, 1])
+        let light = CutawayPalette.Skin(for: .category(.cpu), dark: false)
+        let dark = CutawayPalette.Skin(for: .category(.cpu), dark: true)
+        XCTAssertEqual(light.cardEdgeRing.alpha, 0.75)
+        XCTAssertEqual(light.cardShadow.alpha, 0.36)
+        XCTAssertEqual(dark.cardEdgeTop, dark.controlEdgeTop)
+        XCTAssertEqual(dark.cardShadow.alpha, 0)
+    }
 }

@@ -25,6 +25,10 @@ extension Notification.Name {
 /// A custom borderless glass panel hosting SwiftUI instrument views (ADR 0009 / Task 8.3, ADR 0011 / Task 9.3).
 public final class MetricPanel: NSPanel {
 
+    /// The Cutaway panels are larger. Task 10.9 replaces both with `PanelMetrics`.
+    public static let contentWidth = Cutaway.isEnabled ? Cutaway.Size.panelWidth : Instrument.Size.panelWidth
+    public static let maxContentHeight = Cutaway.isEnabled ? Cutaway.Size.panelHeight : Instrument.Size.maxHeight
+
     public var destination: PanelDestination?
 
     /// Computed shim over `destination` for existing category-oriented callers.
@@ -52,7 +56,7 @@ public final class MetricPanel: NSPanel {
     /// Counts frame animations, so a finished one can tell whether a newer one has replaced it.
     internal var frameAnimationCount: UInt64 = 0
 
-    public init(contentRect: NSRect = NSRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 400)) {
+    public init(contentRect: NSRect = NSRect(x: 0, y: 0, width: MetricPanel.contentWidth, height: 400)) {
         super.init(
             contentRect: contentRect,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -255,15 +259,21 @@ final class PanelBackgroundView: NSView {
         } else {
             layer?.borderColor = NSColor.black.withAlphaComponent(isHighContrast ? 0.28 : 0.12).cgColor
         }
+        if Cutaway.isEnabled {
+            layer?.backgroundColor = CutawayPalette.light(for: .overview, dark: isDark).base.cgColor
+        }
     }
 
     private func setupBackground() {
         wantsLayer = true
-        layer?.cornerRadius = Instrument.Radius.panel
+        layer?.cornerRadius = Cutaway.isEnabled ? Cutaway.Radius.panel : Instrument.Radius.panel
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         layer?.borderWidth = 0.5
         updateBorderAppearance()
+
+        // Cutaway panels are solid (ADR 0019): glass would be blended again even below an opaque picture.
+        if Cutaway.isEnabled { return }
 
         if #available(macOS 26.0, *) {
             let glassView = NSGlassEffectView()

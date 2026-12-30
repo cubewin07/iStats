@@ -84,6 +84,9 @@ public enum Cutaway {
         public static let body = Style(13)
         public static let bodyStrong = Style(13, .semibold)
         public static let bodyNumber = Style(13, .medium, tabular: true)
+        /// The percentage in a tall or a low core cell.
+        public static let coreNumber = Style(17, .semibold, tabular: true)
+        public static let coreNumberSmall = Style(14, .semibold, tabular: true)
         public static let small = Style(12)
         public static let smallStrong = Style(12, .semibold)
         public static let smallNumber = Style(12, tabular: true)
@@ -94,7 +97,7 @@ public enum Cutaway {
 
         static let all = [
             mainNumber, mainNumberCompact, mainUnit, mainUnitSymbol, chartNumber, panelTitle, cardTitle,
-            body, bodyStrong, bodyNumber, small, smallStrong, smallNumber, smallest, identifier,
+            body, bodyStrong, bodyNumber, coreNumber, coreNumberSmall, small, smallStrong, smallNumber, smallest, identifier,
         ]
     }
 

@@ -73,7 +73,9 @@ public enum PanelFactory {
         preferences: PreferencesStore = .shared,
         cutaway: Bool = Cutaway.isEnabled
     ) -> some View {
-        if cutaway {
+        if cutaway, category == .cpu {
+            ChipPanel(coordinator: coordinator)
+        } else if cutaway {
             CutawayPlaceholder(
                 title: CategoryIdentity(category).displayName(),
                 destination: .category(category)

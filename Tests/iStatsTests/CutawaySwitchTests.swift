@@ -29,8 +29,16 @@ final class CutawaySwitchTests: XCTestCase {
 
             let cutaway = NSHostingView(rootView: PanelFactory.makePanelView(
                 destination: destination, coordinator: coordinator, preferences: preferences, cutaway: true))
-            XCTAssertEqual(cutaway.fittingSize, CutawayPlaceholder.size, destination.storageKey)
+            let expected = destination == .category(.cpu)
+                ? CGSize(width: Cutaway.Size.panelWidth, height: Cutaway.Size.panelHeight) : CutawayPlaceholder.size
+            XCTAssertEqual(cutaway.fittingSize, expected, destination.storageKey)
         }
+    }
+
+    func testTheWindowKeepsItsSizeAndGlassWithoutTheArgument() {
+        XCTAssertEqual(MetricPanel.contentWidth, Instrument.Size.panelWidth)
+        XCTAssertEqual(MetricPanel.maxContentHeight, Instrument.Size.maxHeight)
+        XCTAssertFalse(PanelBackgroundView(frame: .zero).subviews.isEmpty, "The glass is there")
     }
 
     func testSettingsWindowFollowsTheSwitch() throws {

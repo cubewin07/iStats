@@ -1,0 +1,245 @@
+import AppKit
+import SwiftUI
+import iStatsCore
+
+/// Light, frosted cards, tinted parts, grain and glow in one place (design.md §1 and §4). The only file in the
+/// drawing folder that makes gradients and shadows. Everything here is drawn once into a kept image; at run time
+/// there is no blur and no shadow.
+struct Painter {
+    let context: CGContext
+    let size: CGSize
+    let scale: CGFloat
+    let isDark: Bool
+
+    /// Draws into a new image. The origin is the top left and one unit is one point.
+    static func image(size: CGSize, scale: CGFloat, isDark: Bool, isOpaque: Bool, draw: (Painter) -> Void) -> CGImage? {
+        let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
+        let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipFirst : .premultipliedFirst
+        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: alpha.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        ) else { return nil }
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: scale, y: -scale)
+        draw(Painter(context: context, size: size, scale: scale, isDark: isDark))
+        return context.makeImage()
+    }
+
+    // MARK: - Light
+
+    /// The soft light of a category over the whole picture, with a grain that hides the steps of 8-bit colour.
+    func light(of destination: PanelDestination, height: CGFloat? = nil) {
+        let area = CGSize(width: size.width, height: height ?? size.height)
+        context.setFillColor(CutawayPalette.light(for: destination, dark: isDark).base.cgColor)
+        context.fill(CGRect(origin: .zero, size: size))
+        for glow in CutawayPalette.glows(for: destination, dark: isDark).reversed() {
+            guard let gradient = Self.gradient([(0, glow.color), (1, glow.color.withAlpha(0))]) else { continue }
+            context.saveGState()
+            context.translateBy(x: area.width * glow.centerX, y: area.height * glow.centerY)
+            context.scaleBy(x: area.width * glow.radiusX, y: area.height * glow.radiusY)
+            context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: [])
+            context.restoreGState()
+        }
+        grain()
+    }
+
+    private func grain() {
+        guard let tile = Self.grainTile else { return }
+        context.saveGState()
+        context.interpolationQuality = .none
+        let side = CGFloat(tile.width) / scale
+        context.draw(tile, in: CGRect(x: 0, y: 0, width: side, height: side), byTiling: true)
+        context.restoreGState()
+    }
+
+    /// Black and white specks of at most 2% strength, the same in every picture.
+    private static let grainTile: CGImage? = {
+        let side = 128
+        var state: UInt64 = 0x9E37_79B9_7F4A_7C15
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        for index in 0..<(side * side) {
+            state ^= state << 13; state ^= state >> 7; state ^= state << 17
+            let alpha = UInt8(state >> 32 & 0xFF) % 5
+            let value = state >> 60 & 1 == 1 ? alpha : 0 // premultiplied
+            for channel in 0..<3 { pixels[index * 4 + channel] = value }
+            pixels[index * 4 + 3] = alpha
+        }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(
+            width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4, space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider,
+            decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        )
+    }()
+
+    // MARK: - Materials
+
+    /// A frosted card: a translucent fill with a lit edge, and a soft shadow in light mode.
+    func card(_ rect: CGRect, radius: CGFloat, of destination: PanelDestination) {
+        let skin = CutawayPalette.Skin(for: destination, dark: isDark)
+        shadow(under: rect, radius: radius, drop: 14, blur: 34, inset: 18, color: skin.cardShadow)
+        context.addPath(Self.rounded(rect, radius))
+        context.setFillColor(skin.card.cgColor)
+        context.fillPath()
+        edge(rect, radius: radius, top: skin.cardEdgeTop, ring: skin.cardEdgeRing)
+    }
+
+    /// A part in its own colour, lit from the upper left.
+    func tintedPart(_ rect: CGRect, radius: CGFloat, tint: CutawayPalette.PartTint) {
+        shadow(under: rect, radius: radius, drop: 12, blur: 24, inset: 16, color: tint.shadow)
+        context.saveGState()
+        context.addPath(Self.rounded(rect, radius))
+        context.clip()
+        if let gradient = Self.gradient([(0, tint.from), (1, tint.to)]) {
+            // 162 degrees, as in `glass` of `fin.js`.
+            let direction = CGVector(dx: sin(162 * CGFloat.pi / 180), dy: -cos(162 * CGFloat.pi / 180))
+            let half = (abs(rect.width * direction.dx) + abs(rect.height * direction.dy)) / 2
+            context.drawLinearGradient(
+                gradient,
+                start: CGPoint(x: rect.midX - direction.dx * half, y: rect.midY - direction.dy * half),
+                end: CGPoint(x: rect.midX + direction.dx * half, y: rect.midY + direction.dy * half),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+        }
+        context.restoreGState()
+        edge(rect, radius: radius, top: tint.edgeTop, ring: tint.edgeRing)
+    }
+
+    /// A clear cell inside a card.
+    func cell(_ rect: CGRect, radius: CGFloat, color: iStatsCore.RGBColor) {
+        context.addPath(Self.rounded(rect, radius))
+        context.setFillColor(color.cgColor)
+        context.fillPath()
+    }
+
+    /// The light an edge catches: a 1 pt line along the top inside a 1 pt ring.
+    private func edge(_ rect: CGRect, radius: CGFloat, top: iStatsCore.RGBColor, ring: iStatsCore.RGBColor) {
+        let outline = Self.rounded(rect, radius)
+        if ring.alpha > 0 {
+            context.addPath(outline)
+            context.addPath(Self.rounded(rect.insetBy(dx: 1, dy: 1), radius - 1))
+            context.setFillColor(ring.cgColor)
+            context.fillPath(using: .evenOdd)
+        }
+        if top.alpha > 0 {
+            context.saveGState()
+            context.addPath(outline)
+            context.clip()
+            context.addRect(rect.insetBy(dx: -2, dy: -2))
+            context.addPath(Self.rounded(rect.offsetBy(dx: 0, dy: 1), radius))
+            context.setFillColor(top.cgColor)
+            context.fillPath(using: .evenOdd)
+            context.restoreGState()
+        }
+    }
+
+    /// Only outside the card, so that it does not darken the translucent fill.
+    private func shadow(under rect: CGRect, radius: CGFloat, drop: CGFloat, blur: CGFloat, inset: CGFloat, color: iStatsCore.RGBColor) {
+        guard color.alpha > 0 else { return }
+        context.saveGState()
+        context.addRect(rect.insetBy(dx: -100, dy: -100))
+        context.addPath(Self.rounded(rect, radius))
+        context.clip(using: .evenOdd)
+        // The shape itself is drawn far outside the picture. Shadow offsets are in pixels and point up.
+        let away = size.width + rect.width + 200
+        context.setShadow(
+            offset: CGSize(width: away * scale, height: -drop * scale), blur: blur * scale, color: color.cgColor)
+        context.addPath(Self.rounded(rect.insetBy(dx: inset, dy: inset).offsetBy(dx: -away, dy: 0), max(0, radius - inset)))
+        context.setFillColor(color.withAlpha(1).cgColor)
+        context.fillPath()
+        context.restoreGState()
+    }
+
+    // MARK: - Lines
+
+    /// A line with its own light: nine wider, fainter strokes below it (`glow` in `fin.js`).
+    func glowingLine(_ path: CGPath, color: iStatsCore.RGBColor, width: CGFloat = 2, spread: CGFloat = 7, strength: CGFloat = 0.2) {
+        context.saveGState()
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        for stroke in Finish.glowStrokes(width: width, spread: spread, strength: strength) {
+            context.addPath(path)
+            context.setStrokeColor(color.withAlpha(stroke.opacity).cgColor)
+            context.setLineWidth(stroke.width)
+            context.strokePath()
+        }
+        context.addPath(path)
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(width)
+        context.strokePath()
+        context.restoreGState()
+    }
+
+    /// A line that takes the colour of the temperature below it. `celsius` runs from the left to the right of `xRange`.
+    func heatLine(_ path: CGPath, width: CGFloat, celsius: ClosedRange<Double>, xRange: ClosedRange<CGFloat>, glow: Bool = false) {
+        let span = celsius.upperBound - celsius.lowerBound
+        guard span > 0 else { return }
+        let inside = CutawayPalette.heatStops(dark: isDark).filter { celsius.contains($0.celsius) }
+            .map { (($0.celsius - celsius.lowerBound) / span, $0.color) }
+        let ends = [celsius.lowerBound, celsius.upperBound].map { CutawayPalette.heat(celsius: $0, dark: isDark) }
+        let stops = [(0, ends[0])] + inside + [(1, ends[1])]
+        let strokes = (glow ? Finish.glowStrokes(width: width) : []) + [Finish.Stroke(width: width, opacity: 1)]
+        for stroke in strokes {
+            guard let gradient = Self.gradient(stops.map { ($0.0, $0.1.withAlpha(stroke.opacity)) }) else { return }
+            context.saveGState()
+            context.addPath(path.copy(strokingWithWidth: stroke.width, lineCap: .round, lineJoin: .round, miterLimit: 10))
+            context.clip()
+            context.drawLinearGradient(
+                gradient, start: CGPoint(x: xRange.lowerBound, y: 0), end: CGPoint(x: xRange.upperBound, y: 0),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+            context.restoreGState()
+        }
+    }
+
+    // MARK: - Helpers
+
+    static func rounded(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
+        let radius = max(0, min(radius, rect.width / 2, rect.height / 2))
+        return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
+    static func gradient(_ stops: [(Double, iStatsCore.RGBColor)]) -> CGGradient? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGGradient(colorsSpace: space, colors: stops.map(\.1.cgColor) as CFArray, locations: stops.map { CGFloat($0.0) })
+    }
+}
+
+/// The parts of the finish that the live layer needs too.
+enum Finish {
+    struct Stroke: Equatable, Sendable {
+        let width: CGFloat
+        let opacity: Double
+    }
+
+    /// Widest and faintest first.
+    static func glowStrokes(width: CGFloat = 2, spread: CGFloat = 7, strength: CGFloat = 0.2, count: Int = 9) -> [Stroke] {
+        (1...max(1, count)).map { step in
+            let share = CGFloat(step) / CGFloat(count)
+            return Stroke(
+                width: width + spread * 0.9 * 2.3 * (1 - share) + 0.6,
+                // The light adds up over the strokes, so fewer of them are each stronger.
+                opacity: strength * 0.8 * 0.2 * share * 9 / CGFloat(count)
+            )
+        }
+    }
+
+    /// Stronger for a busier core (`opacity` in `part1.js`).
+    static func coreStrength(percent: Double) -> Double { 0.35 + min(1, max(0, percent) / 55) * 0.6 }
+
+    /// What must lie on `below` so that both together look like `target`. Both are white with some alpha.
+    static func whiteOver(_ below: iStatsCore.RGBColor, toLookLike target: iStatsCore.RGBColor) -> iStatsCore.RGBColor {
+        target.withAlpha(below.alpha < 1 ? 1 - (1 - target.alpha) / (1 - below.alpha) : 0)
+    }
+}
+
+extension iStatsCore.RGBColor {
+    var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: alpha) }
+}
+
+extension Color {
+    init(_ color: iStatsCore.RGBColor) {
+        self.init(.sRGB, red: color.red, green: color.green, blue: color.blue, opacity: color.alpha)
+    }
+}

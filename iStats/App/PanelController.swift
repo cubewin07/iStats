@@ -514,7 +514,7 @@ public final class PanelController: NSObject, ObservableObject {
     private func setContentHeight(_ height: CGFloat, forPanel panel: MetricPanel, destination: PanelDestination?, animated: Bool) {
         guard panel.isVisible else { return }
 
-        let clampedHeight = min(max(height, 160.0), Instrument.Size.maxHeight)
+        let clampedHeight = min(max(height, 160.0), MetricPanel.maxContentHeight)
         var targetFrame = panel.frame
         let referenceHeight = panel.targetHeight ?? targetFrame.height
         if abs(referenceHeight - clampedHeight) < 1.0 && abs(targetFrame.height - clampedHeight) < 1.0 {
@@ -576,8 +576,8 @@ public final class PanelController: NSObject, ObservableObject {
 
     private func measureHeight<V: View>(of view: V) -> CGFloat {
         let measurer = NSHostingController(rootView: AnyView(view))
-        let measured = measurer.sizeThatFits(in: CGSize(width: Instrument.Size.panelWidth, height: Instrument.Size.maxHeight))
-        return min(max(measured.height, 160.0), Instrument.Size.maxHeight)
+        let measured = measurer.sizeThatFits(in: CGSize(width: MetricPanel.contentWidth, height: MetricPanel.maxContentHeight))
+        return min(max(measured.height, 160.0), MetricPanel.maxContentHeight)
     }
 
     private func reposition(panel: MetricPanel, relativeTo button: NSStatusBarButton, targetHeight: CGFloat, animated: Bool) {
@@ -587,8 +587,8 @@ public final class PanelController: NSObject, ObservableObject {
         let buttonRectOnScreen = window.convertToScreen(buttonRectInWindow)
 
         let targetSize = CGSize(
-            width: Instrument.Size.panelWidth,
-            height: min(max(targetHeight, 160.0), Instrument.Size.maxHeight)
+            width: MetricPanel.contentWidth,
+            height: min(max(targetHeight, 160.0), MetricPanel.maxContentHeight)
         )
 
         let targetFrame = PanelPlacement.frame(
@@ -609,11 +609,11 @@ public final class PanelController: NSObject, ObservableObject {
     }
 
     private func reposition(panel: MetricPanel, anchoredTo anchorFrame: NSRect, targetHeight: CGFloat) {
-        let clampedHeight = min(max(targetHeight, 160.0), Instrument.Size.maxHeight)
+        let clampedHeight = min(max(targetHeight, 160.0), MetricPanel.maxContentHeight)
         var targetFrame = NSRect(
             x: anchorFrame.minX,
             y: anchorFrame.maxY - clampedHeight,
-            width: Instrument.Size.panelWidth,
+            width: MetricPanel.contentWidth,
             height: clampedHeight
         )
 
