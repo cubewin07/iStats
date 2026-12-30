@@ -13,7 +13,7 @@ The only status file. Agent specs (`AGENTS.md`, `CLAUDE.md`) and phase plans do 
 | Field | Value |
 |-------|--------|
 | Phase | **10** — Cutaway redesign, branch `feature/cutaway`. Phase 9 is complete; its manual visual pass is open and 9F is deferred |
-| Next task | **10.2** Drawing kit, up to Gate 2. **10.1** is finishing: corrected Mac mini, pause bar, exported pictures. Order in [`kickoff.md`](./phases/phase-10-cutaway/kickoff.md) |
+| Next task | **10.2** Drawing kit, up to Gate 2. At the same time the pure parts of later tasks that need no kit: the Macs and heat contours of **10.3**, and the rules of **10.9** to **10.18**. **10.1** only has its exported pictures left. Order in [`kickoff.md`](./phases/phase-10-cutaway/kickoff.md) |
 | Last closed | **10.6** Calculations behind the pictures, **10.8** Colours, type and development switch |
 | In review | Signature visual per category, new per-app readings, menu bar icons and Settings ([ADR 0016](./architecture/adr/0016-signature-visuals.md)), branch `feature/refined-panels`; hover and clicks not yet checked in the live app |
 | In review (stacked) | Production readiness: memory, panel height, sleep, login item, update announcements, CI, signing ([ADR 0017](./architecture/adr/0017-production-behavior.md)), branch `feature/production-readiness`. Fixes #29 and #30. CI and the release workflow have not run on GitHub yet |
