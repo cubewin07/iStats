@@ -52,7 +52,7 @@ over({art:mac('pro',LAP,{first:1}),page:H=>`<p style="margin: 9px 0 0; font-size
 
 // CPU: many cores, paused, first seconds
 cpu({bare:1,r:11,loud:1,E:[52,47,44,41,38,36,33,29],P:[96,94,93,90,88,84,79,71,52,38,27,19,11,7,4,3],cell:i=>i<8?{x:14+(i%2)*47,y:42+Math.floor(i/2)*42,w:43,h:38}:{x:116+((i-8)%4)*67.3,y:42+Math.floor((i-8)/4)*42,w:63.3,h:38},lab:[86,118,260],pc:['40%','54%'],h:['49','%','Xcode is building.<br>Eight performance cores do most of it.'],stack:{now:[964,52,21,143],n:24,M:62},mix:[45,4,51],load:[11.62,10.9,8.24],render:{file:'A-CPU-Many',title:'CPU with 24 cores',no:'power',rail:{cpu:'49%',thermal:'61°',fan:'1,480'}}});
-cpu({init:pauseInit,dim:1,h:['34','%','These are the last readings.<br>Nothing is being measured now.'],render:{dimBody:1,file:'A-CPU-Paused',title:'CPU: paused',get pb(){return pauseBar()}}});
+cpu({init:pauseInit,dim:1,rfg:()=>SSUB,h:['34','%','These are the last readings.<br>Nothing is being measured now.'],render:{dimBody:1,file:'A-CPU-Paused',title:'CPU: paused',get pb(){return pauseBar()}}});
 {const w=()=>`<div style="position: absolute; left: 22px; right: 20px; top: 48px; height: 60px; display: flex; align-items: flex-end; gap: 15px">${ph(104,46,'border-radius: 16px;')}<p style="margin: 0 0 3px; font-size: 13px; line-height: 19px; color: ${SSUB}"><strong style="font-weight: 600; color: ${INK}">Taking the first reading</strong><br>It takes about 2 seconds.</p></div>`;
 cpu({first:1,get head(){return w()},pc:['',''],now:a=>`${a.head('Busiest apps, last minute',{info:'cpu_usage'})}${ph(IW,86,'border-radius: 14px; margin: 0 0 9px;')}${waiting(4)}`,render:{file:'A-CPU-First',title:'CPU: the first seconds',noAlert:1,rail:noRail}});}
 

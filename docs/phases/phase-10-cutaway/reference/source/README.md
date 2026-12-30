@@ -1,12 +1,12 @@
 # Source of the boards
 
-Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: the 40 approved boards. Task 10.1 added 34 for other Macs and other moments, in the rows that start with "New"; the first 40 are still the same, byte for byte.
+Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: the 40 approved boards. Task 10.1 added 34 for other Macs and other moments, in the rows that start with "New"; the 20 light ones of the first 40 are still the same, byte for byte, and the 20 dark ones only got the contrast fix the owner approved on 2026-12-30.
 
 | Command | Does |
 |---|---|
 | `./build.sh` | Builds all boards into `out/` (not committed). Needs Node |
 | `python3 serve.py` | Shows them at `http://127.0.0.1:8791/`, one at `/A-CPU.dc.html` |
-| `python3 check.py [names]` | Text contrast, small and cut-off text, and every button. Needs Chrome, numpy and Pillow |
+| `python3 check.py [names]` | Text contrast, small and cut-off text on every tab, and every button. Needs Chrome, numpy and Pillow |
 | `python3 check.py shot out.png A-CPU,A-CPU-Dark 2` | A picture at 2x |
 
 | File | Content |
