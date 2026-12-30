@@ -39,6 +39,10 @@ First, summarise ADR 0019 in a few lines and ask me whether I accept it. Then st
 
 A later wave may start early if everything its task depends on is merged and no running session edits the same files. When in doubt, wait.
 
+**Changed by the owner on 2026-12-30:** pure code that needs no kit starts before Gate 2, and after Gate 2 up to **three** sessions may build Swift at the same time. The pictures of 10.3 are then split over several sessions.
+
+While someone measures energy, the folder `/tmp/istats-measuring` exists: start no build and no Chrome until it is gone.
+
 ## Gates
 
 | Gate | The owner looks at |
