@@ -367,3 +367,26 @@ extension Color {
         self.init(.sRGB, red: color.red, green: color.green, blue: color.blue, opacity: color.alpha)
     }
 }
+
+// MARK: - Helpers for the parts (task 10.3)
+
+extension Painter {
+    /// Many cells in one colour that changes from `top` to `bottom`, both counted from the top of the picture.
+    func cells(_ path: CGPath, stops: [(position: Double, color: iStatsCore.RGBColor)], top: CGFloat, bottom: CGFloat) {
+        guard !path.isEmpty, let gradient = Self.gradient(stops.map { ($0.position, $0.color) }) else { return }
+        context.saveGState()
+        context.addPath(path)
+        context.clip()
+        context.drawLinearGradient(
+            gradient, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: bottom),
+            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        context.restoreGState()
+    }
+
+    /// Edges on whole pixels of this display.
+    func snapped(_ rect: CGRect) -> CGRect {
+        func snap(_ value: CGFloat) -> CGFloat { (value * scale + 1e-6).rounded() / scale }
+        let x = snap(rect.minX), y = snap(rect.minY)
+        return CGRect(x: x, y: y, width: snap(rect.maxX) - x, height: snap(rect.maxY) - y)
+    }
+}
