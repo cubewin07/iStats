@@ -82,23 +82,23 @@ public enum PanelHeadline {
     }
 
     // MARK: - Thermal
-    public static func thermal(sample: ThermalSample?, cpuTemp: Double? = nil, gpuTemp: Double? = nil, unit: Units.TemperatureUnit = .celsius) -> String {
+    /// `status` is the panel's own status, so the words never say "nominal" beside a warning.
+    public static func thermal(
+        sample: ThermalSample?,
+        cpuTemp: Double? = nil,
+        gpuTemp: Double? = nil,
+        unit: Units.TemperatureUnit = .celsius,
+        status: StatusLevel = .fine
+    ) -> String {
         guard let s = sample else { return "Thermal telemetry unavailable" }
+        if s.sensors.isEmpty, s.pressure == nil { return "No temperature readings" }
         var parts: [String] = []
 
-        if let pressure = s.pressure {
-            switch pressure {
-            case .critical:
-                parts.append("Critical heat")
-            case .serious:
-                parts.append("High heat")
-            case .fair:
-                parts.append("Warm")
-            case .nominal:
-                parts.append("Nominal temperature")
-            }
-        } else {
-            parts.append("Nominal temperature")
+        switch max(status, s.pressure.map(StatusThresholds.thermalPressure) ?? .fine) {
+        case .critical: parts.append("Critical heat")
+        case .warning: parts.append("High heat")
+        case .elevated: parts.append("Warm")
+        case .fine: parts.append("Nominal temperature")
         }
 
         var sensorTemps: [String] = []
@@ -126,17 +126,22 @@ public enum PanelHeadline {
         }
 
         var parts: [String] = []
-        let speeds = s.fans.map(\.rpm)
-        let maxRpm = speeds.max() ?? 0
+        let fastest = s.fans.max { $0.rpm < $1.rpm }
+        let maxRpm = fastest?.rpm ?? 0
 
-        if maxRpm > 4000 {
+        if maxRpm <= 0 {
+            parts.append("Stopped")
+        } else if let fan = fastest, let low = fan.minRPM, let high = fan.maxRPM, high > low {
+            // Loud means close to this fan's own limit: 4,000 RPM is half speed for some fans and full for others.
+            let level = StatusThresholds.fan(rpm: Double(fan.rpm), minRPM: Double(low), maxRPM: Double(high))
+            let isQuiet = FanMath.fraction(rpm: fan.rpm, min: low, max: high) < 0.25
+            parts.append(level >= .warning ? "High speed" : (isQuiet ? "Quiet" : "Spinning"))
+        } else if maxRpm > 4000 {
             parts.append("High speed")
         } else if maxRpm > 2000 {
             parts.append("Spinning")
-        } else if maxRpm > 0 {
-            parts.append("Quiet")
         } else {
-            parts.append("Stopped")
+            parts.append("Quiet")
         }
 
         // The hero is the fastest fan's speed, so it is not repeated here.

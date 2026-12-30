@@ -427,6 +427,63 @@ final class MenuBarControllerInteractionTests: XCTestCase {
         XCTAssertNotNil(controller.statusItems[memItem.id])
     }
 
+    func testResumingKeepsTheOpenPanelAndMovesItToItsWidget() {
+        let (defaults, prefs, coord, controller, suiteName) = makeContext()
+        defer {
+            coord.stop()
+            cleanup(defaults: defaults, controller: controller, suiteName: suiteName)
+        }
+        let cpuItem = MenuBarItemConfig(category: .cpu, style: .gauge)
+        let memItem = MenuBarItemConfig(category: .memory, style: .bar)
+        prefs.menuBarItems = [cpuItem, memItem]
+        coord.pauseSampling()
+        controller.syncStatusItems()
+        guard let fallback = controller.statusItems[MenuBarController.fallbackStatusItemId]?.button else {
+            return XCTFail("No fallback item")
+        }
+        controller.statusItemClicked(fallback)
+        PanelController.shared.swap(to: .category(.memory))
+        let panel = PanelController.shared.transientPanel
+        let topLeft = panel.map { NSPoint(x: $0.frame.minX, y: $0.frame.maxY) }
+
+        coord.resumeSampling()
+        controller.syncStatusItems()
+        let memButton = controller.statusItems[memItem.id]?.button
+        XCTAssertNotNil(memButton)
+        XCTAssertNil(controller.statusItems[MenuBarController.fallbackStatusItemId])
+        XCTAssertNotNil(panel)
+        XCTAssertTrue(PanelController.shared.transientPanel === panel)
+        XCTAssertTrue(PanelController.shared.isTransientPanelOpen(for: .memory))
+        XCTAssertTrue(controller.currentlyShownButton === memButton)
+        XCTAssertEqual(PanelController.shared.currentItemID, memItem.id)
+        XCTAssertEqual(panel.map { NSPoint(x: $0.frame.minX, y: $0.frame.maxY) }, topLeft, "The panel must not jump")
+
+        // A click on that widget still closes it.
+        if let memButton { controller.statusItemClicked(memButton) }
+        XCTAssertFalse(PanelController.shared.isTransientPanelOpen())
+    }
+
+    func testResumingFromOverviewKeepsOverviewOpen() {
+        let (defaults, prefs, coord, controller, suiteName) = makeContext()
+        defer {
+            coord.stop()
+            cleanup(defaults: defaults, controller: controller, suiteName: suiteName)
+        }
+        let cpuItem = MenuBarItemConfig(category: .cpu, style: .gauge)
+        prefs.menuBarItems = [cpuItem]
+        coord.pauseSampling()
+        controller.syncStatusItems()
+        guard let fallback = controller.statusItems[MenuBarController.fallbackStatusItemId]?.button else {
+            return XCTFail("No fallback item")
+        }
+        controller.statusItemClicked(fallback)
+
+        coord.resumeSampling()
+        controller.syncStatusItems()
+        XCTAssertTrue(PanelController.shared.isTransientPanelOpen(for: .overview))
+        XCTAssertTrue(controller.currentlyShownButton === controller.statusItems[cpuItem.id]?.button)
+    }
+
     func testLowPowerModeAutoPausesUntilUserManuallyResumes() {
         let suiteName = "iStats.test.lowpower.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

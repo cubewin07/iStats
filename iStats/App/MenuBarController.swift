@@ -178,11 +178,10 @@ public final class MenuBarController: NSObject {
             return
         }
 
-        // Active items exist: clean up fallback item if present
+        // Active items exist: clean up fallback item if present. A panel opened from it, such as the one
+        // whose Resume button was just pressed, moves to a widget in step 3.
+        let panelWasOnFallback = currentlyShownButton?.identifier?.rawValue == Self.fallbackStatusItemId
         if let fallbackItem = statusItems.removeValue(forKey: Self.fallbackStatusItemId) {
-            if let current = currentlyShownButton, current.identifier?.rawValue == Self.fallbackStatusItemId {
-                hidePanel()
-            }
             NSStatusBar.system.removeStatusItem(fallbackItem)
             previousRenderStates.removeValue(forKey: Self.fallbackStatusItemId)
         }
@@ -226,6 +225,9 @@ public final class MenuBarController: NSObject {
         }
 
         knownBarOrder = activeConfigs.map(\.id)
+        if panelWasOnFallback {
+            moveOpenPanelToWidget()
+        }
 
         // 4. Re-render all active status items
         updateAllStatusItems()
@@ -234,6 +236,20 @@ public final class MenuBarController: NSObject {
         if statusWindowMoveObserver != nil {
             scheduleOrderCheck(after: Self.orderCheckDelay)
         }
+    }
+
+    /// Hands the fallback item's open panel to its category's widget, or to the first widget.
+    private func moveOpenPanelToWidget() {
+        let category = PanelController.shared.currentDestination?.category
+        let configs = preferences.activeMenuBarItems
+        guard PanelController.shared.isTransientVisible,
+              let id = (configs.first { $0.category == category } ?? configs.first)?.id,
+              let button = statusItems[id]?.button else {
+            hidePanel()
+            return
+        }
+        currentlyShownButton = button
+        PanelController.shared.reanchor(to: button, itemID: id)
     }
 
     // MARK: - Cmd-Drag Detection

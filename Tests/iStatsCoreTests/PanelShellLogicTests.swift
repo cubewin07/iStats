@@ -105,9 +105,74 @@ final class PanelShellLogicTests: XCTestCase {
     // MARK: - Footer caption and Settings link
 
     func testFooterCaption() {
-        XCTAssertEqual(PanelFooterCaption.text(isPaused: false, refreshInterval: 2), "Updated · every 2 s")
-        XCTAssertEqual(PanelFooterCaption.text(isPaused: false, refreshInterval: 0.5), "Updated · every 0.5 s")
-        XCTAssertEqual(PanelFooterCaption.text(isPaused: true, refreshInterval: 2), "Paused")
+        XCTAssertEqual(PanelFooterCaption.text(isPaused: false, fact: "Load 3.10"), "Load 3.10")
+        XCTAssertNil(PanelFooterCaption.text(isPaused: false, fact: nil))
+        XCTAssertEqual(PanelFooterCaption.text(isPaused: true, fact: "Load 3.10"), "Paused")
+        XCTAssertEqual(PanelFooterCaption.text(isPaused: true, fact: nil), "Paused")
+    }
+
+    func testFooterFactsWithReadings() {
+        let gib: UInt64 = 1_073_741_824
+        let cpu = CPUSample(totalUsage: 15, perCore: [], user: 10, system: 5, idle: 85,
+                            loadAverage: LoadAverage(oneMinute: 3.1, fiveMinute: 2, fifteenMinute: 1))
+        XCTAssertEqual(PanelFooterFact.cpu(cpu), "Load 3.10")
+
+        let memory = MemorySample(total: 48 * gib, used: 29 * gib, free: 6 * gib, wired: 0, compressed: 0,
+                                  cached: 0, swapUsed: 0, pressure: .normal)
+        XCTAssertEqual(PanelFooterFact.memory(memory, standard: .iec), "19.0 GiB available")
+        XCTAssertEqual(PanelFooterFact.gpu(GPUSample(allocatedMemory: 3 * gib), standard: .iec), "Memory 3.0 GiB")
+        XCTAssertEqual(PanelFooterFact.thermal(hourPeakCelsius: 87, unit: .celsius), "1h peak 87 °C")
+        XCTAssertEqual(PanelFooterFact.thermal(hourPeakCelsius: 100, unit: .fahrenheit), "1h peak 212 °F")
+        XCTAssertEqual(PanelFooterFact.fan(hourPeakRPM: 2502), "1h peak 2,502 RPM")
+
+        var log = [UInt8](repeating: 0, count: 512)
+        log[5] = 3
+        XCTAssertEqual(PanelFooterFact.disk(DiskSample(health: DiskHealth(smartLog: log))), "SSD 3% worn")
+    }
+
+    func testNetworkFooterFacts() {
+        func health(_ status: NetworkConnectionStatus, latency: Double? = nil, probing: Bool = false) -> NetworkConnectionHealth {
+            NetworkConnectionHealth(status: status, reason: "", isPathSatisfied: true, latencyMs: latency, isProbing: probing)
+        }
+        XCTAssertEqual(PanelFooterFact.overview(network: NetworkSample(connectionHealth: health(.connected, latency: 18))), "Online · 18 ms")
+        XCTAssertEqual(PanelFooterFact.overview(network: NetworkSample(connectionHealth: health(.connected))), "Online")
+        XCTAssertEqual(PanelFooterFact.overview(network: NetworkSample(connectionHealth: health(.degraded))), "Bad connection")
+        XCTAssertEqual(PanelFooterFact.overview(network: NetworkSample(connectionHealth: health(.disconnected))), "Offline")
+        XCTAssertNil(PanelFooterFact.overview(network: NetworkSample(connectionHealth: health(.connected, probing: true))))
+
+        let wifi = WiFiLinkTelemetry(rssi: -58)
+        XCTAssertEqual(PanelFooterFact.network(NetworkSample(primaryType: .wifi, gatewayIPv4: "192.168.1.1", wifiDetails: wifi)), "Excellent signal")
+        XCTAssertEqual(PanelFooterFact.network(NetworkSample(primaryType: .ethernet, gatewayIPv4: "192.168.1.1", wifiDetails: wifi)), "Router 192.168.1.1")
+        XCTAssertNil(PanelFooterFact.network(NetworkSample(primaryType: .wifi, wifiDetails: wifi, connectionHealth: health(.disconnected))))
+    }
+
+    func testPowerFooterFact() {
+        XCTAssertEqual(PanelFooterFact.power(PowerSample(hasBattery: true, designCapacity: 6249, currentMaxCapacity: 5890)), "Health 94%")
+        XCTAssertEqual(PanelFooterFact.power(PowerSample(hasBattery: true, designCapacity: 6000, currentMaxCapacity: 6100)), "Health 100%")
+        let accessories = [AccessoryBattery(name: "Magic Keyboard", percent: 82), AccessoryBattery(name: "Magic Mouse", percent: 14)]
+        XCTAssertEqual(PanelFooterFact.power(PowerSample(hasBattery: false, accessories: accessories)), "Magic Mouse 14%")
+        XCTAssertNil(PanelFooterFact.power(PowerSample(hasBattery: false)))
+    }
+
+    func testFooterFactsWithoutReadings() {
+        XCTAssertNil(PanelFooterFact.overview(network: nil))
+        XCTAssertNil(PanelFooterFact.cpu(nil))
+        XCTAssertNil(PanelFooterFact.memory(nil, standard: .iec))
+        XCTAssertNil(PanelFooterFact.gpu(nil, standard: .iec))
+        XCTAssertNil(PanelFooterFact.thermal(hourPeakCelsius: nil, unit: .celsius))
+        XCTAssertNil(PanelFooterFact.fan(hourPeakRPM: 0), "Fans that never spun have no peak")
+        XCTAssertNil(PanelFooterFact.network(nil))
+        XCTAssertNil(PanelFooterFact.disk(DiskSample()))
+        XCTAssertNil(PanelFooterFact.power(nil))
+    }
+
+    func testFooterFactHidesWhereThePageShowsTheValue() {
+        XCTAssertTrue(MetricCategory.allCases.allSatisfy { PanelFooterFact.isShown(for: $0, on: .overview) })
+        for category in [MetricCategory.cpu, .gpu, .network, .disk, .power] {
+            XCTAssertFalse(PanelFooterFact.isShown(for: category, on: .detail))
+        }
+        XCTAssertFalse(PanelFooterFact.isShown(for: .thermal, on: .history))
+        XCTAssertFalse(PanelFooterFact.isShown(for: .fan, on: .history))
     }
 
     func testSettingsDeepLinkSection() {
@@ -117,5 +182,31 @@ final class PanelShellLogicTests: XCTestCase {
         for category in MetricCategory.allCases {
             XCTAssertEqual(PanelSettingsLink.section(for: .category(category)), category.rawValue)
         }
+    }
+
+    // MARK: - Paused and empty states
+
+    func testPauseMessageSaysWhenLowPowerModeDidIt() {
+        XCTAssertEqual(PanelPauseCopy.message(isAutoPausedByLowPowerMode: false), "Sampling paused")
+        XCTAssertEqual(PanelPauseCopy.message(isAutoPausedByLowPowerMode: true), "Paused by Low Power Mode")
+    }
+
+    func testEmptyStateResolution() {
+        func resolve(enabled: Bool = true, _ availability: Availability?, paused: Bool = false) -> PanelEmptyState? {
+            PanelEmptyState.resolve(displayName: "GPU", isCategoryEnabled: enabled, availability: availability, isPaused: paused)
+        }
+        XCTAssertNil(resolve(.available))
+        XCTAssertNil(resolve(.available, paused: true), "Paused panels keep their last readings")
+        XCTAssertNil(resolve(nil), "The first reading is on its way")
+        XCTAssertEqual(resolve(nil, paused: true)?.title, "No Reading Yet")
+
+        let unavailable = resolve(.unavailable(reason: "No GPU found"), paused: true)
+        XCTAssertEqual(unavailable?.title, "GPU Unavailable")
+        XCTAssertEqual(unavailable?.headline, "No GPU found")
+
+        let off = resolve(enabled: false, .unavailable(reason: "No GPU found"), paused: true)
+        XCTAssertEqual(off?.title, "GPU Is Turned Off")
+        XCTAssertEqual(off?.offersSettings, true)
+        XCTAssertNotNil(resolve(enabled: false, nil), "A category that is off never gets a first reading")
     }
 }
