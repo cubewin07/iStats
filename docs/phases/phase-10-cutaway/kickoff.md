@@ -34,7 +34,7 @@ First, summarise ADR 0019 in a few lines and ask me whether I accept it. Then st
 | 4 | **10.9** panel frame · **10.3** parts, the CPU first | 10.2, 10.6 and 10.8 are merged and **Gate 2** passed |
 | 5 | **10.10**, then **10.11** | 10.9 is merged |
 | 6 | **10.12** CPU panel | 10.3 (CPU), 10.7 and 10.11 are merged |
-| 7 | **10.13**, **10.14**, **10.15**, **10.16**, two at a time; **10.18** to **10.20** in order | **Gate 3** passed, and each panel's part from 10.3 |
+| 7 | **10.13**, **10.14**, **10.15**, **10.16**, three at a time; **10.18** to **10.20** in order | **Gate 3** passed, and each panel's part from 10.3 |
 | 8 | **10.17**, then **10.21** to **10.24** in order | The panels are merged; **Gate 4** before 10.23 |
 
 A later wave may start early if everything its task depends on is merged and no running session edits the same files. When in doubt, wait.

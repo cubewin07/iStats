@@ -56,7 +56,7 @@ Each row is a feature of the design in [`design.md`](./design.md). **Data** says
 
 | Id | Requirement | Task |
 |---|---|---|
-| R5.1 | An open panel uses at most 3% of one core at one reading per second, 4% on History (`testOpenPanelCost`, release build) | 10.12 to 10.17, 10.24 |
+| R5.1 | An open panel uses at most 3% of one core at one reading per second, 4% on History (`testOpenPanelCost`, release build). While the pointer moves over a chart, up to 6% is accepted | 10.12 to 10.17, 10.24 |
 | R5.2 | Background app reading adds at most 0.1% of one core on average | 10.0, 10.5 |
 | R5.3 | Text contrast is at least 4.5 to 1 in both modes, also on a full picture; no text below 11 pt in panels | 10.3, 10.8 |
 | R5.4 | Everything works by keyboard and VoiceOver; Reduce Motion and Increase Contrast are respected | 10.21 |

@@ -124,7 +124,7 @@ Everything is drawn by code. There are no image files, so it is sharp on every d
 
 | Limit | Value | Compare with |
 |---|---|---|
-| App processor time, open panel, one reading a second | 3% of one core; 4% on History | 1 to 4% after #39 |
+| App processor time, open panel, one reading a second | 3% of one core; 4% on History. While the pointer moves over a chart up to 6% (accepted at Gate 3) | 1 to 4% after #39 |
 | Display system (WindowServer) for an open panel | No more GPU time than empty glass in the same run, over a still and a moving background | Measured in 10.0: glass adds 4.4 and 6.7 points, empty solid 2.7 and 2.9 |
 | Reading apps in the background | 0.1% of one core | 0.053% every 30 s (10.0) |
 | Drawing the back and front layers | 60 ms, off the main thread | — |
@@ -223,7 +223,7 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 
 **Overview.** The opened Mac. Its parts carry fan speeds, network traffic, CPU load with the busiest app, GPU load and watts, memory, disk space, the hottest part, and the battery with today's charge and forecast. A part with an alert carries the lamp. Every part opens its panel. Below it, one sentence that links to a problem, such as "All running well. Your Samsung T7 is nearly full." Then "Who is using what": a table of apps against CPU, memory, GPU, disk and power. Every cell shows the real number on a tint of the column's colour, stronger for a larger share; a cell without use stays empty. A click on a row opens the app card.
 
-**CPU.** The chip: one cell per core, grouped by cluster, each drawing its own last minute and percentage. Selecting a core shows its cluster and clock. *Now:* the last minute stacked by app (top three and everything else; 100% is one core). Scrubbing changes the rows. *Details:* apps, macOS and idle; load against the number of cores; clusters; a minute per core.
+**CPU.** The chip: one cell per core, grouped by cluster, each drawing its own last minute and percentage. Selecting a core shows its cluster and clock. *Now:* the last minute stacked by app (top three and everything else; 100% is one core). Each row shows the change since a minute ago before its value, such as "+91". Scrubbing changes the rows. *Details:* apps, macOS and idle; load against the number of cores, with one sentence that says whether anything has to wait; clusters; a minute per core.
 
 **Memory.** Four packages whose cells are Apps, Wired, Compressed, Cached and Free. Selecting a kind turns the others down. *Now:* one hour of pressure, then apps as blocks sized by memory, with a badge such as "+0.8" for growth in the last hour. *Details:* swap in and out, wired, compressed, active, inactive.
 
@@ -266,6 +266,12 @@ The layouts are simplified. Positions follow the real machine; shapes do not cop
 "Too weak" means that the battery gives power while a charger is connected, for at least a minute.
 
 **App card.** Slides over any panel: icon, number of processes, uptime, one-line verdict, five readings over time, the processes inside it, and the actions.
+
+**Words for time.** Readings are only in memory. A panel says "today" only if iStats has been reading since midnight, and otherwise since when, such as "since 09:12".
+
+**Age of app rows.** Apps are read every 2 seconds and the rest every second, so app rows may be up to 2 seconds older than the number at the top.
+
+**Power without a battery** shows watts by part as on the board `A-Power`, without the outline of the Mac. The outline belongs to Overview.
 
 ## 9. Settings
 
