@@ -189,7 +189,7 @@ final class CutawayPaletteTests: XCTestCase {
                         ignoring: Self.labelTolerance),
                     "selected range", destination, dark: dark)
                 assertContrast(
-                    lowestContrast(of: skin.secondTextOnCard, on: destination, dark: dark, in: areas, through: [skin.controlFill], ignoring: Self.labelTolerance),
+                    lowestContrast(of: skin.controlText, on: destination, dark: dark, in: areas, through: [skin.controlFill], ignoring: Self.labelTolerance),
                     "other range", destination, dark: dark)
             }
         }
@@ -202,7 +202,7 @@ final class CutawayPaletteTests: XCTestCase {
                 let skin = CutawayPalette.Skin(for: destination, dark: dark)
                 assertContrast(
                     lowestContrast(
-                        of: skin.secondTextOnCard, on: destination, dark: dark, in: findField(for: category),
+                        of: skin.controlText, on: destination, dark: dark, in: findField(for: category),
                         through: [skin.controlFill], ignoring: Self.labelTolerance),
                     "Find an app", destination, dark: dark)
             }

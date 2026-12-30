@@ -199,6 +199,7 @@ Text, lines and fills of a panel are mixed from its accent, so each panel stays 
 | Text | accent mixed 80% to `#0B0B14` | dark accent mixed 93% to white |
 | Second text, on a card | accent mixed 66% to `#34343F` | dark accent mixed 76% to white |
 | Second text, on the light | accent mixed 62% to `#15151D` | dark accent mixed 76% to white |
+| Second text, on the time range control and in the "Find an app" field | as on the light | as on a card |
 | Card | white at 62% | white at 7.5% |
 | Solid card, for sheets that slide over | base mixed 72% to white | base mixed 12% to white |
 | Track | accent at 13% | white at 13% |

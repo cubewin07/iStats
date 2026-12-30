@@ -68,6 +68,8 @@ public enum CutawayPalette {
         public let track: RGBColor
         /// The time range control and the "Find an app" field.
         public let controlFill: RGBColor
+        /// Second text on `controlFill`: ranges that are not selected, and the field's text.
+        public let controlText: RGBColor
         public let selectedTab: RGBColor
         public let selectedRange: RGBColor
         /// Lit edge of the control and of the selected tab and range: a 1 pt line along the top inside a 1 pt ring.
@@ -100,6 +102,7 @@ public enum CutawayPalette {
                 solidCard = light.base.mixed(with: white, by: 0.12)
                 track = white.withAlpha(0.13)
                 controlFill = card
+                controlText = secondTextOnCard
                 selectedTab = white.withAlpha(0.08)
                 selectedRange = white.withAlpha(0.06)
                 controlEdgeTop = white.withAlpha(0.14)
@@ -119,6 +122,7 @@ public enum CutawayPalette {
                 solidCard = light.base.mixed(with: white, by: 0.72)
                 track = accent.withAlpha(0.13)
                 controlFill = track
+                controlText = secondTextOnLight
                 selectedTab = white
                 selectedRange = white
                 controlEdgeTop = white.withAlpha(0)
