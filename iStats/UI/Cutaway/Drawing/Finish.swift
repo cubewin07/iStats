@@ -206,6 +206,130 @@ struct Painter {
     }
 }
 
+// MARK: - Battery, Network and Disk pictures (10.3c)
+
+extension Painter {
+    typealias Stop = CutawayPalette.Stop
+
+    /// A card that may be too low for the shadow. Like in the boards, a shadow that would shrink to nothing is left out.
+    func frosted(_ rect: CGRect, radius: CGFloat, of destination: PanelDestination) {
+        guard min(rect.width, rect.height) <= 36 else { return card(rect, radius: radius, of: destination) }
+        let skin = CutawayPalette.Skin(for: destination, dark: isDark)
+        fill(Self.rounded(rect, radius), skin.card)
+        edge(rect, radius: radius, top: skin.cardEdgeTop, ring: skin.cardEdgeRing)
+    }
+
+    func fill(_ path: CGPath, _ color: iStatsCore.RGBColor) {
+        context.addPath(path)
+        context.setFillColor(color.cgColor)
+        context.fillPath()
+    }
+
+    /// Filled from `start` to `end`, and beyond them with the first and last colour.
+    func fill(_ path: CGPath, _ stops: [Stop], from start: CGPoint, to end: CGPoint) {
+        guard let gradient = Self.gradient(stops.map { ($0.position, $0.color) }) else { return }
+        within(path) {
+            context.drawLinearGradient(gradient, start: start, end: end, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+    }
+
+    /// From the top of the shape to its bottom (`vg` in `fin.js`).
+    func fillDown(_ path: CGPath, _ stops: [Stop]) {
+        let box = path.boundingBoxOfPath
+        guard !box.isNull, box.height > 0 else { return }
+        fill(path, stops, from: CGPoint(x: 0, y: box.minY), to: CGPoint(x: 0, y: box.maxY))
+    }
+
+    /// An angle as in the boards: 0 points up, 90 to the right.
+    func fill(_ path: CGPath, _ stops: [Stop], in rect: CGRect, degrees: CGFloat) {
+        let direction = CGVector(dx: sin(degrees * .pi / 180), dy: -cos(degrees * .pi / 180))
+        let half = (abs(rect.width * direction.dx) + abs(rect.height * direction.dy)) / 2
+        fill(path, stops,
+             from: CGPoint(x: rect.midX - direction.dx * half, y: rect.midY - direction.dy * half),
+             to: CGPoint(x: rect.midX + direction.dx * half, y: rect.midY + direction.dy * half))
+    }
+
+    func fill(_ path: CGPath, _ stops: [Stop], center: CGPoint, radius: CGFloat) {
+        guard let gradient = Self.gradient(stops.map { ($0.position, $0.color) }) else { return }
+        within(path) {
+            context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [.drawsAfterEndLocation])
+        }
+    }
+
+    func within(_ path: CGPath, draw: () -> Void) {
+        context.saveGState()
+        context.addPath(path)
+        context.clip()
+        draw()
+        context.restoreGState()
+    }
+
+    func stroke(_ path: CGPath, _ color: iStatsCore.RGBColor, width: CGFloat, dash: [CGFloat] = [], cap: CGLineCap = .butt) {
+        context.saveGState()
+        context.addPath(path)
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(width)
+        context.setLineCap(cap)
+        context.setLineJoin(.round)
+        if !dash.isEmpty { context.setLineDash(phase: 0, lengths: dash) }
+        context.strokePath()
+        context.restoreGState()
+    }
+
+    /// A line whose light has another colour than the line (`top` of `glow` in `fin.js`).
+    func glowingLine(_ path: CGPath, color: iStatsCore.RGBColor, glow: iStatsCore.RGBColor, width: CGFloat, spread: CGFloat, strength: CGFloat) {
+        for stroke in Finish.glowStrokes(width: width, spread: spread, strength: strength) {
+            self.stroke(path, glow.withAlpha(stroke.opacity), width: stroke.width, cap: .round)
+        }
+        stroke(path, color, width: width, cap: .round)
+    }
+
+    /// Diagonal stripes, 2 of every 6 points (`repeating-linear-gradient(135deg, …)` in `part3.js`).
+    func stripes(_ rect: CGRect, radius: CGFloat, color: iStatsCore.RGBColor) {
+        // Counted along the diagonal from the upper left corner of the square around the centre line.
+        let step = 6 * 2.0.squareRoot(), reach = (rect.width + rect.height) / 2
+        let lines = CGMutablePath()
+        var sum = rect.midX + rect.midY - reach + 2.0.squareRoot()
+        while sum < rect.midX + rect.midY + reach + step {
+            lines.move(to: CGPoint(x: sum - rect.minY + 4, y: rect.minY - 4))
+            lines.addLine(to: CGPoint(x: sum - rect.maxY - 4, y: rect.maxY + 4))
+            sum += step
+        }
+        within(Self.rounded(rect, radius)) { stroke(lines, color, width: 2) }
+    }
+
+    /// The outline of a part in one colour, 1 pt inside its edge.
+    func ring(_ outline: CGPath, inside inner: CGPath, color: iStatsCore.RGBColor) {
+        context.addPath(outline)
+        context.addPath(inner)
+        context.setFillColor(color.cgColor)
+        context.fillPath(using: .evenOdd)
+    }
+
+    /// Takes everything drawn so far away at `x` and lets it come back towards `end` (`mask-image` in `part3.js`).
+    func fadeIn(from x: CGFloat, to end: CGFloat) {
+        let black = PaletteContrast.black
+        guard let gradient = Self.gradient([(0, black.withAlpha(0)), (1, black)]) else { return }
+        context.saveGState()
+        context.setBlendMode(.destinationIn)
+        context.drawLinearGradient(gradient, start: CGPoint(x: x, y: 0), end: CGPoint(x: end, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        context.restoreGState()
+    }
+
+    /// A rectangle with its own radius at each corner.
+    static func rounded(_ rect: CGRect, topLeft: CGFloat, topRight: CGFloat, bottomRight: CGFloat, bottomLeft: CGFloat) -> CGPath {
+        let most = min(rect.width, rect.height) / 2
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.midX, y: rect.minY), radius: min(topLeft, most))
+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.midY), radius: min(topRight, most))
+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.midX, y: rect.maxY), radius: min(bottomRight, most))
+        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.midY), radius: min(bottomLeft, most))
+        path.closeSubpath()
+        return path
+    }
+}
+
 /// The parts of the finish that the live layer needs too.
 enum Finish {
     struct Stroke: Equatable, Sendable {
