@@ -1,0 +1,174 @@
+import Foundation
+
+/// Finds options in Settings by their name or by other words for them.
+public enum SettingsSearchIndex {
+    /// One option, so that its page can point at it.
+    public enum Option: Hashable, Sendable {
+        /// A page itself.
+        case page(SettingsSection)
+        // General
+        case launchAtLogin, showDockIcon, automaticUpdates
+        case pauseMonitoring, pauseInLowPowerMode, refreshInterval
+        case temperatureUnit, networkUnit, storageUnit
+        case motion, reset
+        // Menu bar
+        case yourWidgets, addWidgets, menuBarColor
+        // One per category
+        case monitor(MetricCategory), widgets(MetricCategory), historyRange(MetricCategory)
+        case networkInterface, temperatureAlertSensor, diskAlertVolume
+        // Alerts
+        case showAlerts, alertRepeat, testAlert, recentAlerts
+        case alert(AlertKind), criticalMemoryOnly
+        // About
+        case checkForUpdates, privacy, links, acknowledgements, diagnostics, welcome
+    }
+
+    public struct Entry: Sendable, Equatable, Identifiable {
+        public var id: Option { option }
+        public let option: Option
+        public let title: String
+        public let section: SettingsSection
+        /// Other words people use for it.
+        let words: String
+
+        init(_ option: Option, _ title: String, _ section: SettingsSection, _ words: String) {
+            self.option = option
+            self.title = title
+            self.section = section
+            self.words = words
+        }
+    }
+
+    /// Everything that can be found, in the order of the sidebar.
+    public static func entries(hasBattery: Bool = true) -> [Entry] {
+        SettingsSection.allSections(hasBattery: hasBattery).flatMap { section -> [Entry] in
+            [Entry(.page(section), section.title(hasBattery: hasBattery), section, pageWords(section))]
+                + options(on: section, hasBattery: hasBattery)
+        }
+    }
+
+    /// The options that match every word of `query`, best first. Words may be unfinished, and case and accents do not
+    /// matter. Empty without a word to look for.
+    public static func search(_ query: String, hasBattery: Bool = true) -> [Entry] {
+        let query = tokens(query)
+        guard !query.isEmpty else { return [] }
+
+        func matches(_ words: [String]) -> Bool {
+            query.allSatisfy { part in words.contains { $0.hasPrefix(part) } }
+        }
+        return entries(hasBattery: hasBattery).enumerated().compactMap { index, entry -> (Int, Int, Entry)? in
+            let title = tokens(entry.title)
+            if title == query { return (0, index, entry) }
+            if title.joined(separator: " ").hasPrefix(query.joined(separator: " ")) { return (1, index, entry) }
+            if matches(title) { return (2, index, entry) }
+            // The page counts too, so "disk history" finds the right one of eight.
+            let page = tokens(entry.section.title(hasBattery: hasBattery))
+            return matches(title + tokens(entry.words) + page) ? (3, index, entry) : nil
+        }
+        .sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map(\.2)
+    }
+
+    private static func tokens(_ text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    // MARK: - The options
+
+    private static func pageWords(_ section: SettingsSection) -> String {
+        switch section {
+        case .general: return "basics preferences options startup units energy"
+        case .menuBar: return "widgets icons status appearance top"
+        case .notifications: return "notifications warnings limits banners"
+        case .about: return "version help support information"
+        case .category(let category): return words(for: category)
+        }
+    }
+
+    private static func words(for category: MetricCategory) -> String {
+        switch category {
+        case .cpu: return "processor cores load chip usage"
+        case .memory: return "RAM swap pressure"
+        case .thermal: return "heat hot degrees sensors thermal"
+        case .fan: return "RPM cooling noise speed"
+        case .gpu: return "graphics video chip"
+        case .network: return "internet wifi Wi-Fi ethernet download upload traffic"
+        case .disk: return "storage drive SSD volume space"
+        case .power: return "charge charger energy watts battery power"
+        }
+    }
+
+    private static func options(on section: SettingsSection, hasBattery: Bool) -> [Entry] {
+        switch section {
+        case .general:
+            return [
+                Entry(.launchAtLogin, "Open at login", section, "start startup launch boot automatically"),
+                Entry(.showDockIcon, "Show icon in the Dock", section, "hide app"),
+                Entry(.automaticUpdates, "Check for updates automatically", section, "upgrade new version"),
+                Entry(.pauseMonitoring, "Pause monitoring", section, "stop resume sampling turn off"),
+                Entry(.pauseInLowPowerMode, "Pause in Low Power Mode", section, "battery saver energy save"),
+                Entry(.refreshInterval, "Refresh every", section, "interval seconds speed rate sampling update often"),
+                Entry(.temperatureUnit, "Temperature unit", section, "units celsius fahrenheit degrees °C °F"),
+                Entry(.networkUnit, "Network rate", section, "unit units speed bits bytes MB/s Mbps megabits"),
+                Entry(.storageUnit, "Storage sizes", section, "unit units binary decimal 1024 1000 GB GiB gigabytes"),
+                Entry(.motion, "Motion and transparency", section, "animation reduce contrast accessibility"),
+                Entry(.reset, "Reset All Settings", section, "default defaults restore factory erase")
+            ]
+        case .menuBar:
+            return [
+                Entry(.yourWidgets, "Your Widgets", section, "order reorder move remove arrange preview"),
+                Entry(.addWidgets, "Add Widgets", section, "gallery catalog new choose graph ring bar"),
+                Entry(.menuBarColor, "Color", section, "colour monochrome tint appearance black white")
+            ]
+        case .category(let category):
+            let name = category.displayName(hasBattery: hasBattery)
+            var entries = [
+                Entry(.monitor(category), "Monitor \(name)", section, "watch turn on off enable disable hide show"),
+                Entry(.widgets(category), "\(name) in the menu bar", section, "widgets widget label layout sensor icon"),
+                Entry(.historyRange(category), "\(name) history", section, "range last minute minutes hour hours day panel")
+            ]
+            if category == .network {
+                entries.append(Entry(.networkInterface, "Active interface", section, "connection adapter ethernet wifi vpn"))
+            }
+            if category == .thermal {
+                entries.append(Entry(.temperatureAlertSensor, "Sensor source", section, "alert notification part which"))
+            }
+            if category == .disk {
+                entries.append(Entry(.diskAlertVolume, "Target volume", section, "alert notification drive external which"))
+            }
+            return entries
+        case .notifications:
+            return [
+                Entry(.showAlerts, "Show alerts", section, "notifications turn on off enable disable banners"),
+                Entry(.alertRepeat, "Repeat no sooner than", section, "alerts again cooldown wait delay often"),
+                Entry(.testAlert, "Send Test Alert", section, "try notification banner")
+            ] + AlertKind.allCases.filter { hasBattery || $0.category != .power }.flatMap { kind -> [Entry] in
+                let rule = Entry(.alert(kind), kind.title, section, alertWords(kind) + " limit threshold lasting repeat tell me")
+                guard kind == .memory else { return [rule] }
+                return [rule, Entry(.criticalMemoryOnly, "Critical memory pressure only", section, "alert RAM serious")]
+            } + [
+                Entry(.recentAlerts, "Recent alerts", section, "past clear log history")
+            ]
+        case .about:
+            return [
+                Entry(.checkForUpdates, "Check for Updates", section, "upgrade new version software release notes"),
+                Entry(.privacy, "Privacy", section, "data internet online tracking"),
+                Entry(.links, "Links", section, "source code GitHub report issue bug feedback website"),
+                Entry(.acknowledgements, "Acknowledgements", section, "licences licenses credits thanks"),
+                Entry(.diagnostics, "Copy Diagnostics", section, "support report bug problem model"),
+                Entry(.welcome, "Show Welcome Again", section, "tour introduction onboarding first setup")
+            ]
+        }
+    }
+
+    private static func alertWords(_ kind: AlertKind) -> String {
+        switch kind {
+        case .cpu: return "processor load busy"
+        case .memory: return "RAM full running out"
+        case .batteryLow: return "empty charge percent"
+        case .batteryFull: return "charge unplug done"
+        case .temperature: return "hot heat overheating degrees"
+        case .disk: return "storage full nearly drive"
+        }
+    }
+}

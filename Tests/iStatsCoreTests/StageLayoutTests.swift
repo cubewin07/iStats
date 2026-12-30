@@ -1,0 +1,108 @@
+import XCTest
+@testable import iStatsCore
+
+final class StageLayoutTests: XCTestCase {
+
+    private let destinations = PanelDestination.strip(categories: MetricCategory.allCases)
+    private let cpu = PanelDestination.category(.cpu)
+    private let thermal = PanelDestination.category(.thermal)
+
+    private func fit(
+        _ destination: PanelDestination, _ height: CGFloat, tab: PopoverTab = .overview, strip: Bool = false
+    ) throws -> StageLayout {
+        try XCTUnwrap(StageLayout(for: destination, tab: tab, availableHeight: height, hasStrip: strip))
+    }
+
+    func testTheNormalHeightMatchesTheBoards() throws {
+        for destination in destinations {
+            let layout = try fit(destination, 788)
+            XCTAssertEqual(layout.picture, StageLayout.Picture.of(destination).full)
+            XCTAssertEqual(layout.pictureScale, 1)
+            XCTAssertEqual(layout.height, 788)
+        }
+        XCTAssertEqual(try fit(cpu, 788).cards, 296)
+        XCTAssertEqual(try fit(.overview, 788).cards, 276, "Overview has no tabs")
+    }
+
+    func testThePictureShrinksBeforeTheCards() throws {
+        let layout = try fit(cpu, 700)
+        XCTAssertEqual(layout.picture, 296)
+        XCTAssertEqual(layout.cards, 296, "As much as at 788")
+        for destination in destinations {
+            let normal = try fit(destination, 788)
+            for height in stride(from: CGFloat(787), through: 560, by: -1) {
+                let layout = try fit(destination, height)
+                if layout.cards < normal.cards {
+                    XCTAssertEqual(layout.picture, StageLayout.Picture.of(destination).small, "\(destination) at \(height)")
+                }
+            }
+        }
+    }
+
+    func testEveryPictureIsStillThereAt560EvenWithAnAlert() throws {
+        for destination in destinations {
+            for strip in [false, true] {
+                let layout = try fit(destination, 560, strip: strip)
+                XCTAssertGreaterThanOrEqual(try XCTUnwrap(layout.pictureScale), 0.49, "\(destination)")
+                XCTAssertGreaterThanOrEqual(layout.cards, StageLayout.minimumCards)
+            }
+        }
+    }
+
+    func testCardsKeepTheirMinimumAndThePanelFits() throws {
+        for destination in destinations {
+            for tab in PopoverTab.allCases {
+                for strip in [false, true] {
+                    for height in stride(from: CGFloat(1), through: 900, by: 7) {
+                        let layout = try fit(destination, height, tab: tab, strip: strip)
+                        XCTAssertGreaterThanOrEqual(layout.cards, StageLayout.minimumCards)
+                        if height >= StageLayout.minimumHeight {
+                            XCTAssertEqual(layout.height, min(788, height), "\(destination) \(tab) at \(height)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testAVeryLowPanelKeepsOnlyTheHeadline() throws {
+        let layout = try fit(cpu, StageLayout.minimumHeight)
+        XCTAssertEqual(layout.picture, 116)
+        XCTAssertNil(layout.pictureScale)
+    }
+
+    func testOtherTabsKeepOnlyTheHeadline() throws {
+        for destination in destinations where destination != .overview && destination != thermal {
+            for tab in PopoverTab.allCases where tab != .overview {
+                let layout = try fit(destination, 788, tab: tab)
+                XCTAssertEqual(layout.picture, StageLayout.Picture.of(destination).headline)
+                XCTAssertNil(layout.pictureScale)
+            }
+        }
+    }
+
+    func testTemperatureKeepsItsMapOnSensors() throws {
+        XCTAssertEqual(try fit(thermal, 788, tab: .detail), try fit(thermal, 788))
+        XCTAssertEqual(try fit(thermal, 788, tab: .history).picture, 154)
+    }
+
+    func testAStripTakesItsSpaceFromThePicture() throws {
+        let layout = try fit(cpu, 788, strip: true)
+        XCTAssertEqual(layout.picture, 334)
+        XCTAssertEqual(layout.cards, 296)
+    }
+
+    func testOtherMacs() throws {
+        let fanless = try XCTUnwrap(StageLayout(for: .category(.fan), tab: .history, availableHeight: 788, hasFans: false))
+        XCTAssertEqual(fanless.picture, 424)
+        XCTAssertEqual(fanless.cards, 298, "One page, so no tabs")
+        let desktop = try XCTUnwrap(StageLayout(for: .category(.power), availableHeight: 788, hasBattery: false))
+        XCTAssertEqual(desktop.picture, 372)
+    }
+
+    func testImpossibleHeights() {
+        for height in [0, -20, CGFloat.nan, .infinity] {
+            XCTAssertNil(StageLayout(for: cpu, availableHeight: height))
+        }
+    }
+}
