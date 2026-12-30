@@ -184,8 +184,12 @@ public struct MemoryPanel: View {
             referenceDate: referenceDate
         )
         // Full memory is normal, so "Busy for" says nothing here. Pressure has its own indicator.
-        let insight = InsightEngine.insights(series: usedPoints.map(\.value), interval: refreshInterval, unit: .percent)
-            .first { $0.kind != .sustained }?.text
+        let insight = InsightEngine.insights(
+            series: usedPoints.map(\.value),
+            interval: refreshInterval,
+            unit: .percent,
+            history: coordinator.timedScalarHistory(for: .memoryUsedPercent, duration: InsightEngine.historyDuration, referenceDate: referenceDate)
+        ).first { $0.kind != .sustained }?.text
         // Colored by memory pressure, not by how full it is: macOS fills free memory on purpose.
         let pressure = sample?.pressure ?? .normal
         let chartMode = LiveChartMode.single(

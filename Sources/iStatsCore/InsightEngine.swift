@@ -146,12 +146,31 @@ public enum InsightEngine {
 
     // MARK: - Core Evaluator
 
+    /// Everything the scalar buffers hold, for the `history` of `insights`.
+    public static let historyDuration: TimeInterval = 86_400
+
+    /// How long the values have met `condition` without a break, up to now. The longest gap between two samples that
+    /// counts is the slowest refresh rate, so time asleep is left out. `isCut` says the whole full buffer met it.
+    private static func streak(
+        series: [Double], history: [ChartPoint], interval: TimeInterval, where condition: (Double) -> Bool
+    ) -> (duration: TimeInterval, isCut: Bool) {
+        guard !history.isEmpty else {
+            return (Double(series.reversed().prefix(while: condition).count) * interval, false)
+        }
+        let points = history.suffix(history.reversed().prefix { condition($0.value) }.count)
+        guard !points.isEmpty else { return (0, false) }
+        let gaps = zip(points.dropFirst(), points).reduce(0.0) { $0 + min($1.0.timestamp - $1.1.timestamp, 60.0) }
+        return (interval + gaps, points.count == history.count && history.count >= MetricsStore.defaultScalarCapacity)
+    }
+
     /// Evaluates the scalar history series and returns all qualifying insights sorted by priority descending.
+    /// `history` may reach back further than `series`; how long a load or a quiet spell has lasted is measured over it.
     public static func insights(
         series: [Double],
         interval: TimeInterval,
         unit: InsightUnit,
-        thresholds: ThresholdBand = ThresholdBand()
+        thresholds: ThresholdBand = ThresholdBand(),
+        history: [ChartPoint] = []
     ) -> [Insight] {
         guard !series.isEmpty, interval > 0 else { return [] }
         var result: [Insight] = []
@@ -161,17 +180,9 @@ public enum InsightEngine {
 
         // 1. Sustained rule (Priority 5)
         // Current band >= elevated, continuously for >= 60 s.
-        var sustainedCount = 0
-        for val in series.reversed() {
-            if val >= thresholds.elevated {
-                sustainedCount += 1
-            } else {
-                break
-            }
-        }
-        let sustainedDuration = Double(sustainedCount) * interval
-        if sustainedDuration >= 60.0 {
-            let durStr = formatDuration(sustainedDuration)
+        let sustained = streak(series: series, history: history, interval: interval) { $0 >= thresholds.elevated }
+        if sustained.duration >= 60.0 {
+            let durStr = formatDuration(sustained.duration) + (sustained.isCut ? "+" : "")
             result.append(
                 Insight(
                     kind: .sustained,
@@ -242,17 +253,9 @@ public enum InsightEngine {
 
         // 5. Quiet Streak rule (Priority 1)
         // Below the fine-band floor for >= 5m (300 s).
-        var quietCount = 0
-        for val in series.reversed() {
-            if val <= thresholds.quietFloor {
-                quietCount += 1
-            } else {
-                break
-            }
-        }
-        let quietDuration = Double(quietCount) * interval
-        if quietDuration >= 300.0 {
-            let durStr = formatDuration(quietDuration)
+        let quiet = streak(series: series, history: history, interval: interval) { $0 <= thresholds.quietFloor }
+        if quiet.duration >= 300.0 {
+            let durStr = formatDuration(quiet.duration) + (quiet.isCut ? "+" : "")
             result.append(
                 Insight(
                     kind: .quietStreak,
@@ -271,9 +274,10 @@ public enum InsightEngine {
         series: [Double],
         interval: TimeInterval,
         unit: InsightUnit,
-        thresholds: ThresholdBand = ThresholdBand()
+        thresholds: ThresholdBand = ThresholdBand(),
+        history: [ChartPoint] = []
     ) -> Insight? {
-        insights(series: series, interval: interval, unit: unit, thresholds: thresholds).first
+        insights(series: series, interval: interval, unit: unit, thresholds: thresholds, history: history).first
     }
 
     // MARK: - Duration Formatter Helper
