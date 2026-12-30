@@ -71,6 +71,19 @@ public final class MetricsCoordinator: ObservableObject {
     /// Not published: it changes only together with `latestPower`.
     public private(set) var chargerSessions = ChargerSessionTracker()
 
+    /// Whether the charger keeps up with the Mac (in-memory only; ADR 0006, ADR 0019).
+    /// Not published, for the same reason as `chargerSessions`.
+    public private(set) var chargerVerdict = ChargerVerdictTracker()
+
+    /// How the fans answer the heat, learned for as long as iStats runs (in-memory only; ADR 0006, ADR 0019).
+    /// Not published: it changes only together with `latestThermal` or `latestFan`.
+    public var fanCurve: FanCurve { fanCurveFeed.curve }
+    private var fanCurveFeed = FanCurveFeed()
+
+    /// The highest download speed since iStats started, for `ConnectionFitness` (in-memory only; ADR 0006).
+    /// Not published: it changes only together with `latestNetwork`.
+    public private(set) var fastestDownload = FastestDownload()
+
     /// Which Mac this is. Read once at launch; nil until then.
     /// Not published: it is there long before a panel opens, and closed panels publish nothing extra.
     public private(set) var machine: Machine?
@@ -468,6 +481,7 @@ public final class MetricsCoordinator: ObservableObject {
         for category in updatedCategories {
             updateLatest(for: category)
         }
+        learnFanCurve(from: updatedCategories)
     }
 
     /// Handles a single reading from the sampling layer (backward compatibility).
@@ -478,6 +492,13 @@ public final class MetricsCoordinator: ObservableObject {
             self.categoryAvailability[reading.category] = reading.availability
         }
         updateLatest(for: reading.category)
+        learnFanCurve(from: [reading.category])
+    }
+
+    /// Only once the whole batch is in, so temperature and fans of the same round meet.
+    private func learnFanCurve(from categories: Set<MetricCategory>) {
+        guard categories.contains(.thermal) || categories.contains(.fan) else { return }
+        fanCurveFeed.record(thermal: latestThermal, fan: latestFan)
     }
 
     private func updateLatest(for category: MetricCategory) {
@@ -499,13 +520,18 @@ public final class MetricsCoordinator: ObservableObject {
         case .memory:
             self.latestMemory = store.latestMemory()
         case .network:
-            self.latestNetwork = store.latestNetwork()
+            let network = store.latestNetwork()
+            if let network, network.availability.isAvailable {
+                fastestDownload.record(network.value, at: network.timestamp)
+            }
+            self.latestNetwork = network
         case .disk:
             self.latestDisk = store.latestDisk()
         case .power:
             let power = store.latestPower()
             if let power, power.availability.isAvailable {
                 chargerSessions.record(power.value, at: power.timestamp)
+                chargerVerdict.record(power.value, at: power.timestamp)
             }
             self.latestPower = power
         case .thermal:
