@@ -75,6 +75,11 @@ public final class MetricsCoordinator: ObservableObject {
     /// Not published, for the same reason as `chargerSessions`.
     public private(set) var chargerVerdict = ChargerVerdictTracker()
 
+    /// How the fans answer the heat, learned for as long as iStats runs (in-memory only; ADR 0006, ADR 0019).
+    /// Not published: it changes only together with `latestThermal` or `latestFan`.
+    public var fanCurve: FanCurve { fanCurveFeed.curve }
+    private var fanCurveFeed = FanCurveFeed()
+
     /// Which Mac this is. Read once at launch; nil until then.
     /// Not published: it is there long before a panel opens, and closed panels publish nothing extra.
     public private(set) var machine: Machine?
@@ -472,6 +477,7 @@ public final class MetricsCoordinator: ObservableObject {
         for category in updatedCategories {
             updateLatest(for: category)
         }
+        learnFanCurve(from: updatedCategories)
     }
 
     /// Handles a single reading from the sampling layer (backward compatibility).
@@ -482,6 +488,13 @@ public final class MetricsCoordinator: ObservableObject {
             self.categoryAvailability[reading.category] = reading.availability
         }
         updateLatest(for: reading.category)
+        learnFanCurve(from: [reading.category])
+    }
+
+    /// Only once the whole batch is in, so temperature and fans of the same round meet.
+    private func learnFanCurve(from categories: Set<MetricCategory>) {
+        guard categories.contains(.thermal) || categories.contains(.fan) else { return }
+        fanCurveFeed.record(thermal: latestThermal, fan: latestFan)
     }
 
     private func updateLatest(for category: MetricCategory) {
