@@ -173,6 +173,12 @@
   "h": 788,
   "radius": 18
  },
+ "Main-iMac": {
+  "title": "Overview on an iMac",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
  "A-Settings": {
   "title": "Settings: Menu bar",
   "w": 1000,
@@ -205,6 +211,18 @@
  },
  "A-Settings-Studio": {
   "title": "Settings on a Mac Studio",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Air": {
+  "title": "Settings on a MacBook Air, without fans",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-iMac": {
+  "title": "Settings on an iMac",
   "w": 1000,
   "h": 740,
   "radius": 20
@@ -383,6 +401,12 @@
   "h": 788,
   "radius": 18
  },
+ "Main-iMac-Dark": {
+  "title": "Overview on an iMac, dark",
+  "w": 420,
+  "h": 788,
+  "radius": 18
+ },
  "A-Settings-Dark": {
   "title": "Settings: Menu bar, dark",
   "w": 1000,
@@ -415,6 +439,18 @@
  },
  "A-Settings-Studio-Dark": {
   "title": "Settings on a Mac Studio, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-Air-Dark": {
+  "title": "Settings on a MacBook Air, without fans, dark",
+  "w": 1000,
+  "h": 740,
+  "radius": 20
+ },
+ "A-Settings-iMac-Dark": {
+  "title": "Settings on an iMac, dark",
   "w": 1000,
   "h": 740,
   "radius": 20
