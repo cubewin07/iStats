@@ -1,6 +1,6 @@
 # Source of the boards
 
-Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: the 40 approved boards. Task 10.1 added 34 for other Macs and other moments, in the rows that start with "New"; the 20 light ones of the first 40 are still the same, byte for byte, and the 20 dark ones only got the contrast fix and the glass time ranges the owner chose on 2026-12-30.
+Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: the 40 approved boards. Task 10.1 added 34 for other Macs and other moments, in the rows that start with "New"; the first 40 since got only what the owner decided on 2026-12-30: in dark mode the contrast fix and the glass time ranges, in light mode darker labels on the time ranges and the app search field.
 
 | Command | Does |
 |---|---|
