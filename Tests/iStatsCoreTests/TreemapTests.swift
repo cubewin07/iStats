@@ -45,7 +45,7 @@ final class TreemapTests: XCTestCase {
     }
 
     func testAreasFollowTheValues() {
-        let blocks = Treemap.blocks(items: items([3, 6, 1]), other: 2, in: rect)
+        let blocks = Treemap.blocks(items: items([3, 6, 0.1]), other: 2.9, in: rect)
         XCTAssertEqual(blocks.map(\.id), ["001", "000", nil], "The smallest joins everything else")
         XCTAssertEqual(blocks.map(\.value), [6, 3, 3])
         for block in blocks where block.isToScale {

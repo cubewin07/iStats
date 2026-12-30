@@ -139,8 +139,12 @@ public struct HeatTimeline: Sendable, Equatable {
         guard !earlier.isEmpty, !during.isEmpty else { return nil }
 
         func highest(_ id: String, _ minutes: [[String: Double]]) -> Double { minutes.map { $0[id] ?? 0 }.max() ?? 0 }
-        return ids.map { (id: $0, rise: highest($0, during) - highest($0, earlier)) }
-            .filter { $0.rise >= minimumRise }
-            .max { $0.rise != $1.rise ? $0.rise < $1.rise : $0.id > $1.id }?.id
+        var best: (id: String, rise: Double)?
+        // `ids` has the busiest first, which decides between equals.
+        for id in ids {
+            let rise = highest(id, during) - highest(id, earlier)
+            if rise >= minimumRise, rise > best?.rise ?? 0 { best = (id, rise) }
+        }
+        return best?.id
     }
 }
