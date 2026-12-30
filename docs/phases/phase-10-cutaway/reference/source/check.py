@@ -16,14 +16,15 @@ CLICK='''<script>window.E=[];addEventListener('error',e=>E.push(String(e.message
 const p=document.createElement('pre');p.id='OUT';p.textContent=n+'|'+[...new Set(E)].join(' ; ');document.body.appendChild(p)},200))</script>'''
 HIDE='<style>*{color:transparent!important;animation:none!important}svg text{fill:transparent!important}input::placeholder{color:transparent!important}</style>'
 serve.INJECT.update(r=lambda b:b+MEASURE,n=lambda b:b+HIDE,c=lambda b:CLICK+b)
-threading.Thread(target=serve.server(8795).serve_forever,daemon=True).start()
+SRV=serve.server(0);PORT=SRV.server_port  # a free port, so that several checks can run side by side
+threading.Thread(target=SRV.serve_forever,daemon=True).start()
 def lum(a):
     a=a/255.;a=np.where(a<=.03928,a/12.92,((a+.055)/1.055)**2.4);return a@np.array([.2126,.7152,.0722])
 def contrast(b,again=True):
     w,h=size(b);d=f'{TMP}/cc_{b}'
     base=[CH,'--headless=new','--hide-scrollbars',f'--window-size={max(w,500)},{h}','--virtual-time-budget=3000']
-    dom=subprocess.run(base+[f'--user-data-dir={d}a','--dump-dom',f'http://127.0.0.1:8795/r/{b}.dc.html'],capture_output=True,text=True).stdout
-    subprocess.run(base+[f'--user-data-dir={d}b',f'--screenshot={d}.png',f'http://127.0.0.1:8795/n/{b}.dc.html'],capture_output=True)
+    dom=subprocess.run(base+[f'--user-data-dir={d}a','--dump-dom',f'http://127.0.0.1:{PORT}/r/{b}.dc.html'],capture_output=True,text=True).stdout
+    subprocess.run(base+[f'--user-data-dir={d}b',f'--screenshot={d}.png',f'http://127.0.0.1:{PORT}/n/{b}.dc.html'],capture_output=True)
     m=re.search(r'<pre id="OUT">(.*?)</pre>',dom,re.S)
     if not m: return contrast(b,False) if again else (b,['no output'],0)  # Chrome sometimes gives nothing
     J=json.loads(html.unescape(m.group(1)));im=np.array(Image.open(d+'.png').convert('RGB')).astype(float);bad=[]
@@ -40,11 +41,11 @@ def contrast(b,again=True):
     for q in ('a','b'): shutil.rmtree(d+q,ignore_errors=True)
     os.remove(d+'.png');return b,bad,len(J['o'])
 def click(b):
-    d=f'{TMP}/tb_{b}';o=subprocess.run([CH,'--headless=new','--window-size=1000,800','--virtual-time-budget=4000',f'--user-data-dir={d}','--dump-dom',f'http://127.0.0.1:8795/c/{b}.dc.html'],capture_output=True,text=True).stdout
+    d=f'{TMP}/tb_{b}';o=subprocess.run([CH,'--headless=new','--window-size=1000,800','--virtual-time-budget=4000',f'--user-data-dir={d}','--dump-dom',f'http://127.0.0.1:{PORT}/c/{b}.dc.html'],capture_output=True,text=True).stdout
     m=re.search(r'<pre id="OUT">(.*?)</pre>',o,re.S);return b,html.unescape(m.group(1)) if m else 'NO OUTPUT'
 def shot(out,names,sc):
     def go(b):
-        w,h=size(b);subprocess.run([CH,'--headless=new',f'--user-data-dir={TMP}/s_{b}','--hide-scrollbars',f'--force-device-scale-factor={sc}',f'--window-size={max(w,500)},{h}','--virtual-time-budget=2500',f'--screenshot={TMP}/{b}.png',f'http://127.0.0.1:8795/{b}.dc.html'],capture_output=True)
+        w,h=size(b);subprocess.run([CH,'--headless=new',f'--user-data-dir={TMP}/s_{b}','--hide-scrollbars',f'--force-device-scale-factor={sc}',f'--window-size={max(w,500)},{h}','--virtual-time-budget=2500',f'--screenshot={TMP}/{b}.png',f'http://127.0.0.1:{PORT}/{b}.dc.html'],capture_output=True)
         return Image.open(f'{TMP}/{b}.png').convert('RGB').crop((0,0,int(w*sc),int(h*sc)))
     with ThreadPoolExecutor(4) as ex: ims=list(ex.map(go,names))
     g=int(12*sc);o=Image.new('RGB',(sum(i.width+g for i in ims)+g,max(i.height for i in ims)+2*g),'#7a7a7a');x=g

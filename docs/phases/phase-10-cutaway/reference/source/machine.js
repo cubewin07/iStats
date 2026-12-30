@@ -27,6 +27,22 @@ ${rr(125,186,142,78,11)} fill="none" stroke="#fff" stroke-opacity="${t(.95,.4)}"
 ${grille(13,140,20,122)}${grille(359,140,20,122)}`},
  edge(){return `${port(-1,20,4,24)}${port(-1,54,4,14)}${port(-1,74,4,14)}${port(-1,96,4,8)}${port(389,22,4,22)}${port(389,56,4,14)}${port(389,80,4,28)}`},
  mem:[[106,26,28,68,8],[258,26,28,68,8]]},
+// 13-inch MacBook Air: no fans. The logic board is a strip under the hinge, two wide battery cells below it, two more beside the trackpad; speakers sit at the hinge
+air:{w:392,h:277,x:14,y:46,r:27,sg:60,name:'MacBook Air',
+ at:{memory:[30,30,78,66],cpu:[114,30,88,66],gpu:[206,30,72,66],ssd:[284,30,78,66],battery:[20,118,352,60]},
+ P:[[60,110,34],[332,110,32],[196,108,42],[196,6,35],[20,200,28],[372,200,28],[196,240,28],[110,160,31],[282,160,31],[8,60,30],[384,60,29]],
+ draw(){return `${line('M70 1.500H322',3,t(.8,.3))}${grille(34,8,112,7)}${grille(246,8,112,7)}${quiet(22,22,348,84,18)}
+${part(20,118,174,60,13,t(.3,.1))}${part(198,118,174,60,13,t(.3,.1))}${part(20,184,94,78,13,t(.3,.1))}${part(278,184,94,78,13,t(.3,.1))}
+${rr(122,186,148,76,11)} fill="none" stroke="#fff" stroke-opacity="${t(.95,.4)}" stroke-width="1" stroke-dasharray="1 4" stroke-linecap="round"/>`},
+ edge(){return `${port(-1,20,4,24)}${port(-1,54,4,14)}${port(-1,74,4,14)}${port(389,24,4,8)}`}},
+// 24-inch iMac from the front, without its screen: speaker chambers above, the small logic board in the chin with a fan at each end
+imac:{w:372,h:252,x:24,y:46,r:18,sg:50,name:'iMac',view:'seen from the front without its screen',
+ at:{cpu:[88,144,98,60],gpu:[190,144,94,60],memory:[88,208,96,25],ssd:[188,208,96,25]},
+ P:[[45,190,35],[327,190,35],[76,66,28],[296,66,28],[186,50,28.5],[186,118,36],[110,120,31],[262,120,31],[186,246,33]],
+ draw(){return `${quiet(16,16,122,108,16)}${quiet(234,16,122,108,16)}${quiet(152,28,68,62,14)}${quiet(80,136,212,105,18)}
+${fan(45,190,28,15,3.6)}${fan(327,190,28,15,3.4)}${grille(18,232,55,8)}${grille(300,232,55,8)}<circle cx="186" cy="10" r="2.400" fill="#fff" fill-opacity="${t(.9,.45)}"/>`},
+ edge(){return `<path d="M142 246H230L236 268a4 4 0 0 1 -4 5H140a4 4 0 0 1 -4 -5Z" fill="#fff" fill-opacity="${t(.5,.12)}" stroke="#fff" stroke-opacity="${t(.9,.3)}" stroke-width=".8"/>`},
+ labels:[['Left speaker',77,70],['Right speaker',295,70]]},
 // Mac mini: a small square with one fan over the chip, power supply on one side, storage on the other
 mini:{w:276,h:276,x:72,y:46,r:58,
  at:{cpu:[84,152,58,66],gpu:[146,152,50,66],memory:[84,226,112,25],ssd:[210,66,54,92]},
@@ -45,7 +61,7 @@ ${quiet(34,132,208,88,18)}${[0,1].map(i=>`${part(41,140+i*38,24,34,7)}${part(211
  mem:[[41,140,24,34,7],[41,178,24,34,7],[211,140,24,34,7],[211,178,24,34,7]]}};
 function picture(kind,S){const m=M[kind],{w,h,r}=m,c=k=>{const [x,y,a,b]=m.at[k];return [x+a/2,y+b/2]};
  const P=[...S.map(s=>[...c(s[0]),s[2]]),...m.P,...[[0,0],[w,0],[0,h],[w,h]].map(q=>[...q,27])];
- const f=AR.field(P,[0,0,w,h],kind==='macbook'?60:50);const mx=Math.max(...S.map(s=>s[2]));let o='',iso='';for(let v=28;v<=mx+1;v+=1.25)o+=`<path d="${AR.contour(f,[0,0,w,h],7,v)}" fill="${AR.heat(v+.6)}"/>`;for(let v=33;v<=mx-2;v+=5)iso+=AR.contour(f,[0,0,w,h],7,v);
- return `<svg role="img" aria-label="Heat map of your ${({macbook:'MacBook Pro',mini:'Mac mini',studio:'Mac Studio'})[kind]}, seen from above with the lid off" width="${w+8}" height="${h+8}" viewBox="-4 -4 ${w+8} ${h+8}" style="position: absolute; left: ${m.x-4}px; top: ${m.y-4}px; overflow: visible"><defs><clipPath id="mcl">${rr(0,0,w,h,r)}/></clipPath><filter id="hbl" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6"/></filter><filter id="msh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="14"/></filter><linearGradient id="mbl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${t(.95,.6)}"/><stop offset="1" stop-color="#fff" stop-opacity="${t(.3,.14)}"/></linearGradient><linearGradient id="mrm" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${t(1,.62)}"/><stop offset=".5" stop-color="#fff" stop-opacity="${t(.6,.2)}"/><stop offset="1" stop-color="#fff" stop-opacity="${t(.9,.38)}"/></linearGradient></defs>
+ const f=AR.field(P,[0,0,w,h],m.sg||(kind==='macbook'?60:50));const mx=Math.max(...S.map(s=>s[2]));let o='',iso='';for(let v=28;v<=mx+1;v+=1.25)o+=`<path d="${AR.contour(f,[0,0,w,h],7,v)}" fill="${AR.heat(v+.6)}"/>`;for(let v=33;v<=mx-2;v+=5)iso+=AR.contour(f,[0,0,w,h],7,v);
+ return `<svg role="img" aria-label="Heat map of your ${m.name||({macbook:'MacBook Pro',mini:'Mac mini',studio:'Mac Studio'})[kind]}, ${m.view||'seen from above with the lid off'}" width="${w+8}" height="${h+8}" viewBox="-4 -4 ${w+8} ${h+8}" style="position: absolute; left: ${m.x-4}px; top: ${m.y-4}px; overflow: visible"><defs><clipPath id="mcl">${rr(0,0,w,h,r)}/></clipPath><filter id="hbl" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6"/></filter><filter id="msh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="14"/></filter><linearGradient id="mbl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${t(.95,.6)}"/><stop offset="1" stop-color="#fff" stop-opacity="${t(.3,.14)}"/></linearGradient><linearGradient id="mrm" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${t(1,.62)}"/><stop offset=".5" stop-color="#fff" stop-opacity="${t(.6,.2)}"/><stop offset="1" stop-color="#fff" stop-opacity="${t(.9,.38)}"/></linearGradient></defs>
 ${rr(12,26,w-24,h-14,r)} fill="${t('#B0521A','#000')}" opacity="${t(.34,.6)}" filter="url(#msh)"/>${m.edge()}<g clip-path="url(#mcl)">${rr(0,0,w,h,r)} fill="${AR.heat(28)}"/><g filter="url(#hbl)">${o}</g><path d="${iso}" fill="none" stroke="#fff" stroke-opacity="${t(.4,.16)}" stroke-width=".6"/>${m.draw()}</g>${rr(1,1,w-2,h-2,r-1)} fill="none" stroke="url(#mrm)" stroke-width="2.500"/>${(m.labels||[]).map(([q,x,y])=>`<g font-size="11" letter-spacing="-.2" fill="${INKM}" text-anchor="middle">${q.split(' ').map((z,i)=>`<text x="${x}" y="${y+i*12-6}">${z}</text>`).join('')}</g>`).join('')}</svg>`}
 module.exports={M,picture,INKM};

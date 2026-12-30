@@ -1,6 +1,6 @@
 # Source of the boards
 
-Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: 40 boards and `canvas.json`.
+Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbuckVx). On 2026-12-30 its output matched the canvas byte for byte: the 40 approved boards. Task 10.1 added 34 for other Macs and other moments, in the rows that start with "New"; the first 40 are still the same, byte for byte.
 
 | Command | Does |
 |---|---|
@@ -14,7 +14,8 @@ Builds every board on the [canvas](https://claude.ai/artifact/H48fmpxgZ7WhpGLfbu
 | `theme.js`, `fin.js`, `art.js`, `machine.js` | Colours and light, tinted parts, heat and fans, the outline of each Mac |
 | `lib.js`, `appdata.js` | Icons, curves and page format; the sample apps |
 | `part0.js` to `part4.js` | Frame and shared pieces, then the panels. `build.sh` joins them into one program |
-| `nset.js`, `variants.js`, `canvas.js` | Settings; the app table and app card; the place of each board on the canvas |
+| `part5.js` | Other Macs and other moments: Overview for each Mac (`GEO`), Power, no fans, many cores, a weak charger, no reading, paused, first seconds |
+| `nset.js`, `variants.js`, `canvas.js` | Settings, also with the map of a mini and a Studio; the app table and app card; the place of each board on the canvas |
 
 A new board needs its panel code, an entry through `emit`, and a place in `canvas.js`.
 
