@@ -31,6 +31,7 @@
 		108000000000000000000002 /* CutawayTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108000000000000000000001 /* CutawayTokens.swift */; };
 		10DA7A0000000000000003F2 /* AppIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000003F1 /* AppIconCache.swift */; };
 		103C00000000000000000002 /* BatteryPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000001 /* BatteryPart.swift */; };
+		103C00000000000000000004 /* NetworkPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C00000000000000000003 /* NetworkPart.swift */; };
 		102000000000000000000008 /* ChipPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000007 /* ChipPart.swift */; };
 		102000000000000000000006 /* PictureCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000005 /* PictureCache.swift */; };
 		102000000000000000000004 /* LayeredPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102000000000000000000003 /* LayeredPicture.swift */; };
@@ -226,6 +227,7 @@
 		108000000000000000000001 /* CutawayTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/CutawayTokens.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000003F1 /* AppIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Apps/AppIconCache.swift; sourceTree = "<group>"; };
 		103C00000000000000000001 /* BatteryPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/BatteryPart.swift; sourceTree = "<group>"; };
+		103C00000000000000000003 /* NetworkPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/NetworkPart.swift; sourceTree = "<group>"; };
 		102000000000000000000007 /* ChipPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/Parts/ChipPart.swift; sourceTree = "<group>"; };
 		102000000000000000000005 /* PictureCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/PictureCache.swift; sourceTree = "<group>"; };
 		102000000000000000000003 /* LayeredPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Drawing/LayeredPicture.swift; sourceTree = "<group>"; };
@@ -475,6 +477,7 @@
 				108000000000000000000001 /* CutawayTokens.swift */,
 				10DA7A0000000000000003F1 /* AppIconCache.swift */,
 				103C00000000000000000001 /* BatteryPart.swift */,
+				103C00000000000000000003 /* NetworkPart.swift */,
 				102000000000000000000007 /* ChipPart.swift */,
 				102000000000000000000005 /* PictureCache.swift */,
 				102000000000000000000003 /* LayeredPicture.swift */,
@@ -784,6 +787,7 @@
 				108000000000000000000002 /* CutawayTokens.swift in Sources */,
 				10DA7A0000000000000003F2 /* AppIconCache.swift in Sources */,
 				103C00000000000000000002 /* BatteryPart.swift in Sources */,
+				103C00000000000000000004 /* NetworkPart.swift in Sources */,
 				102000000000000000000008 /* ChipPart.swift in Sources */,
 				102000000000000000000006 /* PictureCache.swift in Sources */,
 				102000000000000000000004 /* LayeredPicture.swift in Sources */,
