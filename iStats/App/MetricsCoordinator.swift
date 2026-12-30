@@ -67,6 +67,17 @@ public final class MetricsCoordinator: ObservableObject {
     /// Not published: it changes in the background, when no view may update.
     public private(set) var appHistory = AppHistory()
 
+    /// The connected charger and the one before it (in-memory only; ADR 0006, ADR 0019).
+    /// Not published: it changes only together with `latestPower`.
+    public private(set) var chargerSessions = ChargerSessionTracker()
+
+    /// Which Mac this is. Read once at launch; nil until then.
+    /// Not published: it is there long before a panel opens, and closed panels publish nothing extra.
+    public private(set) var machine: Machine?
+
+    private let diskSampler = DiskSampler()
+    private var purgeableDemandCount: Int = 0
+
     private var processSampler = ProcessSampler()
     private var processDemandCount: Int = 0
     private var isPanelOpen = false
@@ -331,8 +342,18 @@ public final class MetricsCoordinator: ObservableObject {
 
     /// Registers standard samplers and begins periodic background sampling unless paused.
     public func start() {
+        readMachineOnce()
         guard !preferencesStore.isSamplingPaused else { return }
         performStart()
+    }
+
+    /// Also while paused: the drawing of the Mac needs it, and it is not telemetry.
+    private func readMachineOnce() {
+        guard machine == nil else { return }
+        Task { [weak self] in
+            let machine = await Task.detached(priority: .utility) { MachineReader.read() }.value
+            self?.machine = machine
+        }
     }
 
     private func performStart() {
@@ -346,6 +367,7 @@ public final class MetricsCoordinator: ObservableObject {
         let interval = preferencesStore.refreshInterval
         let enabledCategories = preferencesStore.enabledCategories
         let scheduler = self.scheduler
+        let diskSampler = self.diskSampler
 
         startTask?.cancel()
         startTask = Task { [weak self] in
@@ -359,7 +381,7 @@ public final class MetricsCoordinator: ObservableObject {
                 await scheduler.register(NetworkSampler())
             }
             if !(await scheduler.isRegistered(category: .disk)) {
-                await scheduler.register(DiskSampler())
+                await scheduler.register(diskSampler)
             }
             if !(await scheduler.isRegistered(category: .power)) {
                 await scheduler.register(PowerSampler())
@@ -481,7 +503,11 @@ public final class MetricsCoordinator: ObservableObject {
         case .disk:
             self.latestDisk = store.latestDisk()
         case .power:
-            self.latestPower = store.latestPower()
+            let power = store.latestPower()
+            if let power, power.availability.isAvailable {
+                chargerSessions.record(power.value, at: power.timestamp)
+            }
+            self.latestPower = power
         case .thermal:
             self.latestThermal = store.latestThermal()
         case .fan:
@@ -615,6 +641,7 @@ public final class MetricsCoordinator: ObservableObject {
         if active { unattendedReasons.insert(reason) } else { unattendedReasons.remove(reason) }
         guard unattendedReasons.isEmpty != before else { return }
         updateProcessLoop()
+        updatePurgeableReading()
         guard isRunning else { return }
         Task { await applyCadence() }
     }
@@ -672,6 +699,29 @@ public final class MetricsCoordinator: ObservableObject {
             if let reading = await self.scheduler.sampleOnce(category: category) {
                 self.handleReading(reading)
             }
+        }
+    }
+
+    // MARK: - Purgeable Space (ADR 0019)
+
+    /// A panel that shows purgeable space opened. Until then it is never read.
+    public func startPurgeableDemand() {
+        purgeableDemandCount += 1
+        if purgeableDemandCount == 1 { updatePurgeableReading() }
+    }
+
+    public func stopPurgeableDemand() {
+        purgeableDemandCount = max(0, purgeableDemandCount - 1)
+        if purgeableDemandCount == 0 { updatePurgeableReading() }
+    }
+
+    private func updatePurgeableReading() {
+        let isWanted = purgeableDemandCount > 0 && unattendedReasons.isEmpty
+        diskSampler.setReadsPurgeableSpace(isWanted)
+        // While stopped nothing is looked up; the first disk reading after a start does it.
+        guard isWanted, isRunning, preferencesStore.enabledCategories.contains(.disk) else { return }
+        diskSampler.refreshPurgeableSpace { [weak self] in
+            Task { @MainActor in self?.triggerImmediateSample(for: .disk) }
         }
     }
 

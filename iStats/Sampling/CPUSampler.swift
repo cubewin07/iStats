@@ -27,12 +27,15 @@ public protocol CPUInfoProvider: Sendable {
     func cpuFrequencyHz() throws -> UInt64?
     /// Returns CPU cluster topology (Efficiency vs Performance core counts) if available.
     func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)?
+    /// Mean clock of each kind of core while running, or nil where it cannot be read.
+    func clusterClocksHz() -> (performance: UInt64?, efficiency: UInt64?)
 }
 
 public extension CPUInfoProvider {
     func loadAverage() throws -> LoadAverage? { nil }
     func cpuFrequencyHz() throws -> UInt64? { nil }
     func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)? { nil }
+    func clusterClocksHz() -> (performance: UInt64?, efficiency: UInt64?) { (nil, nil) }
 }
 
 /// Darwin Mach and sysctl implementation of `CPUInfoProvider`.
@@ -119,6 +122,11 @@ public struct HostProcessorInfoProvider: CPUInfoProvider {
         return CPUFrequencyReader.shared.performanceHz()
     }
 
+    public func clusterClocksHz() -> (performance: UInt64?, efficiency: UInt64?) {
+        let now = Date()
+        return (CPUFrequencyReader.shared.performanceHz(at: now), CPUFrequencyReader.shared.efficiencyHz(at: now))
+    }
+
     public func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)? {
         var nperflevels: Int32 = 0
         var size = MemoryLayout<Int32>.size
@@ -190,13 +198,21 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
         previousTicks = currentTicks
         lock.unlock()
 
+        // Without two kinds of core there are no clusters to tell apart, and nothing to ask IOReport.
+        let clocks = topology == nil ? (performance: nil, efficiency: nil) : provider.clusterClocksHz()
+        if topology == nil {
+            MissingReadingLog.shared.report("cluster clocks", missing: "this Mac has one kind of core")
+        }
+
         return Self.calculateSample(
             previous: previous,
             current: currentTicks,
             loadAverage: loadAvg,
             frequencyHz: frequency,
             efficiencyCoreCount: topology?.efficiencyCount,
-            performanceCoreCount: topology?.performanceCount
+            performanceCoreCount: topology?.performanceCount,
+            performanceClockHz: clocks.performance,
+            efficiencyClockHz: clocks.efficiency
         )
     }
 
@@ -207,8 +223,11 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
         loadAverage: LoadAverage? = nil,
         frequencyHz: UInt64? = nil,
         efficiencyCoreCount: Int? = nil,
-        performanceCoreCount: Int? = nil
+        performanceCoreCount: Int? = nil,
+        performanceClockHz: UInt64? = nil,
+        efficiencyClockHz: UInt64? = nil
     ) -> CPUSample {
+        let efficiencyClockHz = (efficiencyCoreCount ?? 0) > 0 ? efficiencyClockHz : nil
         guard let previous, previous.count == current.count, !current.isEmpty else {
             // First sample or mismatched topology: return 0% utilization without negative spikes
             return CPUSample(
@@ -220,7 +239,9 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
                 loadAverage: loadAverage,
                 frequencyHz: frequencyHz,
                 efficiencyCoreCount: efficiencyCoreCount,
-                performanceCoreCount: performanceCoreCount
+                performanceCoreCount: performanceCoreCount,
+                performanceClockHz: performanceClockHz,
+                efficiencyClockHz: efficiencyClockHz
             )
         }
 
@@ -277,7 +298,9 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
             loadAverage: loadAverage,
             frequencyHz: frequencyHz,
             efficiencyCoreCount: efficiencyCoreCount,
-            performanceCoreCount: performanceCoreCount
+            performanceCoreCount: performanceCoreCount,
+            performanceClockHz: performanceClockHz,
+            efficiencyClockHz: efficiencyClockHz
         )
     }
 }

@@ -89,6 +89,7 @@
 		110000000000000000000081 /* DiskSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000080 /* DiskSampler.swift */; };
 		110000000000000000000083 /* DiskSamplerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000082 /* DiskSamplerTests.swift */; };
 		110000000000000000000087 /* Phase3ValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000086 /* Phase3ValidationTests.swift */; };
+		11000000000000000000F108 /* MachineReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11000000000000000000F107 /* MachineReader.swift */; };
 		110000000000000000000091 /* PowerSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000090 /* PowerSampler.swift */; };
 		110000000000000000000093 /* PowerSamplerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000092 /* PowerSamplerTests.swift */; };
 		110000000000000000000097 /* Phase4ValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110000000000000000000096 /* Phase4ValidationTests.swift */; };
@@ -271,6 +272,7 @@
 		110000000000000000000080 /* DiskSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskSampler.swift; sourceTree = "<group>"; };
 		110000000000000000000082 /* DiskSamplerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskSamplerTests.swift; sourceTree = "<group>"; };
 		110000000000000000000086 /* Phase3ValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase3ValidationTests.swift; sourceTree = "<group>"; };
+		11000000000000000000F107 /* MachineReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineReader.swift; sourceTree = "<group>"; };
 		110000000000000000000090 /* PowerSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerSampler.swift; sourceTree = "<group>"; };
 		110000000000000000000092 /* PowerSamplerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerSamplerTests.swift; sourceTree = "<group>"; };
 		110000000000000000000096 /* Phase4ValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase4ValidationTests.swift; sourceTree = "<group>"; };
@@ -415,6 +417,7 @@
 				110000000000000000000070 /* NetworkSampler.swift */,
 				110000000000000000000230 /* NetworkConnectivityMonitor.swift */,
 				110000000000000000000080 /* DiskSampler.swift */,
+				11000000000000000000F107 /* MachineReader.swift */,
 				110000000000000000000090 /* PowerSampler.swift */,
 				1100000000000000000000A0 /* ThermalSampler.swift */,
 				1100000000000000000000B0 /* FanSampler.swift */,
@@ -789,6 +792,7 @@
 				110000000000000000000071 /* NetworkSampler.swift in Sources */,
 				110000000000000000000231 /* NetworkConnectivityMonitor.swift in Sources */,
 				110000000000000000000081 /* DiskSampler.swift in Sources */,
+				11000000000000000000F108 /* MachineReader.swift in Sources */,
 				110000000000000000000091 /* PowerSampler.swift in Sources */,
 				1100000000000000000000A1 /* ThermalSampler.swift in Sources */,
 				1100000000000000000000B1 /* FanSampler.swift in Sources */,

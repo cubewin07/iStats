@@ -530,4 +530,72 @@ final class PowerSamplerTests: XCTestCase {
         XCTAssertEqual(desktop.accessories, [mouse])
     }
 
+    // MARK: - Charger (Task 10.7)
+
+    private final class ChargerProvider: PowerInfoProvider, @unchecked Sendable {
+        var battery: RawSmartBatteryData?
+        var adapter: ChargerReading?
+        var hasBattery = true
+        private(set) var adapterReads = 0
+
+        func powerSourceSnapshot() throws -> RawPowerSourceSnapshot {
+            RawPowerSourceSnapshot(hasBattery: hasBattery, powerSourceState: "AC Power", currentCapacity: 80, maxCapacity: 100)
+        }
+        func smartBatteryData() throws -> RawSmartBatteryData? { battery }
+        func externalAdapter() -> ChargerReading? {
+            adapterReads += 1
+            return adapter
+        }
+    }
+
+    func testChargerComesFromTheBatteryReadWithoutAnotherCall() throws {
+        let provider = ChargerProvider()
+        provider.battery = RawSmartBatteryData(charger: ChargerReading(sizeWatts: 65))
+        XCTAssertEqual(try PowerSampler(provider: provider).sample().charger?.sizeWatts, 65)
+        provider.battery = RawSmartBatteryData()
+        XCTAssertNil(try PowerSampler(provider: provider).sample().charger)
+        XCTAssertEqual(provider.adapterReads, 0)
+    }
+
+    func testChargerFallsBackToMacOSWhenTheBatteryCannotBeRead() throws {
+        let provider = ChargerProvider()
+        provider.adapter = ChargerReading(sizeWatts: 30)
+        XCTAssertEqual(try PowerSampler(provider: provider).sample().charger?.sizeWatts, 30)
+        provider.hasBattery = false
+        XCTAssertNil(try PowerSampler(provider: provider).sample().charger)
+        XCTAssertEqual(provider.adapterReads, 1, "a desktop has no charger to ask for")
+    }
+
+    func testMissingChargerValuesAreLoggedOnceWithoutTheirValues() throws {
+        let lines = LogLines()
+        let provider = ChargerProvider()
+        let sampler = PowerSampler(provider: provider, missingLog: MissingReadingLog { lines.add($0) })
+        provider.battery = RawSmartBatteryData()
+        _ = try sampler.sample()
+        _ = try sampler.sample()
+        provider.battery = RawSmartBatteryData(charger: ChargerReading(sizeWatts: 65, name: "My charger"))
+        _ = try sampler.sample()
+        XCTAssertEqual(lines.all.count, 2)
+        XCTAssertEqual(lines.all.first, "No charger details: none is connected")
+        XCTAssertTrue(lines.all.last?.contains("arriving watts") == true)
+        XCTAssertFalse(lines.all.joined().contains("My charger"))
+    }
+
+    @MainActor
+    func testChargerSessionReachesTheCoordinator() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "charger-\(UUID().uuidString)"))
+        let coordinator = MetricsCoordinator(preferencesStore: PreferencesStore(userDefaults: defaults))
+        let start = Date()
+        func read(_ sample: PowerSample, after seconds: TimeInterval) {
+            coordinator.handleReadings([.power(Sample(value: sample, timestamp: start.addingTimeInterval(seconds)))])
+        }
+        read(PowerSample(hasBattery: true, charge: 50, state: .discharging), after: 0)
+        read(PowerSample(hasBattery: true, charge: 50, state: .charging, charger: ChargerReading(sizeWatts: 65)), after: 2)
+        XCTAssertEqual(coordinator.latestPower?.value.charger?.sizeWatts, 65)
+        XCTAssertEqual(coordinator.chargerSessions.current?.pluggedInAt, start.addingTimeInterval(2))
+        coordinator.handleReadings([.unavailable(category: .power, reason: "test", timestamp: start.addingTimeInterval(3))])
+        XCTAssertNotNil(coordinator.chargerSessions.current, "a failed reading does not unplug it")
+        read(PowerSample(hasBattery: true, charge: 60, state: .discharging), after: 4)
+        XCTAssertEqual(coordinator.chargerSessions.last?.unpluggedAt, start.addingTimeInterval(4))
+    }
 }
