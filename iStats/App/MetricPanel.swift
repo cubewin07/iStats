@@ -22,6 +22,34 @@ extension Notification.Name {
     public static let panelCommandReceived = Notification.Name("iStats.panelCommandReceived")
 }
 
+/// Size and background of the panel window: the only place where `-iStatsCutaway YES` changes the window.
+/// Task 10.9 replaces it with `PanelMetrics`.
+struct PanelWindowStyle: Equatable {
+    static let current = PanelWindowStyle(cutaway: Cutaway.isEnabled)
+
+    let width: CGFloat
+    let maxHeight: CGFloat
+    let cornerRadius: CGFloat
+    /// Cutaway panels are solid (ADR 0019): glass would be blended again even below an opaque picture.
+    let isSolid: Bool
+    /// The large panel is taller than a small screen. The old one keeps its height as before.
+    let fitsScreen: Bool
+
+    init(cutaway: Bool) {
+        width = cutaway ? Cutaway.Size.panelWidth : Instrument.Size.panelWidth
+        maxHeight = cutaway ? Cutaway.Size.panelHeight : Instrument.Size.maxHeight
+        cornerRadius = cutaway ? Cutaway.Radius.panel : Instrument.Radius.panel
+        isSolid = cutaway
+        fitsScreen = cutaway
+    }
+
+    /// `visible` is the part of the screen without menu bar and Dock. 14 pt: 6 below the menu bar and 8 at the bottom.
+    func height(_ height: CGFloat, on visible: CGRect? = nil) -> CGFloat {
+        let limit = fitsScreen ? min(maxHeight, visible.map { $0.height - 14 } ?? maxHeight) : maxHeight
+        return min(max(height, 160.0), limit)
+    }
+}
+
 /// A custom borderless glass panel hosting SwiftUI instrument views (ADR 0009 / Task 8.3, ADR 0011 / Task 9.3).
 public final class MetricPanel: NSPanel {
 
@@ -52,9 +80,9 @@ public final class MetricPanel: NSPanel {
     /// Counts frame animations, so a finished one can tell whether a newer one has replaced it.
     internal var frameAnimationCount: UInt64 = 0
 
-    public init(contentRect: NSRect = NSRect(x: 0, y: 0, width: Instrument.Size.panelWidth, height: 400)) {
+    public init(contentRect: NSRect? = nil) {
         super.init(
-            contentRect: contentRect,
+            contentRect: contentRect ?? NSRect(x: 0, y: 0, width: PanelWindowStyle.current.width, height: 400),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -221,12 +249,16 @@ public final class MetricPanel: NSPanel {
 
 final class PanelBackgroundView: NSView {
 
-    override init(frame frameRect: NSRect) {
+    private let style: PanelWindowStyle
+
+    init(frame frameRect: NSRect = .zero, style: PanelWindowStyle = .current) {
+        self.style = style
         super.init(frame: frameRect)
         setupBackground()
     }
 
     required init?(coder: NSCoder) {
+        style = .current
         super.init(coder: coder)
         setupBackground()
     }
@@ -255,15 +287,20 @@ final class PanelBackgroundView: NSView {
         } else {
             layer?.borderColor = NSColor.black.withAlphaComponent(isHighContrast ? 0.28 : 0.12).cgColor
         }
+        if style.isSolid {
+            layer?.backgroundColor = CutawayPalette.light(for: .overview, dark: isDark).base.cgColor
+        }
     }
 
     private func setupBackground() {
         wantsLayer = true
-        layer?.cornerRadius = Instrument.Radius.panel
+        layer?.cornerRadius = style.cornerRadius
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         layer?.borderWidth = 0.5
         updateBorderAppearance()
+
+        if style.isSolid { return }
 
         if #available(macOS 26.0, *) {
             let glassView = NSGlassEffectView()

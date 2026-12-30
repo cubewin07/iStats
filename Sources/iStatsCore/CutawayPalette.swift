@@ -62,6 +62,10 @@ public enum CutawayPalette {
         public let secondTextOnCard: RGBColor
         public let secondTextOnLight: RGBColor
         public let card: RGBColor
+        /// Lit edge of a card, like that of a control, and its soft shadow. The shadow is clear in dark mode.
+        public let cardEdgeTop: RGBColor
+        public let cardEdgeRing: RGBColor
+        public let cardShadow: RGBColor
         /// Opaque, for sheets that slide over a panel.
         public let solidCard: RGBColor
         /// Behind bars and meters.
@@ -99,6 +103,7 @@ public enum CutawayPalette {
                 secondTextOnCard = accent.mixed(with: white, by: 0.76)
                 secondTextOnLight = accent.mixed(with: white, by: 0.76)
                 card = white.withAlpha(0.075)
+                cardShadow = ink.withAlpha(0)
                 solidCard = light.base.mixed(with: white, by: 0.12)
                 track = white.withAlpha(0.13)
                 controlFill = card
@@ -107,6 +112,8 @@ public enum CutawayPalette {
                 selectedRange = white.withAlpha(0.06)
                 controlEdgeTop = white.withAlpha(0.14)
                 controlEdgeRing = white.withAlpha(0.05)
+                cardEdgeTop = controlEdgeTop
+                cardEdgeRing = controlEdgeRing
                 hairline = white.withAlpha(0.12)
                 appTones = [white, accent.mixed(with: light.base, by: 0.24), accent.mixed(with: light.base, by: 0.5)]
                 quietTone = accent.mixed(with: light.base, by: 0.6)
@@ -119,6 +126,9 @@ public enum CutawayPalette {
                 secondTextOnCard = accent.mixed(with: RGBColor(rgb: 0x34343F), by: 0.66)
                 secondTextOnLight = accent.mixed(with: RGBColor(rgb: 0x15151D), by: 0.62)
                 card = white.withAlpha(0.62)
+                cardEdgeTop = white.withAlpha(0)
+                cardEdgeRing = white.withAlpha(0.75)
+                cardShadow = accent.mixed(with: ink, by: 0.3).withAlpha(0.36)
                 solidCard = light.base.mixed(with: white, by: 0.72)
                 track = accent.withAlpha(0.13)
                 controlFill = track
@@ -148,6 +158,51 @@ public enum CutawayPalette {
         case .network: return RGBColor(rgb: 0x4389FF)
         case .disk: return RGBColor(rgb: 0x3FC86B)
         case .power: return RGBColor(rgb: 0xA6D330)
+        }
+    }
+
+    // MARK: - CPU cores
+
+    /// Light inside a core, from the top of a full cell to its bottom (`g1` in `part1.js`).
+    public static func cpuCoreFill(dark: Bool) -> [(position: Double, color: RGBColor)] {
+        let stops: [(UInt32, Double)] = dark
+            ? [(0xFFFFFF, 0.72), (0xC3B2FF, 0.42), (0x9A84FF, 0.16)]
+            : [(0x7A5CFF, 0.85), (0x8B70FF, 0.5), (0xA994FF, 0.22)]
+        return zip([0, 0.55, 1], stops).map { (position: $0, color: RGBColor(rgb: $1.0).withAlpha($1.1)) }
+    }
+
+    /// The clear cell of a core, on a card.
+    public static func cpuCoreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.07 : 0.4) }
+    public static func selectedCPUCoreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.1 : 0.86) }
+    /// Clear in light mode, where the cell itself turns white.
+    public static func selectedCPUCoreRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.6 : 0) }
+
+    // MARK: - Tinted parts
+
+    /// A frosted part in its own colour (`glass` in `fin.js`), lit from the upper left.
+    public struct PartTint: Equatable, Sendable {
+        public let from: RGBColor
+        public let to: RGBColor
+        public let shadow: RGBColor
+        public let edgeTop: RGBColor
+        public let edgeRing: RGBColor
+
+        public init(_ color: RGBColor, dark: Bool) {
+            let white = PaletteContrast.white
+            if dark {
+                let deep = color.mixed(with: RGBColor(rgb: 0x101018), by: 0.3)
+                from = deep.withAlpha(0.52)
+                to = deep.withAlpha(0.3)
+                shadow = deep.withAlpha(0)
+                edgeTop = white.withAlpha(0.22)
+                edgeRing = white.withAlpha(0.07)
+            } else {
+                from = color.mixed(with: white, by: 0.74)
+                to = color.mixed(with: white, by: 0.5)
+                shadow = color.mixed(with: RGBColor(rgb: 0x000000), by: 0.45).withAlpha(0.5)
+                edgeTop = white.withAlpha(0)
+                edgeRing = white.withAlpha(0.6)
+            }
         }
     }
 
