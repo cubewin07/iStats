@@ -152,6 +152,147 @@ final class PanelRenderTests: XCTestCase {
         }
     }
 
+    // MARK: - Benchmark
+
+    /// CPU and GPU time of open panels on the real screen, in percent of one core. Slow and only meaningful on a
+    /// Mac at rest, so it runs only with `ISTATS_PANEL_BENCH=<seconds per panel>`, best in a release build.
+    /// `ISTATS_PANEL_BENCH_ONLY=cpu,fan` picks panels.
+    func testOpenPanelCost() throws {
+        guard let seconds = ProcessInfo.processInfo.environment["ISTATS_PANEL_BENCH"].flatMap(Double.init) else {
+            throw XCTSkip("Set ISTATS_PANEL_BENCH to the seconds to measure each panel")
+        }
+        let battery = Variant(name: "bench")
+        let cases: [(name: String, destination: PanelDestination?, tab: PopoverTab, isCharging: Bool)] = [
+            ("closed", nil, .overview, false),
+            ("glass-empty", nil, .overview, false),
+            ("blur-empty", nil, .overview, false),
+            ("cpu-frozen", .category(.cpu), .overview, false),
+            ("cpu", .category(.cpu), .overview, false),
+            ("network", .category(.network), .overview, false),
+            ("network-history", .category(.network), .history, false),
+            ("fan", .category(.fan), .overview, false),
+            ("power-charging", .category(.power), .overview, true),
+            ("overview", .overview, .overview, false),
+            ("memory", .category(.memory), .overview, false),
+            ("gpu", .category(.gpu), .overview, false),
+            ("disk", .category(.disk), .overview, false),
+            ("thermal", .category(.thermal), .overview, false),
+        ]
+        print("BENCH low power mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled), screen: \(NSScreen.main?.frame.size ?? .zero)")
+        // A still background: over a playing video wallpaper the glass is blended again for every video frame.
+        let frame = NSRect(x: 60, y: 120, width: Instrument.Size.panelWidth, height: 560)
+        let backdrop = NSWindow(contentRect: frame.insetBy(dx: -60, dy: -60), styleMask: [.borderless], backing: .buffered, defer: false)
+        backdrop.isReleasedWhenClosed = false
+        backdrop.backgroundColor = .darkGray
+        backdrop.level = .floating
+        backdrop.orderFrontRegardless()
+        defer { backdrop.close() }
+        let only = ProcessInfo.processInfo.environment["ISTATS_PANEL_BENCH_ONLY"]?.split(separator: ",").map(String.init)
+        for entry in cases where only?.contains(entry.name) ?? true {
+            let (preferences, coordinator) = makeContext(battery)
+            preferences.refreshInterval = 1
+            var step = -200.0
+            func feed() {
+                // Every reading differs, as it does in use: a changed number or bar animates the panel.
+                step += 7
+                var latest = readings(battery, tick: step, date: Date())
+                if entry.isCharging {
+                    latest.removeLast()
+                    latest.append(.power(Sample(value: PowerSample(
+                        hasBattery: true, charge: 41, state: .charging, timeRemaining: 4_200, powerDrawWatts: 38,
+                        adapterWatts: 96, amperageMilliAmps: 2_600
+                    ), timestamp: Date())))
+                }
+                coordinator.handleReadings(latest)
+                coordinator.updateProcessesForTesting(processes(building: Int(step) % 2 == 0))
+            }
+            feed()
+            let panel = MetricPanel()
+            panel.appearance = NSAppearance(named: .darkAqua)
+            if let destination = entry.destination {
+                panel.setSwiftUIContent(
+                    PanelFactory.makePanelView(destination: destination, initialTab: entry.tab, coordinator: coordinator, preferences: preferences)
+                        .environment(\.isManagedByPanelController, true)
+                        .environment(\.explicitMotionPolicy, entry.name.hasSuffix("frozen") ? .frozen : .full)
+                )
+            }
+            if entry.name == "blur-empty" {
+                let blur = NSVisualEffectView(frame: frame)
+                blur.material = .popover
+                blur.blendingMode = .behindWindow
+                blur.state = .active
+                panel.contentView = blur
+            }
+            if entry.name != "closed" {
+                panel.setFrame(frame, display: true)
+                panel.orderFrontRegardless()
+            }
+            Self.runApp(for: 1.5) // opening animations
+
+            let windowServer = Self.processID(named: "WindowServer")
+            let before = Self.usage(windowServer: windowServer)
+            let start = Date()
+            while Date().timeIntervalSince(start) < seconds {
+                feed()
+                Self.runApp(for: 1)
+            }
+            let elapsed = Date().timeIntervalSince(start)
+            let after = Self.usage(windowServer: windowServer)
+            print(String(
+                format: "BENCH %@ app cpu %.2f gpu %.2f | WindowServer cpu %.2f gpu %.2f",
+                entry.name.padding(toLength: 16, withPad: " ", startingAt: 0),
+                (after.cpu - before.cpu) / elapsed * 100, (after.gpu - before.gpu) / elapsed * 100,
+                (after.serverCPU - before.serverCPU) / elapsed * 100, (after.serverGPU - before.serverGPU) / elapsed * 100
+            ))
+            panel.orderOut(nil)
+            panel.clearContent()
+        }
+    }
+
+    /// Runs the application's own event loop. SwiftUI animations spin at full speed in a bare `RunLoop.run(until:)`,
+    /// which would measure the test instead of the panel.
+    private static func runApp(for seconds: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            NSApp.stop(nil)
+            // `stop` takes effect after the next event.
+            if let event = NSEvent.otherEvent(
+                with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                context: nil, subtype: 0, data1: 0, data2: 0
+            ) { NSApp.postEvent(event, atStart: true) }
+        }
+        NSApplication.shared.run()
+    }
+
+    private static func run(_ path: String, _ arguments: [String]) -> String {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        process.standardOutput = pipe
+        guard (try? process.run()) != nil else { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func processID(named name: String) -> pid_t {
+        pid_t(run("/usr/bin/pgrep", ["-x", name]).prefix { $0.isNumber }) ?? 0
+    }
+
+    private static func usage(windowServer: pid_t) -> (cpu: Double, gpu: Double, serverCPU: Double, serverGPU: Double) {
+        var own = rusage()
+        getrusage(RUSAGE_SELF, &own)
+        func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1e6 }
+        // "123:45.67"
+        let server = run("/bin/ps", ["-o", "time=", "-p", String(windowServer)]).split(separator: ":")
+            .reduce(0.0) { $0 * 60 + (Double($1) ?? 0) }
+        let gpu = GPUClientReader.gpuTimeByProcess()
+        return (
+            seconds(own.ru_utime) + seconds(own.ru_stime), Double(gpu[getpid()] ?? 0) / 1e9,
+            server, Double(gpu[windowServer] ?? 0) / 1e9
+        )
+    }
+
     // MARK: - Rendering
 
     private func render<V: View>(_ view: V, appearance: NSAppearance.Name, name: String) throws -> CGSize {

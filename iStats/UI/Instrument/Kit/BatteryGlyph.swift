@@ -20,6 +20,8 @@ public struct BatteryGlyph: View {
         self.statusLevel = statusLevel
     }
 
+    private var shimmers: Bool { isCharging && motionPolicy == .full }
+
     private var fillFraction: CGFloat {
         guard let c = charge else { return 0.0 }
         return CGFloat(max(0.0, min(100.0, c))) / 100.0
@@ -64,7 +66,7 @@ public struct BatteryGlyph: View {
                         .frame(width: fillWidth, height: 40 - 6)
 
                     // Charging Shimmer Sweep (MotionPolicy.full only)
-                    if isCharging && motionPolicy == .full {
+                    if shimmers {
                         LinearGradient(
                             colors: [
                                 Color.white.opacity(0.0),
@@ -114,26 +116,13 @@ public struct BatteryGlyph: View {
                 .frame(width: 4, height: 16)
         }
         .frame(width: 88, height: 40)
-        .onAppear {
-            if isCharging && motionPolicy == .full {
-                withAnimation(
-                    .easeInOut(duration: 1.6)
-                    .repeatForever(autoreverses: false)
-                ) {
-                    shimmerPhase = 1.0
-                }
-            }
-        }
-        .onChange(of: motionPolicy) { newPolicy in
-            if newPolicy != .full {
-                shimmerPhase = 0.0
-            } else if isCharging {
-                withAnimation(
-                    .easeInOut(duration: 1.6)
-                    .repeatForever(autoreverses: false)
-                ) {
-                    shimmerPhase = 1.0
-                }
+        .task(id: shimmers) {
+            // One sweep, then a rest: an animation that never ends redraws the panel at the full refresh rate.
+            while shimmers, !Task.isCancelled {
+                shimmerPhase = -1.0
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                withAnimation(.easeInOut(duration: 1.6)) { shimmerPhase = 1.0 }
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
             }
         }
         .accessibilityElement(children: .ignore)

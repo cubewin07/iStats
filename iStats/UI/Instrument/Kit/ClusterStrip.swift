@@ -71,12 +71,9 @@ public struct ClusterStrip: View {
                                 .frame(width: barWidth, height: barHeight)
 
                             // Fill
-                            let fillH = bar.utilization <= 0.005 ? 0.0 : max(3, barHeight * CGFloat(bar.utilization))
-                            columnShape
-                                .fill(bar.color)
+                            GlidingBar(progress: bar.utilization, axis: .vertical, minimumLength: 3, colors: [bar.color], cornerRadius: cornerRadius)
                                 .opacity(isDimmed ? 0.45 : 1.0)
-                                .frame(width: barWidth, height: fillH)
-                                .easedProgress(bar.utilization, interval: 1.0)
+                                .frame(width: barWidth, height: barHeight)
                         }
                         .clipShape(columnShape)
                         .overlay {

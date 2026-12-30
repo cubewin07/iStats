@@ -821,12 +821,18 @@ public struct PanelScaffold<Content: View>: View {
                 }
             }
             .mask(
+                // Fades the edges only when there is something to scroll to. A plain rectangle is cheap to clip to,
+                // and the view keeps its identity, so the page does not start over when it begins to scroll.
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [bodyFits ? .black : .clear, .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 6)
+                    if !bodyFits {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 6)
+                    }
                     Rectangle().fill(Color.black)
-                    LinearGradient(colors: [.black, bodyFits ? .black : .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 8)
+                    if !bodyFits {
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 8)
+                    }
                 }
             )
             .onPreferenceChange(PanelBodyHeightKey.self) { heights in

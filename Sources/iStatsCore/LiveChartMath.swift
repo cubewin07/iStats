@@ -43,6 +43,21 @@ public enum LiveChartMath {
 
     // MARK: - Monotone Cubic Spline (Fritsch–Carlson)
 
+    /// The height of a curve from `smoothSegments(tension: 1)` at `x`, or nil outside of it.
+    /// Looks from the end, where the live head is.
+    public static func yPosition(atX x: Double, on segments: [CubicSegment]) -> Double? {
+        guard let segment = segments.last(where: { x >= $0.start.x && x <= $0.end.x }) else { return nil }
+        let dx = segment.end.x - segment.start.x
+        guard dx > 1e-9 else { return segment.end.y }
+        // Control points sit at 1/3 and 2/3 of the way, so x is linear in u.
+        let u = (x - segment.start.x) / dx
+        let v = 1.0 - u
+        return v * v * v * segment.start.y
+            + 3.0 * v * v * u * segment.control1.y
+            + 3.0 * v * u * u * segment.control2.y
+            + u * u * u * segment.end.y
+    }
+
     /// Computes smooth monotone cubic Hermite segments (Fritsch–Carlson) connecting the given points.
     /// Monotonicity guarantee: For any segment between (x_k, y_k) and (x_{k+1}, y_{k+1}),
     /// the control point y-coordinates are guaranteed to stay bounded between min(y_k, y_{k+1}) and max(y_k, y_{k+1}),
@@ -436,23 +451,7 @@ public struct ChartTimeline: Equatable, Sendable {
 
         let pts2D = ordered.map { LiveChartMath.Point2D(x: $0.timestamp, y: $0.value) }
         let segments = LiveChartMath.smoothSegments(points: pts2D, tension: 1.0)
-        for seg in segments {
-            if timestamp >= seg.start.x && timestamp <= seg.end.x {
-                let dx = seg.end.x - seg.start.x
-                guard dx > 1e-9 else { return seg.end.y }
-                // Because smoothSegments(tension: 1.0) places control1.x at 1/3 and control2.x at 2/3,
-                // B_x(u) is strictly linear in u, so u = (timestamp - start.x) / dx is exact.
-                let u = max(0.0, min(1.0, (timestamp - seg.start.x) / dx))
-                let omt = 1.0 - u
-                let omt2 = omt * omt
-                let u2 = u * u
-                return (omt2 * omt * seg.start.y)
-                    + (3.0 * omt2 * u * seg.control1.y)
-                    + (3.0 * omt * u2 * seg.control2.y)
-                    + (u2 * u * seg.end.y)
-            }
-        }
-        return last.value
+        return LiveChartMath.yPosition(atX: timestamp, on: segments) ?? last.value
     }
 }
 

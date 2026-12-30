@@ -379,6 +379,33 @@ public struct LiveChartMode: Sendable {
     }
 }
 
+// MARK: - FrameTicker
+
+/// Draws its content again every `interval` seconds, or only when its input changes if that is nil.
+///
+/// `TimelineView(.animation)` keeps SwiftUI updating the whole panel at the display's full rate, however long
+/// its minimum interval is. A timer costs one update per frame (issue #27).
+struct FrameTicker<Content: View>: View {
+    let interval: TimeInterval?
+    @ViewBuilder let content: (Date) -> Content
+
+    @State private var tick = 0
+
+    var body: some View {
+        // Always the current time, so that a new sample is not drawn with the date of the last tick.
+        let _ = tick
+        content(Date())
+            .task(id: interval) {
+                guard let interval else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                    // A pinned panel stays open while the display sleeps.
+                    if !Task.isCancelled, CGDisplayIsAsleep(CGMainDisplayID()) == 0 { tick &+= 1 }
+                }
+            }
+    }
+}
+
 // MARK: - ChartModel (Time-Domain Timeline & Scale Hysteresis)
 
 /// Maintains per-chart `ChartTimeline` and `ChartScaleState` across frames without triggering
@@ -926,14 +953,15 @@ enum ChartRenderer {
 
         let headTimestamp = min(timeline.edge, points.last?.timestamp ?? timeline.edge)
         let headPoint: CGPoint?
-        if headTimestamp >= windowStart, let valAtEdge = timeline.value(at: headTimestamp, points: sliced) {
-            let hx = CGFloat(ChartTimeline.xPosition(
+        if headTimestamp >= windowStart {
+            let hx = ChartTimeline.xPosition(
                 for: headTimestamp,
                 edge: timeline.edge,
                 width: Double(plotWidth),
                 window: windowDuration
-            ))
-            let hy = verticalRange.yPosition(for: valAtEdge)
+            )
+            // The bead sits on the curve that was just solved, so no second spline is needed.
+            let hy = LiveChartMath.yPosition(atX: hx, on: segments) ?? projected[projected.count - 1].y
             headPoint = CGPoint(x: hx, y: hy)
         } else {
             headPoint = nil
@@ -1099,18 +1127,18 @@ enum ChartRenderer {
         )
 
         if style.colorScheme == .dark && style.colorSchemeContrast == .standard {
-            let bloomShading = resolvedStrokeShading(
-                bands: style.bands,
-                baseColor: style.color,
-                opacity: 0.16 * style.opacity,
-                verticalRange: verticalRange
-            )
-            context.drawLayer { layerCtx in
-                layerCtx.addFilter(.blur(radius: 3.0))
-                layerCtx.stroke(
+            // Stacked wide strokes stand in for a blurred one, which would need its own layer every frame.
+            for (lineWidth, opacity) in [(10.0, 0.03), (7.0, 0.04), (4.0, 0.06)] {
+                let bloomShading = resolvedStrokeShading(
+                    bands: style.bands,
+                    baseColor: style.color,
+                    opacity: opacity * style.opacity,
+                    verticalRange: verticalRange
+                )
+                context.stroke(
                     geometry.strokePath,
                     with: bloomShading,
-                    style: StrokeStyle(lineWidth: 5.0, lineCap: .round, lineJoin: .round)
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
                 )
             }
         }
@@ -1925,9 +1953,12 @@ public struct LiveChart: View {
         self.onScrubStateChange = onScrubStateChange
     }
 
-    /// Returns the `TimelineView` update interval: `1/60 s` when key/transient, `1/30 s` when pinned & non-key.
-    public static func frameInterval(isPinnedNonKey: Bool) -> TimeInterval {
-        isPinnedNonKey ? (1.0 / 30.0) : (1.0 / 60.0)
+    /// Time between frames. A minute of data moves about 6 pt per second and longer windows move slower,
+    /// so a step stays below one pixel. SwiftUI goes through the whole panel for every frame, which costs far
+    /// more than drawing the chart (issue #27).
+    public static func frameInterval(isPinnedNonKey: Bool, windowDuration: TimeInterval? = nil) -> TimeInterval {
+        if let windowDuration, windowDuration > 90 { return 1.0 / 5.0 }
+        return isPinnedNonKey ? (1.0 / 10.0) : (1.0 / 15.0)
     }
 
     private var isPinnedNonKey: Bool {
@@ -1980,11 +2011,11 @@ public struct LiveChart: View {
             let isScrubbing = (activeIndex != nil)
             let headInset: CGFloat = showLiveHead ? 5.0 : 0.0
             let plotWidth = max(1.0, width - headInset)
-            let minimumInterval = Self.frameInterval(isPinnedNonKey: isPinnedNonKey)
+            let minimumInterval = Self.frameInterval(isPinnedNonKey: isPinnedNonKey, windowDuration: windowDuration)
 
             ZStack(alignment: .topLeading) {
-                TimelineView(.animation(minimumInterval: minimumInterval, paused: motionPolicy != .full || isScrubbing)) { timeline in
-                    let now = timeline.date.timeIntervalSince1970
+                FrameTicker(interval: motionPolicy == .full && !isScrubbing ? minimumInterval : nil) { date in
+                    let now = date.timeIntervalSince1970
                     let resolved = model.step(
                         now: now,
                         mode: mode,
