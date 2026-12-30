@@ -157,32 +157,34 @@ extension Painter {
     }
 
     /// A soft well, swept blades of light and a clear hub. The blades stand still.
-    /// - Parameter hubRadius: Overview has a larger hub that holds the speed.
-    func fan(_ fan: DrawingFan, hubRadius: CGFloat? = nil) {
+    /// - Parameters:
+    ///   - hubRadius: Overview has a larger hub that holds the speed.
+    ///   - ring: The colours of a fan on its own card, whose blades reach further out (`fan` in `art.js`).
+    func fan(_ fan: DrawingFan, hubRadius: CGFloat? = nil, ring: CutawayPalette.FanRing? = nil) {
         let radius = fan.radius, hub = hubRadius ?? radius * 0.3, count = max(1, fan.blades)
         func circle(_ radius: CGFloat) -> CGPath {
             CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: 2 * radius, height: 2 * radius), transform: nil)
         }
         context.saveGState()
         context.translateBy(x: fan.center.x, y: fan.center.y)
-        fill(circle(radius), machine.fanWell)
-        let blade = Self.blade(radius: radius, count: count)
+        fill(circle(radius), ring?.well ?? machine.fanWell)
+        let blade = Self.blade(radius: radius, count: count, gap: ring == nil ? 3 : 1.5)
         for _ in 0..<count {
-            fill(blade, machine.blade, across: blade.boundingBoxOfPath, from: .zero, to: CGPoint(x: 1, y: 1))
+            fill(blade, ring?.blade ?? machine.blade, across: blade.boundingBoxOfPath, from: .zero, to: CGPoint(x: 1, y: 1))
             context.rotate(by: 2 * .pi / CGFloat(count))
         }
-        stroke(circle(radius - 0.5), machine.fanEdge, width: 1)
-        fill(circle(hub), machine.hub)
-        stroke(circle(hub - 0.4), machine.hubEdge, width: 0.8)
+        if ring == nil { stroke(circle(radius - 0.5), machine.fanEdge, width: 1) }
+        fill(circle(hub), ring?.hub ?? machine.hub)
+        stroke(circle(hub - 0.4), ring?.hubEdge ?? machine.hubEdge, width: 0.8)
         context.restoreGState()
     }
 
     /// `fan` in `machine.js`: from the hub outwards along one curve and back along another.
-    private static func blade(radius: CGFloat, count: Int) -> CGPath {
+    private static func blade(radius: CGFloat, count: Int, gap: CGFloat) -> CGPath {
         let hub = radius * 0.3
         var front: [CGPoint] = [], back: [CGPoint] = []
         for step in 0...14 {
-            let share = CGFloat(step) / 14, distance = hub + (radius - 3 - hub) * share
+            let share = CGFloat(step) / 14, distance = hub + (radius - gap - hub) * share
             let angle = 1.05 * pow(share, 1.15) - .pi / 2
             let width = 2 * .pi / CGFloat(count) * 0.8 * (1 - 0.25 * share)
             front.append(CGPoint(x: distance * cos(angle), y: distance * sin(angle)))

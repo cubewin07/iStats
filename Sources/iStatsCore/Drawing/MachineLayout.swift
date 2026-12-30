@@ -19,7 +19,7 @@ public struct DrawingFan: Sendable, Equatable {
     public let radius: Double
     public let blades: Int
 
-    init(_ x: Double, _ y: Double, _ radius: Double, blades: Int = 0) {
+    public init(_ x: Double, _ y: Double, _ radius: Double, blades: Int = 0) {
         center = CGPoint(x: x, y: y)
         self.radius = radius
         self.blades = blades

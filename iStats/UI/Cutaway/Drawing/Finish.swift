@@ -485,3 +485,33 @@ extension Painter {
         shadow(under: rect, radius: radius, drop: -12, blur: 40, inset: 0, color: CutawayPalette.sheetShadow)
     }
 }
+
+// MARK: - The fan curve (10.3e)
+
+extension Painter {
+    /// A line whose colour changes from left to right over `x`. With `glow` it gets its own light.
+    func line(_ path: CGPath, _ stops: [Stop], x: ClosedRange<CGFloat>, width: CGFloat, opacity: Double = 1, dash: [CGFloat] = [], glow: (spread: CGFloat, strength: CGFloat)? = nil) {
+        let light = glow.map { Finish.glowStrokes(width: width, spread: $0.spread, strength: $0.strength) } ?? []
+        let path = dash.isEmpty ? path : path.copy(dashingWithPhase: 0, lengths: dash)
+        for stroke in light + [Finish.Stroke(width: width, opacity: opacity)] {
+            fill(path.copy(strokingWithWidth: stroke.width, lineCap: .round, lineJoin: .round, miterLimit: 10),
+                 stops.map { ($0.position, $0.color.withAlpha(stroke.opacity)) }, from: CGPoint(x: x.lowerBound, y: 0), to: CGPoint(x: x.upperBound, y: 0))
+        }
+    }
+
+    /// An area whose colour changes from left to right and whose strength changes from `y` to `y`.
+    /// - Parameter ends: Where the area begins and stops within the picture. It fades out there instead of being cut off.
+    func area(_ path: CGPath, _ stops: [Stop], x: ClosedRange<CGFloat>, strength: [Stop], y: ClosedRange<CGFloat>, ends: (left: CGFloat?, right: CGFloat?)) {
+        guard let gradient = Self.gradient(strength.map { ($0.position, $0.color) }) else { return }
+        context.saveGState()
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        fill(path, stops, from: CGPoint(x: x.lowerBound, y: 0), to: CGPoint(x: x.upperBound, y: 0))
+        context.setBlendMode(.destinationIn)
+        context.drawLinearGradient(
+            gradient, start: CGPoint(x: 0, y: y.lowerBound), end: CGPoint(x: 0, y: y.upperBound), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        if let left = ends.left { fadeIn(from: left, to: left + 70) }
+        if let right = ends.right { fadeIn(from: right, to: right - 70) }
+        context.endTransparencyLayer()
+        context.restoreGState()
+    }
+}

@@ -261,6 +261,20 @@ extension Cutaway {
     }
 }
 
+// MARK: - Fans, and Power without a battery (10.3e)
+
+extension Cutaway.Typography {
+    /// The speed on a fan's card (`card` in `part3.js`) and the watts of a part (`part5.js`).
+    static let cardNumber = Style(20, .semibold, design: .rounded, tabular: true, tightness: 0.02)
+    /// "No fans" beside its sentence.
+    static let mainWords = Style(46, .semibold, design: .rounded, tightness: 0.035)
+
+    /// A zone beside the fan curve (`zt` in `part3.js`).
+    static let smallMedium = Style(12, .medium)
+
+    static let ofFansAndPower = [cardNumber, mainWords, smallMedium]
+}
+
 /// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.
 struct CutawayPlaceholder: View {
     static let size = CGSize(width: Cutaway.Size.panelWidth, height: 160)

@@ -19,6 +19,10 @@ struct GalleryPart: Identifiable {
         .network,
         .disk,
         .temperature,
+        .fans,
+        .fanCards,
+        .fanless,
+        .power,
     ]
 
     /// Used in file names, such as "memory".
