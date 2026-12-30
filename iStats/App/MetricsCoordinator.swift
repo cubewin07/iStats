@@ -63,7 +63,11 @@ public final class MetricsCoordinator: ObservableObject {
     /// Rolling chronological history of CPU percentage per process (30 samples, in-memory only; ADR 0006).
     @Published public private(set) var processCPUHistory: [Int32: [Double]] = [:]
 
-    private let processSampler = ProcessSampler()
+    /// What apps used over the last hour, also while no panel was open (in-memory only; ADR 0006, ADR 0019).
+    /// Not published: it changes in the background, when no view may update.
+    public private(set) var appHistory = AppHistory()
+
+    private var processSampler = ProcessSampler()
     private var processDemandCount: Int = 0
     private var isPanelOpen = false
 
@@ -71,7 +75,14 @@ public final class MetricsCoordinator: ObservableObject {
     private(set) var unattendedReasons: Set<UnattendedReason> = []
     /// Tests that render fixture apps turn this off, so real apps never replace them.
     internal var samplesProcessesOnDemand = true
-    private var processSamplingTask: Task<Void, Never>?
+    /// Replaces the real reading in tests.
+    internal var processReaderForTesting: (@Sendable () -> ProcessSample)?
+    internal var processIntervals = MetricsCoordinator.defaultProcessIntervals
+    private var processLoop: Task<Void, Never>?
+    private var processWait: Task<Void, Never>?
+    private var lastProcessReading: (date: Date, instant: ContinuousClock.Instant)?
+    /// The latest reading taken while no panel wanted apps; shown when one opens.
+    private var unpublishedProcesses: Sample<ProcessSample>?
 
     /// Rolling chronological history of CPU samples queried on-demand from backing store.
     public var cpuHistory: [Sample<CPUSample>] { store.cpuHistory() }
@@ -241,6 +252,7 @@ public final class MetricsCoordinator: ObservableObject {
     deinit {
         startTask?.cancel()
         streamTask?.cancel()
+        processWait?.cancel()
         teardownPowerNotifications()
     }
 
@@ -329,6 +341,7 @@ public final class MetricsCoordinator: ObservableObject {
 
         startListeningToStream()
         setupPowerNotifications()
+        updateProcessLoop()
 
         let interval = preferencesStore.refreshInterval
         let enabledCategories = preferencesStore.enabledCategories
@@ -385,6 +398,7 @@ public final class MetricsCoordinator: ObservableObject {
         streamTask?.cancel()
         streamTask = nil
         teardownPowerNotifications()
+        updateProcessLoop()
 
         let scheduler = self.scheduler
         Task {
@@ -599,7 +613,9 @@ public final class MetricsCoordinator: ObservableObject {
     func setUnattended(_ reason: UnattendedReason, active: Bool) {
         let before = unattendedReasons.isEmpty
         if active { unattendedReasons.insert(reason) } else { unattendedReasons.remove(reason) }
-        guard unattendedReasons.isEmpty != before, isRunning else { return }
+        guard unattendedReasons.isEmpty != before else { return }
+        updateProcessLoop()
+        guard isRunning else { return }
         Task { await applyCadence() }
     }
 
@@ -659,67 +675,128 @@ public final class MetricsCoordinator: ObservableObject {
         }
     }
 
-    // MARK: - Demand-Driven Top Processes (Task 8.9)
+    // MARK: - Reading Apps (Task 8.9, ADR 0019)
 
+    typealias ProcessIntervals = (panelOpen: TimeInterval, background: TimeInterval)
+    nonisolated static let defaultProcessIntervals: ProcessIntervals = (panelOpen: 2, background: 30)
+
+    /// A panel that shows apps opened.
     public func startProcessDemand() {
         processDemandCount += 1
-        guard processDemandCount == 1, samplesProcessesOnDemand else { return }
-        startProcessSamplingLoop()
+        guard processDemandCount == 1 else { return }
+        if let sample = unpublishedProcesses {
+            unpublishedProcesses = nil
+            latestProcesses = sample
+        }
+        updateProcessLoop()
     }
 
     public func stopProcessDemand() {
         processDemandCount = max(0, processDemandCount - 1)
         guard processDemandCount == 0 else { return }
-        processSamplingTask?.cancel()
-        processSamplingTask = nil
+        updateProcessLoop()
     }
 
     public func updateProcessesForTesting(_ sample: ProcessSample) {
         self.latestProcesses = Sample(value: sample)
     }
 
-    private func startProcessSamplingLoop() {
-        processSamplingTask?.cancel()
-        processSamplingTask = Task.detached(priority: .utility) { [weak self, processSampler] in
-            while !Task.isCancelled {
-                // Check pause state (already accounts for Low Power Mode auto-pause/override) and snapshot GUI apps on MainActor
-                let loopContext = await MainActor.run { [weak self] () -> (isPaused: Bool, appMap: [pid_t: (name: String, bundleID: String?)])? in
-                    guard let self = self else { return nil }
-                    if self.preferencesStore.isSamplingPaused {
-                        return (true, [:])
-                    }
-                    let runningApps = NSWorkspace.shared.runningApplications
-                    var map: [pid_t: (name: String, bundleID: String?)] = [:]
-                    for app in runningApps {
-                        if let name = app.localizedName {
-                            map[app.processIdentifier] = (name, app.bundleIdentifier)
-                        }
-                    }
-                    return (false, map)
-                }
+    private var readsProcesses: Bool {
+        (isRunning || processDemandCount > 0) && samplesProcessesOnDemand && !preferencesStore.isSamplingPaused
+    }
 
-                guard let context = loopContext else { break }
+    /// Slow while no panel needs apps, or while nobody can see one (ADR 0017).
+    private var processInterval: TimeInterval {
+        processDemandCount > 0 && unattendedReasons.isEmpty ? processIntervals.panelOpen : processIntervals.background
+    }
 
-                if context.isPaused {
-                    do {
-                        try await Task.sleep(nanoseconds: 2_000_000_000)
-                    } catch {
-                        break
-                    }
-                    continue
-                }
-
-                let sample = processSampler.sample(appMap: context.appMap)
-                await MainActor.run { [weak self] in
-                    self?.applyProcessSample(sample)
-                }
-                do {
-                    try await Task.sleep(nanoseconds: 2_000_000_000)
-                } catch {
-                    break
-                }
+    /// Call after anything that starts, stops or changes the speed of the readings.
+    ///
+    /// There is never a second loop: a running one is only woken, and ends itself when nothing wants apps.
+    /// A new one looks at the state after the caller has finished, because the pause preference
+    /// announces its new value before it holds it.
+    private func updateProcessLoop() {
+        if processLoop != nil {
+            processWait?.cancel()
+            return
+        }
+        // Utility priority also applies to the reading, which would otherwise run as urgently as its caller.
+        processLoop = Task(priority: .utility) { [weak self] in
+            while let wait = await self?.readProcessesIfDue() {
+                await wait.value
             }
         }
+    }
+
+    /// Reads apps if it is time to. Returns the wait before the next look, or nil when the loop is over.
+    private func readProcessesIfDue() async -> Task<Void, Never>? {
+        if readsProcesses, untilNextProcessReading <= .zero {
+            await readProcesses()
+        }
+        guard readsProcesses else {
+            processLoop = nil
+            processWait = nil
+            return nil
+        }
+        let wait = untilNextProcessReading
+        let tolerance = Duration.seconds(processInterval / 20)
+        let task = Task<Void, Never>(priority: .utility) {
+            try? await Task.sleep(for: wait, tolerance: tolerance, clock: .continuous)
+        }
+        processWait = task
+        return task
+    }
+
+    private var untilNextProcessReading: Duration {
+        guard let last = lastProcessReading else { return .zero }
+        return .seconds(processInterval) - last.instant.duration(to: .now)
+    }
+
+    private func readProcesses() async {
+        let date = Date()
+        let elapsed = lastProcessReading.map { date.timeIntervalSince($0.date) } ?? 0
+        // After sleep, a pause or a clock change, the old counters say nothing about now. A fresh sampler
+        // forgets them, so this reading only sets the starting point.
+        let isStartingPoint = elapsed <= 0 || elapsed > 2 * processIntervals.background
+        if isStartingPoint { processSampler = ProcessSampler() }
+        lastProcessReading = (date, .now)
+
+        let sample = await Self.readProcesses(
+            with: processSampler,
+            appMap: processReaderForTesting == nil ? Self.runningApps() : [:],
+            replacement: processReaderForTesting
+        )
+        guard readsProcesses else { return }
+
+        if !isStartingPoint {
+            appHistory.record(sample.apps, at: date, seconds: elapsed)
+        }
+        if processDemandCount > 0 {
+            unpublishedProcesses = nil
+            applyProcessSample(sample)
+        } else {
+            unpublishedProcesses = Sample(value: sample, timestamp: date)
+        }
+    }
+
+    nonisolated private static func readProcesses(
+        with sampler: ProcessSampler,
+        appMap: [pid_t: (name: String, bundleID: String?)],
+        replacement: (@Sendable () -> ProcessSample)?
+    ) async -> ProcessSample {
+        await Task.detached(priority: .utility) {
+            autoreleasepool { replacement?() ?? sampler.sample(appMap: appMap) }
+        }.value
+    }
+
+    private static func runningApps() -> [pid_t: (name: String, bundleID: String?)] {
+        var map: [pid_t: (name: String, bundleID: String?)] = [:]
+        for app in NSWorkspace.shared.runningApplications {
+            if let name = app.localizedName {
+                map[app.processIdentifier] = (name, app.bundleIdentifier)
+            }
+        }
+        return map
     }
 
     internal func applyProcessSample(_ sample: ProcessSample) {
