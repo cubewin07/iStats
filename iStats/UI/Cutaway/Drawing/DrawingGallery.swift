@@ -14,6 +14,7 @@ struct GalleryPart: Identifiable {
     static let all: [GalleryPart] = [
         .chip,
         .memory,
+        .gpu,
     ]
 
     /// Used in file names, such as "memory".
