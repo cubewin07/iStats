@@ -128,17 +128,20 @@ final class RoutePartGeometryTests: XCTestCase {
         XCTAssertEqual(DriveArrangement(externalCount: 1).startup.width, 262)
         XCTAssertEqual(DriveArrangement(externalCount: 1).externals, [CGRect(x: 270, y: 0, width: 122, height: 132)])
         XCTAssertEqual(DriveArrangement(externalCount: -1).externals, [])
-        let space = CGRect(origin: .zero, size: DriveArrangement.size)
-        for count in 0...8 {
-            let drives = DriveArrangement(externalCount: count)
+        for height in [132.0, 88, 75, 54] { for count in 0...8 {
+            let drives = DriveArrangement(externalCount: count, height: height)
+            let space = CGRect(x: 0, y: 0, width: 392, height: height)
             XCTAssertEqual(drives.externals.count + drives.hiddenCount, count)
-            XCTAssertEqual(drives.countLine != nil, count > 3)
+            XCTAssertEqual(drives.countLine != nil, drives.hiddenCount > 0)
+            if height == 132 { XCTAssertEqual(drives.externals.count, min(count, 3)) }
+            if count > 0 { XCTAssertGreaterThan(drives.externals.count, 0) }
+            for row in drives.externals { XCTAssertGreaterThanOrEqual(row.height, 24) }
             let all = [drives.startup] + drives.externals + (drives.countLine.map { [$0] } ?? [])
             for (index, rect) in all.enumerated() {
                 XCTAssertTrue(space.contains(rect))
                 for other in all[(index + 1)...] { XCTAssertFalse(rect.intersects(other)) }
             }
-        }
+        } }
     }
 
     // MARK: PowerShares

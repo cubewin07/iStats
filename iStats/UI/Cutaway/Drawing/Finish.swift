@@ -256,7 +256,9 @@ extension Painter {
         }
     }
 
+    /// Draws nothing inside an empty shape. Clipping to one would not limit a gradient at all.
     func within(_ path: CGPath, draw: () -> Void) {
+        guard !path.isEmpty, !path.boundingBoxOfPath.isEmpty else { return }
         context.saveGState()
         context.addPath(path)
         context.clip()

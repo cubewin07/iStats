@@ -5,24 +5,52 @@ import iStatsCore
 /// and written. Measures are those of the board `A-Disk`; `DriveArrangement` adds the other numbers of drives.
 struct DriveArt: PictureArt {
     static let destination = PanelDestination.category(.disk)
-    /// Upper left corner of the drives.
-    static let origin = CGPoint(x: 14, y: 124)
+    let layout: DriveLayout
 
-    let drives: DriveArrangement
-
-    var id: String { "disk-\(drives.externals.count)\(drives.hiddenCount > 0 ? "-more" : "")" }
+    var id: String { "disk-\(layout.drives.externals.count)\(layout.drives.hiddenCount > 0 ? "-more" : "")" }
 
     func drawBack(_ painter: Painter) {
         painter.light(of: Self.destination, height: Cutaway.Size.panelHeight)
-        for drive in [drives.startup] + drives.externals {
-            painter.frosted(drive.offsetBy(dx: Self.origin.x, dy: Self.origin.y), radius: Self.radius(drive), of: Self.destination)
+        for drive in [layout.startup] + layout.externals {
+            painter.frosted(drive, radius: DriveLayout.radius(drive), of: Self.destination)
         }
     }
+}
 
+/// The places of the board. On a low screen the small lines, the IOPS and "Used" and "Free" go first.
+struct DriveLayout: Hashable {
+    let height: CGFloat
+    let isLow: Bool
+    let drives: DriveArrangement
+
+    init(_ stage: PictureStage, externalCount: Int) {
+        height = stage.height
+        // The drives of the board without what is around them.
+        isLow = stage.height - 198 < 88
+        drives = DriveArrangement(externalCount: externalCount, height: isLow ? stage.height - 169 : stage.height - 198)
+    }
+
+    var startup: CGRect { place(drives.startup) }
+    var externals: [CGRect] { drives.externals.map(place) }
+    var countLine: CGRect? { drives.countLine.map { place($0).offsetBy(dx: 4, dy: 0) } }
+    /// Used and free with their names.
+    var showsCaptions: Bool { drives.size.height >= 88 }
+    var speeds: CGFloat { isLow ? height - 37 : height - 60 }
+    var readLine: CGRect { CGRect(x: 146, y: speeds + 11, width: 55, height: SpeedLine.height) }
+    var writeLine: CGRect { CGRect(x: 328, y: speeds + 11, width: 70, height: SpeedLine.height) }
+
+    /// Around the words of the startup drive and of an upright one.
+    func margins(isUpright: Bool = false) -> EdgeInsets {
+        EdgeInsets(top: isLow && !showsCaptions ? 8 : isUpright ? 25 : 17, leading: 20, bottom: isLow && !showsCaptions ? 7 : 15, trailing: isUpright ? 14 : 20)
+    }
+
+    private func place(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: 14, dy: 124) }
+    static func isUpright(_ drive: CGRect) -> Bool { drive.width < 130 }
     /// 28 on a drive as high as on the board.
     static func radius(_ drive: CGRect) -> CGFloat { drive.height > 100 ? 28 : (drive.height * 0.36).rounded() }
     /// From the frame to the space inside.
     static func inset(_ drive: CGRect) -> CGFloat { drive.height > 100 ? 7 : 4 }
+    static func inside(_ drive: CGRect) -> CGRect { drive.insetBy(dx: inset(drive), dy: inset(drive)) }
 }
 
 // MARK: - Reading
@@ -59,21 +87,16 @@ struct DriveReading: Equatable {
     let externals: [Drive]
     let read: Speed?
     let write: Speed?
-    let sentence: (first: String, second: String?)?
+    let sentence: String?
     var standard = Units.ByteUnitStandard.si
 
     static let sparkSeconds: TimeInterval = 60
-
-    static func == (a: DriveReading, b: DriveReading) -> Bool {
-        a.startup == b.startup && a.externals == b.externals && a.read == b.read && a.write == b.write && a.standard == b.standard
-            && a.sentence?.first == b.sentence?.first && a.sentence?.second == b.sentence?.second
-    }
 }
 
 extension DriveReading {
     /// - Parameters:
     ///   - fullPercent: From here on a drive is nearly full; the limit of the disk alert.
-    @MainActor init(
+    init(
         sample: Sample<DiskSample>, history: [Sample<DiskSample>], interval: TimeInterval = 1,
         fullPercent: Double = 90, standard: Units.ByteUnitStandard = .si
     ) {
@@ -102,17 +125,14 @@ extension DriveReading {
             startup: startup.map(drive), externals: sample.value.volumes.filter { $0.mountPoint != "/" }.map(drive),
             read: speed(\.bytesReadPerSec, \.readOpsPerSec), write: speed(\.bytesWrittenPerSec, \.writeOpsPerSec),
             sentence: startup.flatMap { volume in
-                let words = PanelSentences.disk(volume, health: sample.value.health).map(ChipPicture.lines)
+                let words = PanelSentences.disk(volume, health: sample.value.health)
                 // The number and the picture leave purgeable space out, so the sentence does too.
-                guard let words, volume.purgeable != nil else { return words }
+                guard let words, volume.purgeable != nil, volume.total > 0, let end = words.range(of: ". ") else { return words }
                 let share = Int((Double(volume.usedWithoutPurgeable) / Double(volume.total) * 100).rounded())
-                let used = "\(share)% of \(Self.size(volume.total)) is used."
-                return words.second == nil ? (used, nil) : (words.first, used)
+                return words[..<end.lowerBound] + ". \(share)% of \(Self.size(volume.total)) is used."
             },
             standard: standard)
     }
-
-    var arrangement: DriveArrangement { DriveArrangement(externalCount: externals.count) }
 
     /// Sizes as in Finder: "612 GB", "1.82 TB".
     static func size(_ bytes: UInt64) -> String {
@@ -139,63 +159,65 @@ extension DriveReading {
 
 /// Used and purgeable space in every drive.
 enum DriveSpace {
-    static let area = CGRect(origin: DriveArt.origin, size: DriveArrangement.size)
+    static func area(_ layout: DriveLayout) -> CGRect { CGRect(origin: CGPoint(x: 14, y: 124), size: layout.drives.size) }
 
-    struct Shown: Equatable {
-        struct Fill: Equatable {
+    struct Shown: Hashable {
+        struct Fill: Hashable {
             let used: Double
             let purgeable: Double
             let isNearlyFull: Bool
         }
-        let arrangement: DriveArrangement
+        let layout: DriveLayout
+        let isPaused: Bool
         let startup: Fill?
         let externals: [Fill?]
         /// Where the startup drive has its words. The stripes leave these places out, or a light word would lie on light lines.
         let words: [CGRect]
 
-        init(_ reading: DriveReading?) {
+        init(_ reading: DriveReading?, stage: PictureStage) {
             /// A quarter of a point on the largest drive. Less would be drawn again without a visible change.
             func share(_ value: Double) -> Double { (value * 1600).rounded() / 1600 }
             func fill(_ drive: DriveReading.Drive) -> Fill? {
                 drive.isUnknown ? nil : Fill(used: share(drive.usedShare), purgeable: share(drive.purgeableShare), isNearlyFull: drive.isNearlyFull)
             }
-            arrangement = reading?.arrangement ?? DriveArrangement(externalCount: 0)
+            layout = DriveLayout(stage, externalCount: reading?.externals.count ?? 0)
+            isPaused = stage.moment == .paused
             startup = reading?.startup.flatMap(fill)
-            externals = (reading?.externals ?? []).prefix(DriveArrangement.mostExternals).map(fill)
+            externals = (reading?.externals ?? []).prefix(layout.drives.externals.count).map(fill)
             words = startup.map { $0.purgeable > 0 } == true
-                ? DriveSpace.words(reading?.startup, in: arrangement.startup.offsetBy(dx: DriveArt.origin.x, dy: DriveArt.origin.y)) : []
+                ? DriveSpace.words(reading?.startup, layout) : []
         }
     }
 
-    private static func words(_ drive: DriveReading.Drive?, in frame: CGRect) -> [CGRect] {
+    /// Name, used and free, as wide as they are.
+    static func words(_ drive: DriveReading.Drive?, _ layout: DriveLayout) -> [CGRect] {
         guard let drive else { return [] }
-        func width(_ text: String, _ style: Cutaway.Typography.Style) -> CGFloat {
-            (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: style.size, weight: .semibold)]).width.rounded(.up)
-        }
-        let used = width(DriveReading.size(drive.used), Cutaway.Typography.driveSize), free = width(DriveReading.size(drive.free), Cutaway.Typography.driveSize)
-        let left = frame.minX + 20, right = frame.maxX - 20, bottom = frame.maxY - 52
+        typealias Style = Cutaway.Typography
+        let margins = layout.margins(), frame = layout.startup, height: CGFloat = layout.showsCaptions ? 37 : 21
+        let left = frame.minX + margins.leading, right = frame.maxX - margins.trailing, bottom = frame.maxY - margins.bottom - height
+        let free = Style.driveSize.width(of: DriveReading.size(drive.free))
         return [
-            CGRect(x: left, y: frame.minY + 17, width: min(right - left, width(drive.name, Cutaway.Typography.driveName)), height: 18),
-            CGRect(x: left, y: bottom, width: used, height: 37), CGRect(x: right - free, y: bottom, width: free, height: 37),
+            CGRect(x: left, y: frame.minY + margins.top, width: min(right - left, Style.driveName.width(of: drive.name)), height: 18),
+            CGRect(x: left, y: bottom, width: Style.driveSize.width(of: DriveReading.size(drive.used)), height: height),
+            CGRect(x: right - free, y: bottom, width: free, height: height),
         ].map { $0.insetBy(dx: -4, dy: -2) }
     }
 
-    static func draw(_ shown: Shown, with painter: Painter) {
-        let drives = [(shown.arrangement.startup, shown.startup)] + zip(shown.arrangement.externals, shown.externals)
-        for (frame, fill) in drives {
+    static func draw(_ shown: Shown, with painter: Painter) { painter.dimmed(if: shown.isPaused) { drawReading(shown, painter) } }
+
+    private static func drawReading(_ shown: Shown, _ painter: Painter) {
+        for (frame, fill) in [(shown.layout.startup, shown.startup)] + zip(shown.layout.externals, shown.externals) {
             guard let fill else { continue }
-            let place = frame.offsetBy(dx: DriveArt.origin.x, dy: DriveArt.origin.y), inset = DriveArt.inset(frame)
-            let inside = place.insetBy(dx: inset, dy: inset)
+            let inside = DriveLayout.inside(frame)
             // Only one drive beside the startup drive stands upright.
-            let isUpright = frame.width < frame.height
-            painter.within(Painter.rounded(inside, DriveArt.radius(frame) - inset)) { draw(fill, in: inside, isUpright: isUpright, painter) }
-            if frame == shown.arrangement.startup {
-                painter.within(Painter.rounded(inside, DriveArt.radius(frame) - inset)) { stripes(fill, in: inside, besides: shown.words, painter) }
+            painter.within(Painter.rounded(inside, DriveLayout.radius(frame) - DriveLayout.inset(frame))) {
+                draw(fill, in: inside, isUpright: DriveLayout.isUpright(frame), hasEdge: shown.layout.showsCaptions || !DriveLayout.isUpright(frame), painter)
+                if frame == shown.layout.startup { stripes(fill, in: inside, besides: shown.words, painter) }
             }
         }
     }
 
-    private static func draw(_ fill: Shown.Fill, in inside: CGRect, isUpright: Bool, _ painter: Painter) {
+    private static func draw(_ fill: Shown.Fill, in inside: CGRect, isUpright: Bool, hasEdge: Bool, _ painter: Painter) {
         let dark = painter.isDark, edge = CutawayPalette.usedSpaceEdge(dark: dark)
         let stops = CutawayPalette.usedSpace(dark: dark, nearlyFull: fill.isNearlyFull)
         guard fill.used > 0 else { return }
@@ -204,7 +226,8 @@ enum DriveSpace {
             let used = CGRect(x: inside.minX, y: inside.maxY - height, width: inside.width, height: height)
             let shape = Painter.rounded(used, topLeft: 9, topRight: 9, bottomRight: 0, bottomLeft: 0)
             painter.fill(shape, stops, from: CGPoint(x: 0, y: used.maxY), to: CGPoint(x: 0, y: used.minY))
-            painter.within(shape) { painter.ring(shape, inside: shape.moved(0, 1), color: edge) }
+            // On a low screen the edge would run through the name.
+            if hasEdge { painter.within(shape) { painter.ring(shape, inside: shape.moved(0, 1), color: edge) } }
         } else {
             let used = CGRect(x: inside.minX, y: inside.minY, width: inside.width * fill.used, height: inside.height)
             let shape = Painter.rounded(used, topLeft: 0, topRight: 9, bottomRight: 9, bottomLeft: 0)
@@ -239,12 +262,29 @@ enum SpeedLine {
     /// Less than this is no work for a drive, so its line stays low.
     static let quietest = 1_000_000.0
 
-    struct Shown: Equatable {
+    struct Shown: Hashable {
         let minute: CalmCurve?
         let isWriting: Bool
+        let isPaused: Bool
+        let place: CGRect
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(isWriting)
+            hasher.combine(minute?.runs.last?.last?.y)
+        }
     }
 
-    static func draw(_ shown: Shown, width: CGFloat, with painter: Painter) {
+    /// Room for the light of the line.
+    static func area(_ place: CGRect) -> CGRect { place.insetBy(dx: -margin, dy: -margin) }
+
+    static func draw(_ shown: Shown, with painter: Painter) {
+        painter.context.saveGState()
+        painter.context.translateBy(x: shown.place.minX, y: shown.place.minY)
+        painter.dimmed(if: shown.isPaused) { drawLine(shown, width: shown.place.width, painter) }
+        painter.context.restoreGState()
+    }
+
+    private static func drawLine(_ shown: Shown, width: CGFloat, _ painter: Painter) {
         guard let runs = shown.minute?.runs, let most = runs.joined().map(\.y).max() else { return }
         let dark = painter.isDark
         let color = shown.isWriting ? CutawayPalette.writeLine(dark: dark) : CutawayPalette.Skin(for: DriveArt.destination, dark: dark).accent
@@ -272,99 +312,97 @@ enum SpeedLine {
 struct DrivePicture: View {
     /// Nil until the first reading.
     let reading: DriveReading?
-    var problem: String?
-    var height: CGFloat = Cutaway.Size.panelHeight
+    var stage = PictureStage.full(DriveArt.destination)
     var cache: PictureCache = .shared
 
     private let colors = Cutaway.colors(for: DriveArt.destination)
 
     var body: some View {
-        let arrangement = reading?.arrangement ?? DriveArrangement(externalCount: 0)
-        LayeredPicture(
-            art: DriveArt(drives: arrangement), size: CGSize(width: Cutaway.Size.panelWidth, height: height), ground: colors.base, cache: cache
-        ) {
+        let reading = stage.showsReading ? reading : nil
+        let layout = DriveLayout(stage, externalCount: reading?.externals.count ?? 0)
+        LayeredPicture(art: DriveArt(layout: layout), size: stage.size, ground: colors.base, cache: cache) {
             ZStack(alignment: .topLeading) {
-                headline
-                ReadingLayer(area: DriveSpace.area, shown: DriveSpace.Shown(reading), draw: DriveSpace.draw).at(DriveSpace.area).accessibilityHidden(true)
-                startup(reading?.startup, arrangement.startup)
-                if let reading {
-                    ForEach(arrangement.externals.indices, id: \.self) { external(reading.externals[$0], arrangement.externals[$0]) }
-                    if let line = arrangement.countLine {
-                        quiet("and \(arrangement.hiddenCount) more")
-                            .at(line.offsetBy(dx: DriveArt.origin.x + 4, dy: DriveArt.origin.y), .leading)
+                headline(reading).accessibilitySortPriority(9)
+                if stage.showsDrawing {
+                    PictureLiveLayer(reading: DriveSpace.Shown(reading, stage: stage), area: DriveSpace.area(layout), draw: DriveSpace.draw)
+                        .place(DriveSpace.area(layout)).accessibilityHidden(true)
+                    startup(reading?.startup, layout).accessibilitySortPriority(8)
+                    if let reading {
+                        ForEach(layout.externals.indices, id: \.self) {
+                            external(reading.externals[$0], layout.externals[$0], layout).accessibilitySortPriority(7 - Double($0) / 10)
+                        }
+                        if let line = layout.countLine {
+                            quiet("and \(layout.drives.hiddenCount) more").place(line, alignment: .leading).accessibilitySortPriority(6)
+                        }
                     }
+                    speed("Reading", reading?.read, isWriting: false, layout).accessibilitySortPriority(5)
+                    speed("Writing", reading?.write, isWriting: true, layout).accessibilitySortPriority(4)
                 }
-                speed("Reading", reading?.read, isWriting: false, x: 22, line: CGRect(x: 146, y: 281, width: 55, height: SpeedLine.height))
-                speed("Writing", reading?.write, isWriting: true, x: 219, line: CGRect(x: 328, y: 281, width: 70, height: SpeedLine.height))
             }
-            .frame(width: Cutaway.Size.panelWidth, height: height, alignment: .topLeading)
+            .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
             .accessibilityElement(children: .contain)
         }
     }
 
-    private var headline: some View {
-        let size = problem == nil ? reading?.startup.flatMap { $0.isUnknown ? nil : DriveReading.size($0.free) } : nil
+    private func headline(_ reading: DriveReading?) -> some View {
+        let size = reading?.startup.flatMap { $0.isUnknown ? nil : DriveReading.size($0.free) }
         let parts = size?.split(separator: " ").map(String.init)
-        let words = reading?.sentence
         return PictureHeadline(
-            number: parts?.first ?? "—", unit: (parts?.last ?? "GB") + " free",
-            first: problem ?? words?.first ?? (reading == nil ? "Taking the first reading." : "The startup drive cannot be read."),
-            second: problem == nil ? words?.second : nil,
-            spoken: size.map { "\($0) free on the startup drive" } ?? "Free space not known", colors: colors)
+            stage: stage, number: parts?.first, unit: (parts?.last ?? "GB") + " free",
+            sentence: reading?.sentence ?? "The startup drive cannot be read.", spokenValue: size.map { "\($0) free on the startup drive" })
     }
 
     private func quiet(_ text: String) -> some View {
-        Text(text).style(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnLight).lineLimit(1)
+        Text(text).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnLight).lineLimit(1)
     }
 
     // MARK: Drives
 
-    private func sizeText(_ title: String, _ size: UInt64?, _ alignment: HorizontalAlignment) -> some View {
+    private func sizeText(_ title: String, _ size: UInt64?, _ alignment: HorizontalAlignment, _ layout: DriveLayout) -> some View {
         VStack(alignment: alignment, spacing: 0) {
-            Text(title).style(Cutaway.Typography.small).frame(height: 16)
-            Text(size.map(DriveReading.size) ?? "—").style(Cutaway.Typography.driveSize).frame(height: 21)
+            if layout.showsCaptions { Text(title).cutaway(Cutaway.Typography.small).frame(height: 16) }
+            Text(size.map(DriveReading.size) ?? "—").cutaway(Cutaway.Typography.driveSize).frame(height: 21)
         }
         .lineLimit(1)
         .fixedSize()
     }
 
-    private func startup(_ drive: DriveReading.Drive?, _ frame: CGRect) -> some View {
+    private func startup(_ drive: DriveReading.Drive?, _ layout: DriveLayout) -> some View {
         let known = drive.flatMap { $0.isUnknown ? nil : $0 }
         return VStack(alignment: .leading, spacing: 0) {
-            Text(drive?.name ?? "Startup drive").style(Cutaway.Typography.driveName).lineLimit(1).truncationMode(.middle).frame(height: 18)
+            Text(drive?.name ?? "Startup drive").cutaway(Cutaway.Typography.driveName).lineLimit(1).truncationMode(.middle).frame(height: 18)
             Spacer(minLength: 0)
             HStack(alignment: .bottom, spacing: 8) {
-                sizeText("Used", known?.used, .leading)
+                sizeText("Used", known?.used, .leading, layout)
                 Spacer(minLength: 0)
-                sizeText("Free", known?.free, .trailing)
+                sizeText("Free", known?.free, .trailing, layout)
             }
         }
         .foregroundStyle(colors.text)
-        .padding(EdgeInsets(top: 17, leading: 20, bottom: 15, trailing: 20))
-        .at(frame.offsetBy(dx: DriveArt.origin.x, dy: DriveArt.origin.y))
+        .padding(layout.margins())
+        .place(layout.startup)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(drive, "Startup drive"))
     }
 
-    private func external(_ drive: DriveReading.Drive, _ frame: CGRect) -> some View {
-        let isUpright = frame.width < frame.height
+    private func external(_ drive: DriveReading.Drive, _ frame: CGRect, _ layout: DriveLayout) -> some View {
         let free = drive.isUnknown ? nil : drive.free
         return Group {
-            if isUpright {
+            if DriveLayout.isUpright(frame) {
                 VStack(alignment: .leading, spacing: 0) {
                     // 2 pt more than on the board for the name: the letters are a little wider than in Chrome.
-                    Text(drive.name).style(Cutaway.Typography.driveName).tracking(-0.28).lineLimit(1).truncationMode(.middle)
+                    Text(drive.name).cutaway(Cutaway.Typography.driveName).tracking(-0.28).lineLimit(1).truncationMode(.middle)
                         .frame(width: frame.width - 34, height: 18, alignment: .leading)
                     Spacer(minLength: 0)
-                    sizeText("Free", free, .leading)
+                    sizeText("Free", free, .leading, layout)
                 }
-                .padding(EdgeInsets(top: 25, leading: 20, bottom: 15, trailing: 14))
+                .padding(layout.margins(isUpright: true))
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: 6) {
-                    Text(drive.name).style(Cutaway.Typography.smallStrong)
+                    Text(drive.name).cutaway(Cutaway.Typography.smallStrong)
                     Spacer(minLength: 0)
-                    Text(free.map(DriveReading.size) ?? "—").style(Cutaway.Typography.smallNumber).fixedSize()
+                    Text(free.map(DriveReading.size) ?? "—").cutaway(Cutaway.Typography.smallNumber).fixedSize()
                 }
                 .lineLimit(1)
                 .padding(.horizontal, 12)
@@ -372,7 +410,7 @@ struct DrivePicture: View {
             }
         }
         .foregroundStyle(colors.text)
-        .at(frame.offsetBy(dx: DriveArt.origin.x, dy: DriveArt.origin.y))
+        .place(frame)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(drive, "External drive"))
     }
@@ -386,29 +424,168 @@ struct DrivePicture: View {
 
     // MARK: Reading and writing
 
-    private func speed(_ name: String, _ speed: DriveReading.Speed?, isWriting: Bool, x: CGFloat, line: CGRect) -> some View {
+    private func speed(_ name: String, _ speed: DriveReading.Speed?, isWriting: Bool, _ layout: DriveLayout) -> some View {
         let rate = speed.flatMap { reading?.rate($0.bytesPerSec) }
         let operations = speed?.operations.map { ", \(DriveReading.operations($0)) IOPS" } ?? ""
-        let area = line.insetBy(dx: -SpeedLine.margin, dy: -SpeedLine.margin)
+        let line = isWriting ? layout.writeLine : layout.readLine, x: CGFloat = isWriting ? 219 : 22
+        let number = HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(rate?.number ?? "—").cutaway(Cutaway.Typography.driveRate).monospacedDigit()
+            Text(rate?.unit ?? "").cutaway(Cutaway.Typography.driveRateUnit)
+        }
+        .foregroundStyle(colors.text)
+        .frame(height: 25)
         return ZStack(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 0) {
-                quiet(name + operations).frame(height: 16)
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(rate?.number ?? "—").style(Cutaway.Typography.driveRate).monospacedDigit()
-                    Text(rate?.unit ?? "").style(Cutaway.Typography.driveRateUnit)
+            if layout.isLow {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    quiet(name)
+                    number
                 }
-                .foregroundStyle(colors.text)
-                .frame(height: 25)
+                .fixedSize()
+                .place(CGRect(x: x, y: layout.speeds, width: 180, height: 25))
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    quiet(name + operations).frame(height: 16)
+                    number
+                }
+                .fixedSize()
+                .place(CGRect(x: x, y: layout.speeds, width: line.minX - x, height: 41))
+                PictureLiveLayer(
+                    reading: SpeedLine.Shown(minute: speed?.minute, isWriting: isWriting, isPaused: stage.moment == .paused, place: line),
+                    area: SpeedLine.area(line), draw: SpeedLine.draw)
+                    .place(SpeedLine.area(line))
             }
-            .fixedSize()
-            .at(CGRect(x: x, y: 270, width: line.minX - x, height: 41))
-            ReadingLayer(area: area, shown: SpeedLine.Shown(minute: speed?.minute, isWriting: isWriting)) { shown, painter in
-                painter.context.translateBy(x: line.minX, y: line.minY)
-                SpeedLine.draw(shown, width: line.width, with: painter)
-            }
-            .at(area)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(rate.map { "\($0.number) \($0.unit)" } ?? "no reading")\(operations)")
     }
 }
+
+// MARK: - Gallery
+
+#if DEBUG
+extension VolumeCapacity {
+    /// An invented drive, in GB.
+    static func sample(_ name: String, total: Double, free: Double, purgeable: Double? = nil, isStartup: Bool = false) -> VolumeCapacity {
+        func bytes(_ gigabytes: Double) -> UInt64 { UInt64(gigabytes * 1e9) }
+        return VolumeCapacity(
+            name: name, mountPoint: isStartup ? "/" : "/Volumes/\(name)", total: bytes(total), used: bytes(total - free), free: bytes(free),
+            purgeable: purgeable.map(bytes))
+    }
+}
+
+extension DriveReading {
+    /// The board's drives, or others.
+    static func board(
+        externals: [VolumeCapacity] = [.sample("Samsung T7", total: 2000, free: 180)], purgeable: Double? = 48, free: Double = 334, speed: Double = 1
+    ) -> DriveReading {
+        let count = BoardSeries.read.count
+        let samples = (0..<count).map { index in
+            Sample(value: DiskSample(
+                volumes: [.sample("Macintosh HD", total: 994, free: free, purgeable: purgeable, isStartup: true)] + externals,
+                io: DiskIO(bytesReadPerSec: BoardSeries.read[index] * 1e6 * speed, bytesWrittenPerSec: BoardSeries.write[index] * 1e6 * speed,
+                           readOpsPerSec: 1240, writeOpsPerSec: 310),
+                health: DiskHealth(smartLog: [UInt8](repeating: 0, count: 512))),
+                   timestamp: BoardMoment.now.addingTimeInterval(Double(index - count + 1) * 60 / 29))
+        }
+        return DriveReading(sample: samples[count - 1], history: samples)
+    }
+
+    static let six: [VolumeCapacity] = ["Samsung T7", "Photo Archive", "Backup", "Films", "Scratch", "Stick"].enumerated().map {
+        .sample($0.element, total: 2000, free: 180 + 300 * Double($0.offset))
+    }
+}
+
+extension GalleryPart {
+    static let disk: GalleryPart = {
+        let full = PictureStage.full(DriveArt.destination), low = BoardMoment.low(DriveArt.destination)
+        var paused = full, missing = full, first = full
+        paused.moment = .paused
+        missing.moment = .missing("No disk reading. macOS is not reporting it right now.")
+        first.moment = .first
+        func stick(_ free: Double) -> [VolumeCapacity] { [.sample("Stick", total: 64, free: free)] }
+        return GalleryPart(
+            name: "disk", destination: DriveArt.destination, size: CGSize(width: full.size.width, height: full.height),
+            cases: [
+                driveCase("board", .board(), full), driveCase("0", .board(externals: stick(64), purgeable: 0, free: 994, speed: 0), full),
+                driveCase("50", .board(externals: stick(32), purgeable: 200, free: 497), full),
+                driveCase("100", .board(externals: stick(0), purgeable: nil, free: 0), full),
+                driveCase("purgeable", .board(purgeable: 900, free: 40), full), driveCase("alone", .board(externals: [], purgeable: nil), full),
+                driveCase("two", .board(externals: Array(DriveReading.six.prefix(2))), full), driveCase("six", .board(externals: DriveReading.six), full),
+                driveCase("no-startup", DriveReading(startup: nil, externals: [], read: nil, write: nil, sentence: nil), full),
+                driveCase("paused", .board(), paused), driveCase("missing", nil, missing), driveCase("first", nil, first),
+                driveCase("low", .board(), low), driveCase("low-six", .board(externals: DriveReading.six), low),
+            ])
+    }()
+
+    private static func driveCase(_ name: String, _ reading: DriveReading?, _ stage: PictureStage) -> GalleryCase {
+        let layout = DriveLayout(stage, externalCount: reading?.externals.count ?? 0), art = DriveArt(layout: layout), isPaused = stage.moment == .paused
+        let space = DriveSpace.Shown(reading, stage: stage)
+        let lines = layout.isLow ? [] : [
+            SpeedLine.Shown(minute: reading?.read?.minute, isWriting: false, isPaused: isPaused, place: layout.readLine),
+            SpeedLine.Shown(minute: reading?.write?.minute, isWriting: true, isPaused: isPaused, place: layout.writeLine),
+        ]
+        return GalleryCase(
+            name: name, board: "A-Disk",
+            picture: { AnyView(DrivePicture(reading: reading, stage: stage, cache: $0).onPanelLight(stage, cache: $0)) },
+            ground: { painter in
+                art.drawBack(painter)
+                DriveSpace.draw(space, with: painter)
+                for line in lines {
+                    // In its own image, as the fading edge would take the picture away with it.
+                    painter.context.beginTransparencyLayer(auxiliaryInfo: nil)
+                    SpeedLine.draw(line, with: painter)
+                    painter.context.endTransparencyLayer()
+                }
+            },
+            fixed: art.drawBack,
+            places: ([layout.startup] + layout.externals).map(DriveLayout.inside) + lines.map { SpeedLine.area($0.place) },
+            texts: driveTexts(reading, stage, layout))
+    }
+
+    private static func driveTexts(_ reading: DriveReading?, _ stage: PictureStage, _ layout: DriveLayout) -> [GalleryText] {
+        typealias Style = Cutaway.Typography
+        var texts: [GalleryText?] = GalleryText.headline(hasReading: reading?.startup != nil && stage.moment == .live)
+        func size(_ bytes: UInt64?, _ caption: String, in words: CGRect, _ alignment: HorizontalAlignment) {
+            let (top, bottom) = words.divided(atDistance: layout.showsCaptions ? 16 : 0, from: .minYEdge)
+            if layout.showsCaptions { texts.append(.written(caption, caption, Style.small, in: top, alignment)) }
+            texts.append(.written(caption + ", size", bytes.map(DriveReading.size) ?? "—", Style.driveSize, in: bottom, alignment))
+        }
+        func words(_ frame: CGRect, isUpright: Bool = false) -> (name: CGRect, sizes: CGRect) {
+            let margins = layout.margins(isUpright: isUpright), height: CGFloat = layout.showsCaptions ? 37 : 21
+            let x = frame.minX + margins.leading, width = frame.width - margins.leading - margins.trailing
+            return (CGRect(x: x, y: frame.minY + margins.top, width: width, height: 18),
+                    CGRect(x: x, y: frame.maxY - margins.bottom - height, width: width, height: height))
+        }
+        let start = words(layout.startup)
+        texts.append(.written("startup drive", reading?.startup?.name ?? "Startup drive", Style.driveName, in: start.name))
+        size(reading?.startup?.used, "Used", in: start.sizes, .leading)
+        size(reading?.startup?.free, "Free", in: start.sizes, .trailing)
+        for (drive, frame) in zip(reading?.externals ?? [], layout.externals) {
+            if DriveLayout.isUpright(frame) {
+                let place = words(frame, isUpright: true)
+                texts.append(.written("external drive", drive.name, Style.driveName, in: place.name))
+                size(drive.free, "Free", in: place.sizes, .leading)
+            } else {
+                let row = CGRect(x: frame.minX + 12, y: frame.midY - 8, width: frame.width - 24, height: 16)
+                let free = Style.smallNumber.width(of: DriveReading.size(drive.free))
+                texts += [
+                    .written("external drive", drive.name, Style.smallStrong, in: CGRect(x: row.minX, y: row.minY, width: row.width - free - 4, height: 16)),
+                    .written("external drive, free", DriveReading.size(drive.free), Style.smallNumber, in: row, .trailing),
+                ]
+            }
+        }
+        if let line = layout.countLine {
+            texts.append(.written("more drives", "and \(layout.drives.hiddenCount) more", Style.small, in: line, color: \.secondTextOnLight))
+        }
+        for (name, speed, x) in [("Reading", reading?.read, 22.0), ("Writing", reading?.write, 219)] {
+            let number: CGFloat = layout.isLow ? x + Style.small.width(of: name) + 8 : x
+            let line = layout.isLow ? name : name + (speed?.operations.map { ", \(DriveReading.operations($0)) IOPS" } ?? "")
+            texts += [
+                .written(name, line, Style.small, in: CGRect(x: x, y: layout.speeds + (layout.isLow ? 6 : 0), width: 130, height: 17), color: \.secondTextOnLight),
+                .init(name: name + ", speed", rect: CGRect(x: number - 1, y: layout.speeds + (layout.isLow ? 0 : 16), width: 90, height: 25), color: \.text),
+            ]
+        }
+        return texts.compactMap { $0 }
+    }
+}
+#endif
