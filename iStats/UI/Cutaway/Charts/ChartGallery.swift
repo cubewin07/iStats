@@ -33,7 +33,7 @@ struct ChartGalleryCase: Identifiable {
         }
     }
 
-    static var all: [ChartGalleryCase] { minuteAreas }
+    static var all: [ChartGalleryCase] { minuteAreas + others }
 
     /// On the card and the light of its panel.
     func view(_ readings: Readings = .all, scrub: ChartScrub = ChartScrub()) -> some View {
@@ -126,6 +126,96 @@ extension ChartGalleryCase {
                     destination: .category(.cpu), size: CGSize(width: 224, height: 20),
                     points: readings(ChartReadings.points(ChartReadings.series(700, 28, 155, 91, 182))), longestGap: 6, style: .appLine, name: "Xcode",
                     format: { "\(Int($0.rounded()))%" }, scrub: scrub).padding(6))
+            },
+        ]
+    }
+}
+
+extension ChartGalleryCase {
+    /// The numbers of `stack` in `part0.js`: percent of one core, for three apps and everything else.
+    static var stack: [StackedCurve.Moment] {
+        let now = [182.0, 46, 38, 142], count = 40
+        let layers = now.enumerated().map { index, value -> [Double] in
+            var values = ChartReadings.series(820 + index * 9, count, value * [0.92, 1, 0.9, 1][index], value * [0.5, 0.35, 0.45, 0.22][index], value)
+            if index == 0 { values = ChartReadings.smoothed(values.enumerated().map { $0.offset < 13 ? $0.element * 0.42 : $0.element }, 2.2) }
+            values[count - 1] = value
+            return values
+        }
+        let times = ChartReadings.points(layers[0]).map(\.timestamp)
+        return times.indices.map { index in .init(timestamp: times[index], values: layers.map { $0[index] }) }
+    }
+
+    static var others: [ChartGalleryCase] {
+        func percent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
+        let stack = stack
+        let pressure = ChartReadings.points(
+            ChartReadings.series(231, 48, 34, 10, 30).enumerated().map { $0.element + 44 * exp(-pow(Double($0.offset - 27), 2) / 3.2) }, seconds: 3600)
+        let hour = ChartReadings.end - 3600
+        var heat = ChartReadings.smoothed(ChartReadings.series(971, 30, 49, 3, 58).enumerated().map { index, value in
+            index < 17 ? 47 + (value - 49) * 0.4 : 47 + min(1, Double(index - 16) / 8) * 10 + (value - 54) * 0.15
+        }, 1.8)
+        heat[29] = 58
+        let minutes = (0..<30).map { Date(timeIntervalSince1970: ChartReadings.end - Double(29 - $0) * 60) }
+        let lanes = [
+            Lanes.Lane(id: "0", name: "Xcode", values: (0..<30).map { $0 < 16 ? 0 : 182 }),
+            Lanes.Lane(id: "1", name: "WindowServer", values: (0..<30).map { _ in 45 }),
+            Lanes.Lane(id: "2", name: "Safari", values: (0..<30).map { (5...8).contains($0) ? 90 : 0 }),
+        ]
+        return [
+            ChartGalleryCase(
+                name: "StackedMinute", destination: .category(.cpu), size: CGSize(width: 380, height: 122), board: ("A-CPU", CGPoint(x: 20, y: 466))
+            ) { readings, scrub in
+                let count = readings(ChartReadings.points(stack.map(\.total))).count
+                return AnyView(StackedMinute(
+                    destination: .category(.cpu),
+                    layers: [
+                        .init(name: "Xcode", ink: .tone(0)), .init(name: "WindowServer", ink: .tone(1)), .init(name: "Safari", ink: .tone(2)),
+                        .init(name: "Everything else", ink: .everythingElse),
+                    ],
+                    moments: Array(stack.suffix(count)), longestGap: 6, maximum: 46 * 12, name: "CPU use of the apps", format: percent, scrub: scrub)
+                    .padding(6))
+            },
+            ChartGalleryCase(
+                name: "PressureLine", destination: .category(.memory), size: CGSize(width: 380, height: 75), board: ("A-Memory", CGPoint(x: 20, y: 402))
+            ) { readings, scrub in
+                AnyView(PressureLine(
+                    destination: .category(.memory), points: readings(pressure), tight: [(hour + 0.545 * 3600)...(hour + 0.605 * 3600)], longestGap: 180,
+                    maximum: 86, caption: "Normal now. Tight for 4 minutes at 14:05.", scrub: scrub).padding(6))
+            },
+            ChartGalleryCase(
+                name: "Lanes", destination: .category(.thermal), size: CGSize(width: 380, height: 172), board: ("A-Temperature", CGPoint(x: 20, y: 529.5))
+            ) { readings, scrub in
+                let count = readings(pressure).count
+                return AnyView(Lanes(
+                    destination: .category(.thermal), part: "CPU", minutes: minutes,
+                    celsius: count == 0 ? minutes.map { _ in nil } : count == 1 ? minutes.map { $0 == minutes.last ? 58 : nil } : heat,
+                    lanes: count < 2 ? [] : lanes, riseMinute: count < 2 ? nil : 16, formatHeat: { "\(Int($0.rounded()))°" }, formatActivity: percent,
+                    scrub: scrub).frame(width: 368).padding(6))
+            },
+            ChartGalleryCase(
+                name: "PairedBars", destination: .category(.disk), size: CGSize(width: 380, height: 164), board: ("A-Disk", CGPoint(x: 20, y: 466.5)),
+                canScrub: false
+            ) { readings, _ in
+                let rows: [(String, Double, Double)] = [("Xcode", 52, 9), ("Spotlight", 16, 2), ("Photos", 8, 1.1), ("macOS", 8, 9.9)]
+                return AnyView(PairedBars(
+                    destination: .category(.disk), names: .init(first: "Reading", second: "Writing"),
+                    rows: readings(rows.map { ChartPoint(timestamp: $0.1, value: $0.2) }).map { point in
+                        let row = rows.first { $0.1 == point.timestamp && $0.2 == point.value } ?? rows[0]
+                        return PairedBars.Row(id: row.0, name: row.0, first: row.1, second: row.2)
+                    },
+                    format: { $0 >= 10 || $0 == $0.rounded() ? "\(Int($0.rounded()))" : String(format: "%.1f", $0) }, spoken: { "\($0) megabytes a second" })
+                    .frame(width: 368).padding(6))
+            },
+            ChartGalleryCase(
+                name: "ScaleBar", destination: .category(.gpu), size: CGSize(width: 380, height: 20), board: ("A-GPU", CGPoint(x: 20, y: 669)),
+                canScrub: false
+            ) { readings, _ in
+                let used = [2.1, 24.9]
+                return AnyView(ScaleBar(
+                    destination: .category(.gpu),
+                    parts: readings(ChartReadings.points(used)).map { .init(name: $0.value == 2.1 ? "Used" : "Free", value: $0.value, ink: $0.value == 2.1 ? .accent : nil) }
+                        + (readings == .one ? [.init(name: "Used", value: 24.9, ink: .accent)] : []),
+                    format: { "\($0) GB" }).padding(6))
             },
         ]
     }

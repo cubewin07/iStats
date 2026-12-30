@@ -325,6 +325,33 @@ final class ChartPointerView: NSView {
     override func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill() }
 }
 
+/// The time at both ends of a chart. The right one is that of the pointer while it is on the chart.
+struct ChartCaption: View {
+    let destination: PanelDestination
+    let start: String
+    let plot: ChartPlot
+    /// The right one in the colour of the text, where it belongs to numbers below.
+    var isStrong = false
+    var now = "Now"
+    /// Charts whose number line says the moment keep their caption as it is.
+    var followsPointer = true
+    @ObservedObject var scrub: ChartScrub
+
+    var body: some View {
+        let colors = Cutaway.colors(for: destination)
+        let moment = followsPointer ? scrub.model.moment.flatMap { plot.contains($0) ? $0 : nil } : nil
+        HStack(spacing: 0) {
+            Text(start).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
+            Spacer(minLength: 8)
+            Text(moment.map { ChartText.ago(plot.end - $0) } ?? now)
+                .cutaway(isStrong ? Cutaway.Typography.smallNumberMedium : Cutaway.Typography.smallNumber)
+                .foregroundStyle(isStrong ? colors.text : colors.secondTextOnCard)
+        }
+        .lineLimit(1)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Words
 
 enum ChartText {
@@ -341,5 +368,15 @@ enum ChartText {
     static func summary(_ name: String, _ span: String, _ values: [Double], format: (Double) -> String) -> String {
         guard let low = values.min(), let high = values.max() else { return "\(name) over the last \(span), nothing recorded" }
         return "\(name) over the last \(span), from \(format(low)) to \(format(high))"
+    }
+
+    /// The stored reading at a moment, or the last one.
+    static func reading(
+        at moment: TimeInterval?, in points: [ChartPoint], longestGap: TimeInterval, end: TimeInterval, format: (Double) -> String
+    ) -> String {
+        var model = ScrubModel()
+        if let moment { model.point(at: moment, on: "", points: points, longestGap: longestGap) }
+        let value = model.reading(in: points, longestGap: longestGap).map { format($0.value) } ?? "nothing recorded"
+        return moment.map { "\(ago(end - $0)), \(value)" } ?? "now \(value)"
     }
 }

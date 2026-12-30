@@ -41,6 +41,11 @@
 		109000000000000000000802 /* ExplanationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000801 /* ExplanationCard.swift */; };
 		109000000000000000000702 /* PanelStates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000701 /* PanelStates.swift */; };
 		109000000000000000000602 /* TabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000601 /* TabBar.swift */; };
+		1010A0000000000000000012 /* ScaleBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000011 /* ScaleBar.swift */; };
+		1010A0000000000000000010 /* PairedBars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A000000000000000000F /* PairedBars.swift */; };
+		1010A000000000000000000E /* Lanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A000000000000000000D /* Lanes.swift */; };
+		1010A000000000000000000C /* PressureLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A000000000000000000B /* PressureLine.swift */; };
+		1010A000000000000000000A /* StackedMinute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000009 /* StackedMinute.swift */; };
 		1010A0000000000000000006 /* ChartGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000005 /* ChartGallery.swift */; };
 		1010A0000000000000000004 /* MinuteArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000003 /* MinuteArea.swift */; };
 		1010A0000000000000000002 /* ChartSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000001 /* ChartSupport.swift */; };
@@ -260,6 +265,11 @@
 		109000000000000000000801 /* ExplanationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/ExplanationCard.swift; sourceTree = "<group>"; };
 		109000000000000000000701 /* PanelStates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/PanelStates.swift; sourceTree = "<group>"; };
 		109000000000000000000601 /* TabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/TabBar.swift; sourceTree = "<group>"; };
+		1010A0000000000000000011 /* ScaleBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/ScaleBar.swift; sourceTree = "<group>"; };
+		1010A000000000000000000F /* PairedBars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/PairedBars.swift; sourceTree = "<group>"; };
+		1010A000000000000000000D /* Lanes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/Lanes.swift; sourceTree = "<group>"; };
+		1010A000000000000000000B /* PressureLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/PressureLine.swift; sourceTree = "<group>"; };
+		1010A0000000000000000009 /* StackedMinute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/StackedMinute.swift; sourceTree = "<group>"; };
 		1010A0000000000000000005 /* ChartGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/ChartGallery.swift; sourceTree = "<group>"; };
 		1010A0000000000000000003 /* MinuteArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/MinuteArea.swift; sourceTree = "<group>"; };
 		1010A0000000000000000001 /* ChartSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Charts/ChartSupport.swift; sourceTree = "<group>"; };
@@ -533,6 +543,11 @@
 				109000000000000000000801 /* ExplanationCard.swift */,
 				109000000000000000000701 /* PanelStates.swift */,
 				109000000000000000000601 /* TabBar.swift */,
+				1010A0000000000000000011 /* ScaleBar.swift */,
+				1010A000000000000000000F /* PairedBars.swift */,
+				1010A000000000000000000D /* Lanes.swift */,
+				1010A000000000000000000B /* PressureLine.swift */,
+				1010A0000000000000000009 /* StackedMinute.swift */,
 				1010A0000000000000000005 /* ChartGallery.swift */,
 				1010A0000000000000000003 /* MinuteArea.swift */,
 				1010A0000000000000000001 /* ChartSupport.swift */,
@@ -866,6 +881,11 @@
 				109000000000000000000802 /* ExplanationCard.swift in Sources */,
 				109000000000000000000702 /* PanelStates.swift in Sources */,
 				109000000000000000000602 /* TabBar.swift in Sources */,
+				1010A0000000000000000012 /* ScaleBar.swift in Sources */,
+				1010A0000000000000000010 /* PairedBars.swift in Sources */,
+				1010A000000000000000000E /* Lanes.swift in Sources */,
+				1010A000000000000000000C /* PressureLine.swift in Sources */,
+				1010A000000000000000000A /* StackedMinute.swift in Sources */,
 				1010A0000000000000000006 /* ChartGallery.swift in Sources */,
 				1010A0000000000000000004 /* MinuteArea.swift in Sources */,
 				1010A0000000000000000002 /* ChartSupport.swift in Sources */,

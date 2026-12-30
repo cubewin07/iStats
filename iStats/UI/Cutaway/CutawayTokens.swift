@@ -184,6 +184,19 @@ extension Cutaway.Typography {
     ]
 }
 
+// MARK: - Charts and History (task 10.10)
+
+extension Cutaway.Typography {
+    /// The time pointed at, below a chart of the apps (`stack` in `part0.js`), and the names of the channels.
+    static let smallNumberMedium = Style(12, .medium, tabular: true)
+    /// The value at the end of a row (`val` in `part0.js`) and of a pin in History.
+    static let rowValue = Style(14, .semibold, tabular: true)
+    /// The second number of a History chart with two lines.
+    static let secondChartNumber = Style(13, .semibold, tabular: true)
+
+    static let ofCharts = [smallNumberMedium, rowValue, secondChartNumber]
+}
+
 /// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.
 struct CutawayPlaceholder: View {
     static let size = CGSize(width: Cutaway.Size.panelWidth, height: 160)
