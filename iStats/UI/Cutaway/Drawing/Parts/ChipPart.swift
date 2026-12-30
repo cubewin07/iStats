@@ -17,7 +17,7 @@ struct ChipArt: PictureArt {
     func drawBack(_ painter: Painter) {
         painter.light(of: Self.destination, height: Cutaway.Size.panelHeight)
         painter.card(Self.pane, radius: Cutaway.Radius.picture, of: Self.destination)
-        let color = CutawayPalette.coreCell(dark: painter.isDark)
+        let color = CutawayPalette.cpuCoreCell(dark: painter.isDark)
         for index in 0..<cores.coreCount {
             guard let cell = cores.cell(ofCore: index) else { continue }
             painter.cell(cell.rect.offsetBy(dx: Self.pane.minX, dy: Self.pane.minY), radius: cores.cornerRadius, color: color)
@@ -187,12 +187,12 @@ struct CoreMinutes: NSViewRepresentable {
 
     static func draw(_ reading: ChipReading, selected: Int, with painter: Painter) {
         let context = painter.context, layout = reading.layout, radius = layout.cornerRadius
-        let stops = CutawayPalette.coreFill(dark: painter.isDark)
+        let stops = CutawayPalette.cpuCoreFill(dark: painter.isDark)
         let chosen = layout.cell(ofCore: selected)
         if let chosen {
             context.addPath(Painter.rounded(chosen.rect, radius))
             context.setFillColor(Finish.whiteOver(
-                CutawayPalette.coreCell(dark: painter.isDark), toLookLike: CutawayPalette.selectedCoreCell(dark: painter.isDark)).cgColor)
+                CutawayPalette.cpuCoreCell(dark: painter.isDark), toLookLike: CutawayPalette.selectedCPUCoreCell(dark: painter.isDark)).cgColor)
             context.fillPath()
         }
         for (index, core) in reading.cores.enumerated() {
@@ -213,7 +213,7 @@ struct CoreMinutes: NSViewRepresentable {
             // 1.25 pt inside the cell, as on the board.
             context.addPath(Painter.rounded(chosen.rect.insetBy(dx: 0.625, dy: 0.625), radius - 0.625))
             context.setLineWidth(1.25)
-            context.setStrokeColor(CutawayPalette.selectedCoreRing(dark: painter.isDark).cgColor)
+            context.setStrokeColor(CutawayPalette.selectedCPUCoreRing(dark: painter.isDark).cgColor)
             context.strokePath()
         }
     }

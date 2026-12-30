@@ -35,10 +35,37 @@ final class CutawaySwitchTests: XCTestCase {
         }
     }
 
-    func testTheWindowKeepsItsSizeAndGlassWithoutTheArgument() {
-        XCTAssertEqual(MetricPanel.contentWidth, Instrument.Size.panelWidth)
-        XCTAssertEqual(MetricPanel.maxContentHeight, Instrument.Size.maxHeight)
-        XCTAssertFalse(PanelBackgroundView(frame: .zero).subviews.isEmpty, "The glass is there")
+    func testTheWindowWithoutTheSwitchIsAsBefore() {
+        XCTAssertEqual(PanelWindowStyle.current, PanelWindowStyle(cutaway: false), "Tests run without the launch argument")
+        let old = PanelWindowStyle(cutaway: false)
+        XCTAssertEqual(old.width, 352)
+        XCTAssertEqual(old.maxHeight, 640)
+        // The height never depended on the screen here.
+        XCTAssertEqual(old.height(900, on: CGRect(x: 0, y: 0, width: 1280, height: 500)), 640)
+        XCTAssertEqual(old.height(20), 160)
+
+        let background = PanelBackgroundView(style: old)
+        XCTAssertEqual(background.subviews.count, 1, "The glass is there")
+        XCTAssertNil(background.layer?.backgroundColor)
+        XCTAssertEqual(background.layer?.cornerRadius, Instrument.Radius.panel)
+        XCTAssertEqual(MetricPanel().frame.width, 352)
+    }
+
+    func testTheWindowWithTheSwitchIsLargeSolidAndOnTheScreen() {
+        let new = PanelWindowStyle(cutaway: true)
+        XCTAssertEqual(new.height(788, on: CGRect(x: 0, y: 0, width: 2560, height: 1400)), 788)
+        XCTAssertEqual(CGSize(width: new.width, height: new.maxHeight), CGSize(width: 420, height: 788))
+
+        // A small display: 1280 x 800 with a menu bar and the Dock.
+        let visible = CGRect(x: 0, y: 70, width: 1280, height: 700)
+        let size = CGSize(width: new.width, height: new.height(788, on: visible))
+        let frame = PanelPlacement.frame(for: CGRect(x: 1000, y: 770, width: 50, height: 30), panelSize: size, visibleFrame: visible)
+        XCTAssertTrue(visible.contains(frame), "\(frame)")
+
+        let background = PanelBackgroundView(style: new)
+        XCTAssertTrue(background.subviews.isEmpty, "No glass")
+        XCTAssertEqual(background.layer?.backgroundColor?.alpha, 1)
+        XCTAssertEqual(background.layer?.cornerRadius, Cutaway.Radius.panel)
     }
 
     func testSettingsWindowFollowsTheSwitch() throws {

@@ -161,6 +161,41 @@ final class CutawayPaletteTests: XCTestCase {
         }
     }
 
+    /// Names ("P12") and numbers where they lie in the cells, for every Mac whose cells have text. They lie above the
+    /// curve, so only the cell is below them. Any core can be selected.
+    func testTextOnACoreCell() throws {
+        let cpu = PanelDestination.category(.cpu)
+        for dark in modes {
+            let skin = CutawayPalette.Skin(for: cpu, dark: dark)
+            for (cell, fill) in [("selected", CutawayPalette.selectedCPUCoreCell(dark: dark)), ("other", CutawayPalette.cpuCoreCell(dark: dark))] {
+                for (small, large) in [(6, 6), (4, 4), (4, 6), (6, 5), (4, 8), (4, 10), (4, 12)] {
+                    let layout = CoreArrangement(coreCount: small + large, efficiencyCores: small, performanceCores: large)
+                    let cells = (0..<layout.coreCount).compactMap(layout.cell)
+                    // The pane starts at (14, 124); the text is 8 pt from the sides of its cell.
+                    let names = cells.map { Area(x: ($0.x + 22)...($0.x + 43), y: ($0.y + 129)...($0.y + 145)) }
+                    let numbers = cells.map { Area(x: ($0.maxX - 28)...($0.maxX + 6), y: ($0.y + 129)...($0.y + 149)) }
+                    for (name, color, areas) in [("number", skin.text, numbers), ("name", skin.secondTextOnLight, names)] {
+                        let ratios = areas.map { lowestContrast(of: color, on: cpu, dark: dark, in: [$0], through: [skin.card, fill], ignoring: Self.labelTolerance) }
+                        let ratio = try XCTUnwrap(ratios.min())
+                        let what = "\(name) on the \(cell) core cell, \(small) + \(large) cores"
+                        if dark && name == "name" {
+                            // Open: 4.05 selected and 4.30 otherwise, at one or two cells in the brightest spot. The board
+                            // has it too (4.24 selected). The colour is approved, so changing it needs a decision.
+                            let options = XCTExpectedFailure.Options()
+                            options.isStrict = false
+                            XCTExpectFailure("Core names in dark mode miss 4.5 to 1", options: options) {
+                                assertContrast(ratio, what, cpu, dark: dark)
+                            }
+                            XCTAssertGreaterThanOrEqual(ratio, 4.0, what)
+                        } else {
+                            assertContrast(ratio, what, cpu, dark: dark)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testTabLabels() {
         for dark in modes {
             for category in MetricCategory.allCases {
@@ -330,15 +365,16 @@ final class CutawayPaletteTests: XCTestCase {
 
     /// Copied from `part1.js` and `theme.js`.
     func testChipColoursMatchTheDrawing() {
-        XCTAssertEqual(CutawayPalette.coreFill(dark: false).map(\.color), [
+        XCTAssertEqual(CutawayPalette.cpuCoreFill(dark: false).map(\.color), [
             RGBColor(rgb: 0x7A5CFF).withAlpha(0.85), RGBColor(rgb: 0x8B70FF).withAlpha(0.5), RGBColor(rgb: 0xA994FF).withAlpha(0.22),
         ])
-        XCTAssertEqual(CutawayPalette.coreFill(dark: true).map(\.position), [0, 0.55, 1])
+        XCTAssertEqual(CutawayPalette.cpuCoreFill(dark: true).map(\.position), [0, 0.55, 1])
         let light = CutawayPalette.Skin(for: .category(.cpu), dark: false)
         let dark = CutawayPalette.Skin(for: .category(.cpu), dark: true)
         XCTAssertEqual(light.cardEdgeRing.alpha, 0.75)
         XCTAssertEqual(light.cardShadow.alpha, 0.36)
         XCTAssertEqual(dark.cardEdgeTop, dark.controlEdgeTop)
+        XCTAssertEqual(dark.cardEdgeRing, dark.controlEdgeRing)
         XCTAssertEqual(dark.cardShadow.alpha, 0)
     }
 }

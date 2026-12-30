@@ -514,7 +514,7 @@ public final class PanelController: NSObject, ObservableObject {
     private func setContentHeight(_ height: CGFloat, forPanel panel: MetricPanel, destination: PanelDestination?, animated: Bool) {
         guard panel.isVisible else { return }
 
-        let clampedHeight = min(max(height, 160.0), MetricPanel.maxContentHeight)
+        let clampedHeight = PanelWindowStyle.current.height(height, on: panel.screen?.visibleFrame)
         var targetFrame = panel.frame
         let referenceHeight = panel.targetHeight ?? targetFrame.height
         if abs(referenceHeight - clampedHeight) < 1.0 && abs(targetFrame.height - clampedHeight) < 1.0 {
@@ -576,8 +576,8 @@ public final class PanelController: NSObject, ObservableObject {
 
     private func measureHeight<V: View>(of view: V) -> CGFloat {
         let measurer = NSHostingController(rootView: AnyView(view))
-        let measured = measurer.sizeThatFits(in: CGSize(width: MetricPanel.contentWidth, height: MetricPanel.maxContentHeight))
-        return min(max(measured.height, 160.0), MetricPanel.maxContentHeight)
+        let measured = measurer.sizeThatFits(in: CGSize(width: PanelWindowStyle.current.width, height: PanelWindowStyle.current.maxHeight))
+        return PanelWindowStyle.current.height(measured.height)
     }
 
     private func reposition(panel: MetricPanel, relativeTo button: NSStatusBarButton, targetHeight: CGFloat, animated: Bool) {
@@ -587,8 +587,8 @@ public final class PanelController: NSObject, ObservableObject {
         let buttonRectOnScreen = window.convertToScreen(buttonRectInWindow)
 
         let targetSize = CGSize(
-            width: MetricPanel.contentWidth,
-            height: min(max(targetHeight, 160.0), MetricPanel.maxContentHeight)
+            width: PanelWindowStyle.current.width,
+            height: PanelWindowStyle.current.height(targetHeight, on: screen.visibleFrame)
         )
 
         let targetFrame = PanelPlacement.frame(
@@ -609,15 +609,16 @@ public final class PanelController: NSObject, ObservableObject {
     }
 
     private func reposition(panel: MetricPanel, anchoredTo anchorFrame: NSRect, targetHeight: CGFloat) {
-        let clampedHeight = min(max(targetHeight, 160.0), MetricPanel.maxContentHeight)
+        let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(anchorFrame) }) ?? NSScreen.main
+        let clampedHeight = PanelWindowStyle.current.height(targetHeight, on: screen?.visibleFrame)
         var targetFrame = NSRect(
             x: anchorFrame.minX,
             y: anchorFrame.maxY - clampedHeight,
-            width: MetricPanel.contentWidth,
+            width: PanelWindowStyle.current.width,
             height: clampedHeight
         )
 
-        if let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(anchorFrame) }) ?? NSScreen.main {
+        if let screen {
             let visible = screen.visibleFrame
             targetFrame.origin.x = min(max(targetFrame.origin.x, visible.minX + 8.0), visible.maxX - targetFrame.width - 8.0)
             targetFrame.origin.y = min(max(targetFrame.origin.y, visible.minY + 8.0), visible.maxY - targetFrame.height)

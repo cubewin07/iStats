@@ -103,8 +103,6 @@ public enum CutawayPalette {
                 secondTextOnCard = accent.mixed(with: white, by: 0.76)
                 secondTextOnLight = accent.mixed(with: white, by: 0.76)
                 card = white.withAlpha(0.075)
-                cardEdgeTop = white.withAlpha(0.14)
-                cardEdgeRing = white.withAlpha(0.05)
                 cardShadow = ink.withAlpha(0)
                 solidCard = light.base.mixed(with: white, by: 0.12)
                 track = white.withAlpha(0.13)
@@ -114,6 +112,8 @@ public enum CutawayPalette {
                 selectedRange = white.withAlpha(0.06)
                 controlEdgeTop = white.withAlpha(0.14)
                 controlEdgeRing = white.withAlpha(0.05)
+                cardEdgeTop = controlEdgeTop
+                cardEdgeRing = controlEdgeRing
                 hairline = white.withAlpha(0.12)
                 appTones = [white, accent.mixed(with: light.base, by: 0.24), accent.mixed(with: light.base, by: 0.5)]
                 quietTone = accent.mixed(with: light.base, by: 0.6)
@@ -161,10 +161,10 @@ public enum CutawayPalette {
         }
     }
 
-    // MARK: - Processor cores
+    // MARK: - CPU cores
 
     /// Light inside a core, from the top of a full cell to its bottom (`g1` in `part1.js`).
-    public static func coreFill(dark: Bool) -> [(position: Double, color: RGBColor)] {
+    public static func cpuCoreFill(dark: Bool) -> [(position: Double, color: RGBColor)] {
         let stops: [(UInt32, Double)] = dark
             ? [(0xFFFFFF, 0.72), (0xC3B2FF, 0.42), (0x9A84FF, 0.16)]
             : [(0x7A5CFF, 0.85), (0x8B70FF, 0.5), (0xA994FF, 0.22)]
@@ -172,10 +172,10 @@ public enum CutawayPalette {
     }
 
     /// The clear cell of a core, on a card.
-    public static func coreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.07 : 0.4) }
-    public static func selectedCoreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.1 : 0.86) }
+    public static func cpuCoreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.07 : 0.4) }
+    public static func selectedCPUCoreCell(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.1 : 0.86) }
     /// Clear in light mode, where the cell itself turns white.
-    public static func selectedCoreRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.6 : 0) }
+    public static func selectedCPUCoreRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.6 : 0) }
 
     // MARK: - Tinted parts
 
