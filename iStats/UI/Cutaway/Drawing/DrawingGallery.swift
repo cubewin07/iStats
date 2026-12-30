@@ -18,7 +18,7 @@ struct GalleryPart: Identifiable {
     /// Used in file names, such as "memory".
     let name: String
     let destination: PanelDestination
-    /// Of the picture. The board is cut to the same size, counted from its upper left corner.
+    /// Of the picture without its bleed. Board and picture are cut to it, counted from the upper left corner.
     let size: CGSize
     /// The board's own reading, 0, 50 and 100%, and a missing one.
     let cases: [GalleryCase]
@@ -29,7 +29,7 @@ struct GalleryPart: Identifiable {
 /// A part with one reading.
 @MainActor
 struct GalleryCase: Identifiable {
-    /// "board", "0", "50", "100" or "missing"; others are welcome.
+    /// "board", "0", "50", "100" and "missing"; others are welcome, such as "paused" or "low" for a low screen.
     let name: String
     /// The light board, such as "A-Memory". The dark one is found by its name.
     let board: String
@@ -37,6 +37,10 @@ struct GalleryCase: Identifiable {
     let picture: (PictureCache) -> AnyView
     /// Everything below the text: the back, the live layer and the front. The contrast is measured on it.
     var ground: ((Painter) -> Void)?
+    /// The same without the live layer: the back and the front.
+    var fixed: ((Painter) -> Void)?
+    /// Where the reading may draw, such as the cells. The tests fail if the live layer reaches further.
+    var places: [CGRect] = []
     /// All text of the picture. Text that is not listed here fails the test.
     var texts: [GalleryText] = []
 
@@ -86,6 +90,7 @@ enum DrawingGallery {
         window.scale = scale
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         window.contentView = NSHostingView(rootView: view
+            .frame(width: size.width, height: size.height, alignment: .topLeading).clipped()
             .environment(\.colorScheme, isDark ? .dark : .light).environment(\.displayScale, scale))
         window.orderFrontRegardless()
         return window
@@ -240,32 +245,46 @@ struct DrawingGalleryView: View {
 extension CoreMinutes.LayerView: CountedLiveLayer {}
 
 extension GalleryPart {
-    static let chip = GalleryPart(
-        name: "cpu", destination: .category(.cpu), size: CGSize(width: Cutaway.Size.panelWidth, height: 384),
-        cases: [
-            chipCase("board", [61, 58, 52, 49, 47, 45, 38, 24, 14, 10, 7, 3]),
-            chipCase("0", Array(repeating: 0, count: 12)),
-            chipCase("50", Array(repeating: 50, count: 12)),
-            chipCase("100", Array(repeating: 100, count: 12)),
-            GalleryCase(name: "missing", board: "A-CPU") { cache in
-                AnyView(ChipPicture(reading: nil, problem: "No access", selected: .constant(0), height: 384, cache: cache))
-            },
-        ]
-    )
+    static let chip: GalleryPart = {
+        let stage = PictureStage.full(ChipArt.destination)
+        return GalleryPart(
+            name: "cpu", destination: ChipArt.destination, size: CGSize(width: stage.size.width, height: stage.height),
+            cases: [
+                chipCase("board", [61, 58, 52, 49, 47, 45, 38, 24, 14, 10, 7, 3], stage),
+                chipCase("0", Array(repeating: 0, count: 12), stage),
+                chipCase("50", Array(repeating: 50, count: 12), stage),
+                chipCase("100", Array(repeating: 100, count: 12), stage),
+                chipCase("missing", nil, stage),
+            ])
+    }()
 
-    private static func chipCase(_ name: String, _ cores: [Double]) -> GalleryCase {
+    private static func chipCase(_ name: String, _ cores: [Double]?, _ stage: PictureStage) -> GalleryCase {
         func mean(_ values: ArraySlice<Double>) -> Double { values.reduce(0, +) / Double(values.count) }
-        let reading = ChipReading(
-            cores: cores.map { percent in
-                .init(percent: percent, minute: (0..<MinuteCurve.pointCount).map { .init(x: Double($0) / Double(MinuteCurve.pointCount - 1), value: percent) })
-            },
-            layout: CoreArrangement(coreCount: 12, efficiencyCores: 6, performanceCores: 6),
-            totalPercent: name == "board" ? 34 : mean(cores[...]), efficiencyPercent: mean(cores[..<6]), performancePercent: mean(cores[6...]),
-            efficiencyClockHz: 2_100_000_000, performanceClockHz: 3_400_000_000,
-            sentence: "Xcode is building. Efficiency cores carry most of it.")
-        return GalleryCase(name: name, board: "A-CPU") { cache in
-            AnyView(ChipPicture(reading: reading, selected: .constant(0), height: 384, cache: cache))
+        let pane = ChipArt.pane(in: stage)
+        let layout = CoreArrangement(coreCount: 12, efficiencyCores: 6, performanceCores: 6).fitting(paneHeight: pane.height)
+        let reading = cores.map { cores in
+            ChipReading(
+                cores: cores.map { percent in
+                    .init(percent: percent, minute: (0..<MinuteCurve.pointCount).map { .init(x: Double($0) / Double(MinuteCurve.pointCount - 1), value: percent) })
+                },
+                layout: layout, totalPercent: name == "board" ? 34 : mean(cores[...]),
+                efficiencyPercent: mean(cores[..<6]), performancePercent: mean(cores[6...]),
+                efficiencyClockHz: 2_100_000_000, performanceClockHz: 3_400_000_000,
+                sentence: "Xcode is building. Efficiency cores carry most of it.")
         }
+        var stage = stage
+        if reading == nil { stage.moment = .missing("No CPU reading. macOS is not reporting it right now.") }
+        let art = ChipArt(cores: layout, stage: stage), shown = stage
+        return GalleryCase(
+            name: name, board: "A-CPU",
+            picture: { AnyView(ChipPicture(reading: reading, waitingLayout: layout, stage: shown, selected: .constant(0), cache: $0)) },
+            ground: { painter in
+                art.drawBack(painter)
+                painter.context.translateBy(x: pane.minX, y: pane.minY)
+                if let reading { CoreMinutes.draw(reading, selected: 0, with: painter) }
+            },
+            fixed: art.drawBack,
+            places: (0..<layout.coreCount).compactMap { layout.cell(ofCore: $0)?.rect.offsetBy(dx: pane.minX, dy: pane.minY) })
     }
 }
 #endif
