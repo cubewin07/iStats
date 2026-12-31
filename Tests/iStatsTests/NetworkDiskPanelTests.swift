@@ -277,6 +277,83 @@ final class NetworkDiskPanelTests: XCTestCase {
         }
     }
 
+    // MARK: - Against the tools of macOS
+
+    /// The readings behind the panels, `netstat`, `iostat`, `df` and `ping` over the same time. `ISTATS_TOP=1`, on the real Mac.
+    /// Prints numbers without names and addresses. The disk is kept busy with a file that is removed again.
+    func testReadingsAgreeWithTheTools() async throws {
+        guard ProcessInfo.processInfo.environment["ISTATS_TOP"] != nil else { throw XCTSkip("Set ISTATS_TOP=1") }
+        func run(_ path: String, _ arguments: [String]) throws -> (Process, Pipe) {
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: path)
+            process.arguments = arguments
+            process.standardOutput = pipe
+            try process.run()
+            return (process, pipe)
+        }
+        func text(_ started: (Process, Pipe)) -> String {
+            let text = String(decoding: started.1.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            started.0.waitUntilExit()
+            return text
+        }
+        /// Bytes in and out of the interfaces that iStats counts, once each.
+        func counters(_ names: Set<String>) throws -> (Double, Double) {
+            var seen = Set<String>(), total = (0.0, 0.0)
+            for line in try text(run("/usr/sbin/netstat", ["-ibn"])).split(separator: "\n") where line.contains("<Link#") {
+                let words = line.split(separator: " "), name = String(words[0])
+                guard names.contains(name), seen.insert(name).inserted, words.count >= 10, let down = Double(words[words.count - 5]), let up = Double(words[words.count - 2]) else { continue }
+                total = (total.0 + down, total.1 + up)
+            }
+            return total
+        }
+        let monitor = NetworkConnectivityMonitor.shared
+        monitor.setForegroundProbing(true)
+        defer { monitor.setForegroundProbing(false) }
+        let network = NetworkSampler(), disk = DiskSampler()
+        disk.setReadsPurgeableSpace(true)
+        let ping = try run("/sbin/ping", ["-c", "20", "1.1.1.1"]), iostat = try run("/usr/sbin/iostat", ["-d", "-w", "10", "-c", "2"])
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("istats-tools-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let writer = try run("/bin/sh", ["-c", "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do dd if=/dev/urandom of='\(file.path)' bs=1m count=60 conv=fsync 2>/dev/null; sleep 0.6; done"])
+        defer { writer.0.terminate() }
+
+        let names = Set(try network.sample().interfaces.map(\.interfaceName))
+        _ = try disk.sample()
+        let before = try counters(names), start = Date()
+        var delays: [Date: Double] = [:]
+        func look() throws -> NetworkSample {
+            let sample = try network.sample()
+            if let probe = sample.probe, let delay = probe.latencyMs { delays[probe.timestamp] = delay }
+            return sample
+        }
+        try await Task.sleep(nanoseconds: 10_000_000_000)
+        let traffic = try network.sample(), after = try counters(names), seconds = Date().timeIntervalSince(start), drive = try disk.sample()
+        for _ in 0..<10 {
+            _ = try look()
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        let down = traffic.interfaces.reduce(0) { $0 + $1.bytesInPerSec }, up = traffic.interfaces.reduce(0) { $0 + $1.bytesOutPerSec }
+        print(String(format: "TOOLS network down %.1f KB/s (netstat %.1f), up %.1f KB/s (netstat %.1f)", down / 1e3, (after.0 - before.0) / seconds / 1e3, up / 1e3, (after.1 - before.1) / seconds / 1e3))
+        let last = try XCTUnwrap(text(iostat).split(separator: "\n").last).split(separator: " ").compactMap { Double($0) }
+        let megabytes = stride(from: 2, to: last.count, by: 3).reduce(0) { $0 + last[$1] }
+        let io = try XCTUnwrap(drive.io)
+        print(String(format: "TOOLS disk %.1f MiB/s (iostat %.1f)", (io.bytesReadPerSec + io.bytesWrittenPerSec) / 1_048_576, megabytes))
+        let startup = try XCTUnwrap(drive.volumes.first { $0.mountPoint == "/" })
+        let space = try text(run("/bin/df", ["-k", "/"])).split(separator: "\n")[1].split(separator: " ")
+        print(String(format: "TOOLS size %.1f GB (df %.1f), free %.1f GB (df %.1f)", Double(startup.total) / 1e9, Double(space[1])! * 1024 / 1e9, Double(startup.free) / 1e9, Double(space[3])! * 1024 / 1e9))
+        let purgeable = try disk.sample().volumes.first { $0.mountPoint == "/" }?.purgeable
+        let values = try URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        print("TOOLS purgeable \(purgeable.map(DriveReading.size) ?? "not reported") (macOS \(DriveReading.size(UInt64(max(0, values.volumeAvailableCapacityForImportantUsage! - Int64(values.volumeAvailableCapacity!))))))")
+        let pinged = text(ping).split(separator: "\n").last { $0.contains("min/avg/max") }.flatMap { $0.split(separator: "/").dropFirst(4).first }.flatMap { Double($0) }
+        let average = delays.isEmpty ? nil : delays.values.reduce(0, +) / Double(delays.count)
+        print("TOOLS delay \(average.map { String(format: "%.1f", $0) } ?? "-") ms over \(delays.count) checks (ping \(pinged.map { "\($0)" } ?? "-") ms)")
+        XCTAssertEqual(try XCTUnwrap(average), try XCTUnwrap(pinged), accuracy: 10)
+        XCTAssertEqual(down, (after.0 - before.0) / seconds, accuracy: max(2_000, down * 0.1))
+        XCTAssertEqual(up, (after.1 - before.1) / seconds, accuracy: max(2_000, up * 0.1))
+        XCTAssertEqual((io.bytesReadPerSec + io.bytesWrittenPerSec) / 1_048_576, megabytes, accuracy: megabytes * 0.1)
+        XCTAssertEqual(Double(startup.free), Double(space[3])! * 1024, accuracy: 1e9)
+    }
+
     // MARK: - Pictures to look at
 
     /// Writes PNG files of both panels to the folder in `ISTATS_PANEL_DIR`.
