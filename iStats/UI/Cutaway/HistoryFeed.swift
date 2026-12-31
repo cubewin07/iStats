@@ -241,7 +241,7 @@ final class HistoryFeed: ObservableObject {
             let fastest = coordinator.latestFan?.value.fans.compactMap(\.maxRPM).max().map(Double.init) ?? 6000
             let top = (max(fastest, highest(speeds), 1) / 500).rounded(.up) * 500
             return reading(.split, [
-                channel("Fans", .accent, speeds, top, .speed), channel("CPU heat", .second, cpu.isEmpty ? points(.thermalPeakCelsius) : cpu, hottest, heat),
+                channel("Fans", .accent, speeds, top, .speed), channel(cpu.isEmpty ? "Heat" : "CPU heat", .second, cpu.isEmpty ? points(.thermalPeakCelsius) : cpu, hottest, heat),
             ])
         case .network:
             let down = points(.networkInBytesPerSec), up = points(.networkOutBytesPerSec)

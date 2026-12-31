@@ -129,8 +129,11 @@ struct WaitingCard: View {
 
     var body: some View {
         // The card that is about to come, where a panel names it. Later panels add theirs.
-        let card: (title: String, term: MetricTerm)? = switch (destination, tab) {
+        let card: (title: String, term: MetricTerm?)? = switch (destination, tab) {
         case (.category(.cpu), .overview): (CPUNow.title, .cpuUsage)
+        case (.category(.thermal), .overview): (TemperatureNow.title, .thermalState)
+        case (.category(.fan), .overview): (FansNow.title, nil)
+        case (.category(.fan), .detail): (FanDetails.title, .fanRpmRange)
         default: nil
         }
         PanelCard(destination: destination, title: card?.title ?? "Waiting for the first reading", term: card?.term) {

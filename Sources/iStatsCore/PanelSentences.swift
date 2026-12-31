@@ -174,7 +174,7 @@ public enum PanelSentences {
     }
 
     /// For how many minutes up to now the app has been busier than usual. Nil if it is not, or if nobody can tell.
-    static func busyMinutes(_ points: [AppHistory.Point], at date: Date) -> Int? {
+    public static func busyMinutes(_ points: [AppHistory.Point], at date: Date) -> Int? {
         guard points.count >= usualMinutes, let last = points.last,
               date.timeIntervalSince1970 - last.timestamp <= MemoryGrowth.longestSilence else { return nil }
         // The middle value, because a long burst of work would lift an average.
@@ -250,8 +250,9 @@ public enum PanelSentences {
     }
 
     /// What got busy when the heat rose.
+    /// - Parameter saysWhen: The short form for one line, with how long ago it was. The chart below it names the part.
     public static func warmedUp(
-        _ timeline: HeatTimeline?, part: String = "CPU", unit: Units.TemperatureUnit = .celsius
+        _ timeline: HeatTimeline?, part: String = "CPU", unit: Units.TemperatureUnit = .celsius, saysWhen: Bool = false
     ) -> String? {
         guard let timeline else { return nil }
         guard let rise = timeline.rise else {
@@ -259,9 +260,31 @@ public enum PanelSentences {
             guard watched >= usualMinutes else { return "Not watched long enough to see what warms it up." }
             return "\(part) heat has not risen much in the last \(watched) minutes."
         }
-        if let app = rise.app { return "\(part) heat began to rise around the same time as \(app.name) got busy." }
+        if let app = rise.app {
+            guard saysWhen else { return "\(part) heat began to rise around the same time as \(app.name) got busy." }
+            let ago = timeline.minutes.count - 1 - rise.minute
+            return "Heat rose around the same time as \(app.name) got busy, \(ago < 1 ? "just now" : "\(ago) min ago")."
+        }
         let degrees = unit == .fahrenheit ? rise.celsius * 1.8 : rise.celsius
         return "\(part) heat rose by \(Int(degrees.rounded()))°. No app was seen getting busy around the same time."
+    }
+
+    /// From here on a minute counts as hot.
+    public static let hotMinuteCelsius = 70.0
+
+    /// "Loud, after 6 hot" and "minutes of Xcode.": only what was hot while the app was busy, up to now. Nil if that
+    /// is less than two minutes. Ask only while the fans are loud.
+    /// - Parameter heat: Of the processor or the graphics, without hot spots. The average of each minute, oldest first.
+    public static func loudFans(heat: [ChartPoint], app: AppHistory.App?, at date: Date) -> (first: String, second: String)? {
+        guard let app, let busy = busyMinutes(app.minutePoints(at: date), at: date) else { return nil }
+        var hot = 0, next = date.timeIntervalSince1970
+        for minute in heat.reversed() {
+            guard minute.value >= hotMinuteCelsius, next - minute.timestamp <= 90 else { break }
+            hot += 1
+            next = minute.timestamp
+        }
+        let minutes = min(busy, hot)
+        return minutes >= 2 ? ("Loud, after \(minutes) hot", "minutes of \(app.name).") : nil
     }
 
     /// - Parameter usual: The learned speed at this heat (`FanCurve.speed`).

@@ -243,7 +243,7 @@ struct ChartPointer: View {
     }
 }
 
-private struct ChartPointerSurface: NSViewRepresentable {
+struct ChartPointerSurface: NSViewRepresentable {
     let target: ChartPointerView.Target
 
     func makeNSView(context: Context) -> ChartPointerView { ChartPointerView() }
@@ -477,12 +477,14 @@ struct ChartNumbers: NSViewRepresentable {
     let scrub: ChartScrub
     /// At the right edge, like the values of rows.
     var isTrailing = false
+    /// On the light of the panel instead of a card.
+    var isOnLight = false
 
     func makeNSView(context: Context) -> ChartNumbersView { ChartNumbersView() }
     func updateNSView(_ view: ChartNumbersView, context: Context) {
         let skin = CutawayPalette.Skin(for: destination, dark: context.environment.colorScheme == .dark)
         view.isTrailing = isTrailing
-        view.follow(scrub, spacing: spacing, text: skin.text, quiet: skin.secondTextOnCard, parts: parts)
+        view.follow(scrub, spacing: spacing, text: skin.text, quiet: isOnLight ? skin.secondTextOnLight : skin.secondTextOnCard, parts: parts)
     }
 }
 

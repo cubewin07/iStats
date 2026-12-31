@@ -80,6 +80,10 @@ public final class MetricsCoordinator: ObservableObject {
     public var fanCurve: FanCurve { fanCurveFeed.curve }
     private var fanCurveFeed = FanCurveFeed()
 
+    /// The speed of each fan over the last quarter of an hour (in-memory only; ADR 0006).
+    /// Not published: it changes only together with `latestFan`.
+    public private(set) var fanSpeeds = FanSpeedLog()
+
     /// The highest download speed since iStats started, for `ConnectionFitness` (in-memory only; ADR 0006).
     /// Not published: it changes only together with `latestNetwork`.
     public private(set) var fastestDownload = FastestDownload()
@@ -537,7 +541,9 @@ public final class MetricsCoordinator: ObservableObject {
         case .thermal:
             self.latestThermal = store.latestThermal()
         case .fan:
-            self.latestFan = store.latestFan()
+            let fan = store.latestFan()
+            if let fan, fan.availability.isAvailable { fanSpeeds.record(fan.value, at: fan.timestamp) }
+            self.latestFan = fan
         case .gpu:
             self.latestGPU = store.latestGPU()
         }
@@ -776,6 +782,9 @@ public final class MetricsCoordinator: ObservableObject {
     public func updateProcessesForTesting(_ sample: ProcessSample) {
         self.latestProcesses = Sample(value: sample)
     }
+
+    /// So that a test shows another Mac than the one it runs on.
+    func setMachineForTesting(_ machine: Machine) { self.machine = machine }
 
     /// Oldest first; one reading a minute unless `seconds` says otherwise.
     func recordAppsForTesting(_ readings: [(date: Date, apps: [AppUsage])], seconds: TimeInterval = 60) {

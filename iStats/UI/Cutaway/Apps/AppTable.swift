@@ -66,7 +66,7 @@ struct AppTable: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            searchField.padding(.top, 2)
+            PanelSearchField(destination: destination, prompt: "Find an app", query: $query, isSearching: $isSearching).padding(.top, 2)
             table.padding(.top, Cutaway.Space.cardGap)
             footnote
         }
@@ -83,31 +83,6 @@ struct AppTable: View {
         }
         // Otherwise Esc would go to the field instead of closing the card.
         .onChange(of: openedApp) { if $0 != nil { isSearching = false } }
-    }
-
-    private var searchField: some View {
-        let colors = Cutaway.colors(for: destination)
-        return HStack(spacing: 10) {
-            PartIcon.search.view(.search)
-            TextField("", text: $query)
-                // The field draws its own prompt in the colour of its text.
-                .background(alignment: .leading) {
-                    if query.isEmpty {
-                        Text("Find an app").cutaway(Cutaway.Typography.body).foregroundStyle(colors.controlText).fixedSize()
-                            .accessibilityHidden(true)
-                    }
-                }
-                .textFieldStyle(.plain).font(Cutaway.Typography.body.font).foregroundStyle(colors.text).focused($isSearching)
-                // Esc clears the field first and then leaves it. The next one closes the panel.
-                .onExitCommand { if query.isEmpty { isSearching = false } else { query = "" } }
-                .accessibilityLabel("Find an app")
-        }
-        .foregroundStyle(colors.controlText)
-        .padding(.horizontal, 14)
-        .frame(height: 34)
-        .background(Capsule(style: .circular).fill(colors.controlFill))
-        .contentShape(Capsule())
-        .onTapGesture { isSearching = true }
     }
 
     private var table: some View {

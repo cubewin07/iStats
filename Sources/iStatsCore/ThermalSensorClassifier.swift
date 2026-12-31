@@ -45,6 +45,20 @@ public enum MetricSource: String, Codable, CaseIterable, Identifiable, Sendable 
     }
 }
 
+extension MetricSource {
+    /// The stored history of this part: its hottest sensor.
+    public var heatSeries: ScalarSeriesKey {
+        switch self {
+        case .peak: return .thermalPeakCelsius
+        case .cpu: return .thermalCPU
+        case .gpu: return .thermalGPU
+        case .memory: return .thermalMemory
+        case .ssd: return .thermalStorage
+        case .battery: return .thermalBattery
+        }
+    }
+}
+
 /// Pure utility classifying hardware sensors into standard `MetricSource` groups.
 public enum ThermalSensorClassifier {
     /// Classifies a raw sensor reading by its hardware channel name.
