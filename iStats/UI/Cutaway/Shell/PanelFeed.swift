@@ -6,6 +6,8 @@ import iStatsCore
 enum PanelStrip: Equatable {
     case paused(String)
     case alert(Alert)
+    /// The battery has been helping for a while (`design.md` §8). Not an alert: nothing to hide, and it ends by itself.
+    case weakCharger(String)
 
     struct Alert: Equatable {
         enum Action: Equatable {
@@ -21,10 +23,12 @@ enum PanelStrip: Equatable {
     }
 
     /// Nil when there is nothing to say.
-    static func resolve(isPaused: Bool, pausedText: String, alerts: [AlertRecord], destination: PanelDestination, now: Date) -> PanelStrip? {
+    static func resolve(isPaused: Bool, pausedText: String, alerts: [AlertRecord], destination: PanelDestination, now: Date, isChargerTooWeak: Bool = false) -> PanelStrip? {
         if isPaused { return .paused(pausedText) }
         let shown = destination.category.map { category in alerts.filter { $0.kind.category == category } } ?? alerts
-        guard let first = shown.first else { return nil }
+        guard let first = shown.first else {
+            return isChargerTooWeak && destination == .category(.power) ? .weakCharger("Charger too weak. The battery is helping.") : nil
+        }
         let isProblem = !first.kind.severity.isQuiet
         guard destination == .overview else {
             return .alert(Alert(
@@ -161,7 +165,8 @@ final class PanelFeed: ObservableObject {
         }
 
         let strip = PanelStrip.resolve(
-            isPaused: isPaused, pausedText: pausedText(coordinator), alerts: coordinator.alertLog.visible, destination: destination, now: Date())
+            isPaused: isPaused, pausedText: pausedText(coordinator), alerts: coordinator.alertLog.visible, destination: destination, now: Date(),
+            isChargerTooWeak: coordinator.chargerVerdict.verdict == .tooWeak)
         return PanelFrameState(
             name: name, moment: moment, empty: empty, strip: strip, isPaused: isPaused, hasBattery: hasBattery,
             hasFans: coordinator.latestFan.map { !$0.value.fans.isEmpty } ?? true, isLowPower: coordinator.isLowPowerModeActive,

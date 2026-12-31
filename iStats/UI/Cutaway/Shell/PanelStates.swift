@@ -77,6 +77,20 @@ struct StripView: View {
                 .frame(maxHeight: .infinity)
                 .padding(EdgeInsets(top: 0, leading: 15, bottom: 0, trailing: 7))
                 .background(CardGround(destination: destination, radius: Cutaway.Radius.strip))
+            case .weakCharger(let text):
+                let tint = CutawayPalette.AlertStrip(weakChargerDark: colorScheme == .dark)
+                HStack(spacing: 9) {
+                    PartIcon.warn.view(.alert)
+                    line(text)
+                }
+                .foregroundStyle(Color(tint.text))
+                .frame(maxHeight: .infinity)
+                .padding(.horizontal, 15)
+                .background {
+                    Capsule(style: .circular)
+                        .fill(LinearGradient(colors: [Color(tint.from), Color(tint.to)], startPoint: .leading, endPoint: .trailing))
+                        .overlay(Capsule(style: .circular).strokeBorder(Color(tint.ring), lineWidth: 1))
+                }
             case .alert(let alert) where alert.isProblem:
                 let tint = CutawayPalette.AlertStrip(dark: colorScheme == .dark)
                 content(alert, icon: .warn, text: Color(tint.text), button: Color(tint.button), buttonText: Color(tint.buttonText))
@@ -131,6 +145,8 @@ struct WaitingCard: View {
         // The card that is about to come, where a panel names it. Later panels add theirs.
         let card: (title: String, term: MetricTerm)? = switch (destination, tab) {
         case (.category(.cpu), .overview): (CPUNow.title, .cpuUsage)
+        case (.category(.power), .overview): (BatteryCards.title, .appEnergy)
+        case (.category(.power), .health): ("Health", .maxCapacity)
         default: nil
         }
         PanelCard(destination: destination, title: card?.title ?? "Waiting for the first reading", term: card?.term) {

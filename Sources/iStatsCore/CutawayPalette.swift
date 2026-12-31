@@ -801,3 +801,18 @@ extension CutawayPalette {
     public static func sidebar(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.035 : 0.34) }
     public static func sidebarEdge(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.06 : 0.6) }
 }
+
+// MARK: - Battery panel (task 10.15)
+
+extension CutawayPalette.AlertStrip {
+    /// The strip that says the charger is too weak (`amber` in `part5.js`). It has no button.
+    public init(weakChargerDark dark: Bool) {
+        let alert = Self(dark: dark), amber = RGBColor(rgb: 0xFFA03C)
+        from = dark ? amber.withAlpha(0.3) : RGBColor(rgb: 0xFFD9A8)
+        to = dark ? amber.withAlpha(0.17) : RGBColor(rgb: 0xFFE9CB)
+        ring = alert.ring
+        text = RGBColor(rgb: dark ? 0xFFE3C2 : 0x5E2E02)
+        button = alert.button
+        buttonText = alert.buttonText
+    }
+}

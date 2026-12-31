@@ -15,7 +15,10 @@ final class CutawayPanelTests: XCTestCase {
         enum Readings: String, CaseIterable { case full, partial, none }
 
         let destination: PanelDestination
+        var hasBattery = true
         let driver: @MainActor (Readings) -> InstrumentGalleryTelemetryDriver
+
+        var tabs: [PopoverTab] { CutawayTabs.tabs(for: destination, hasBattery: hasBattery) }
 
         static let all = [Panel(destination: .category(.cpu)) { readings in
             switch readings {
@@ -23,6 +26,24 @@ final class CutawayPanelTests: XCTestCase {
             // No kinds of core, no clock, no load, and no app was read.
             case .partial: return CutawayPanelTests.board(cores: [61, 58, 52, 49], isPartial: true)
             case .none: return CutawayShellTests.ShellState.missing.driver(for: .category(.cpu))
+            }
+        }] + battery
+
+        /// With and without a battery. Partial: no apps, no graphics, and a charger that says only how much arrives.
+        static let battery = [Panel(destination: .category(.power)) { readings in
+            switch readings {
+            case .full: return BatteryPanelTests.board(.battery)
+            case .partial: return BatteryPanelTests.board(.charging, isPartial: true)
+            case .none: return CutawayShellTests.ShellState.missing.driver(for: .category(.power))
+            }
+        }, Panel(destination: .category(.power), hasBattery: false) { readings in
+            switch readings {
+            case .full: return BatteryPanelTests.board(.desktop)
+            case .partial: return BatteryPanelTests.board(.desktop, isPartial: true)
+            case .none:
+                let driver = CutawayShellTests.ShellState.missing.driver(for: .category(.power))
+                driver.coordinator.handleReadings([.power(Sample(value: PowerSample(hasBattery: false), timestamp: Date()))])
+                return driver
             }
         }]
 
@@ -35,7 +56,7 @@ final class CutawayPanelTests: XCTestCase {
     func testEveryTabRendersWithFullPartialAndNoData() throws {
         for panel in Panel.all {
             for isDark in [false, true] {
-                for tab in CutawayTabs.tabs(for: panel.destination) {
+                for tab in panel.tabs {
                     var seen: [Data] = []
                     for readings in Panel.Readings.allCases {
                         let name = "\(panel.destination.storageKey) \(tab) \(readings) dark \(isDark)"
@@ -54,7 +75,7 @@ final class CutawayPanelTests: XCTestCase {
     /// Each tab says something of its own, and nothing waits to be built.
     func testNoTabIsAPlaceholder() async throws {
         for panel in Panel.all {
-            for tab in CutawayTabs.tabs(for: panel.destination) {
+            for tab in panel.tabs {
                 for readings in [Panel.Readings.full, .partial] {
                     let spoken = try await Self.spoken(panel.view(panel.driver(readings), tab), panel.destination)
                     XCTAssertFalse(spoken.contains { $0.contains("Not built yet") }, "\(panel.destination) \(tab)")
@@ -67,7 +88,7 @@ final class CutawayPanelTests: XCTestCase {
     /// Without a new reading nothing is drawn, on every tab.
     func testNothingIsDrawnBetweenReadings() throws {
         for panel in Panel.all {
-            for tab in CutawayTabs.tabs(for: panel.destination) {
+            for tab in panel.tabs {
                 let window = Self.window(panel.view(panel.driver(.full), tab))
                 defer { window.contentView = nil; window.close() }
                 PictureCostTests.pause(0.8)
@@ -324,7 +345,7 @@ final class CutawayPanelTests: XCTestCase {
     }
 
     /// How often each layer of the picture and the charts, and each fixed picture, was drawn.
-    private static func drawings(in window: NSWindow) -> [Int] {
+    static func drawings(in window: NSWindow) -> [Int] {
         DrawingGallery.views(NSView.self, in: window.contentView).compactMap { ($0 as? any CountedLiveLayer)?.changeCount }
             + DrawingGallery.views(KeptImageView.self, in: window.contentView).map(\.changeCount)
     }

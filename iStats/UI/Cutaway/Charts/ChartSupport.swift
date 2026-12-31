@@ -592,7 +592,7 @@ enum ChartText {
     }
 }
 
-private extension Cutaway.Typography.Style {
+extension Cutaway.Typography.Style {
     /// The same font for text that AppKit draws.
     var nsFont: NSFont {
         let weight: NSFont.Weight = self.weight == .regular ? .regular : self.weight == .medium ? .medium : .semibold

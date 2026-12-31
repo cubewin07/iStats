@@ -66,6 +66,8 @@ public struct MetricsStore: Sendable, Equatable {
     private var interfaceBuffers: [String: RingBuffer<DualChartPoint>] = [:]
     private var connectionStatusBuffer: RingBuffer<ConnectionStatusPoint>
     private var minuteSeries: [ScalarSeriesKey: MinuteSeries] = [:]
+    /// Watts of the graphics chip for the hour of the Power panel, which is all that shows them. About 2 KB instead of a series.
+    public private(set) var gpuWattMinutes = MinuteSeries(minutes: 62)
     public let defaultBufferCapacity: Int
     public let categoryCapacities: [MetricCategory: Int]
     public let scalarCapacity: Int
@@ -141,6 +143,9 @@ public struct MetricsStore: Sendable, Equatable {
             }
             if let tiler = s.value.tilerUtilization {
                 record(.gpuTiler, at: s.timestamp, tiler)
+            }
+            if let watts = s.value.powerWatts {
+                gpuWattMinutes.add(timestamp: s.timestamp.timeIntervalSince1970, value: watts)
             }
         case .thermal(let s):
             if let peak = s.value.peakTemperatureCelsius {
@@ -664,6 +669,7 @@ public struct MetricsStore: Sendable, Equatable {
             clearSeries(.gpuUtilization)
             clearSeries(.gpuRenderer)
             clearSeries(.gpuTiler)
+            gpuWattMinutes.clear()
         case .thermal:
             clearSeries(.thermalPeakCelsius)
             for part in Self.thermalParts { clearSeries(part.key) }
@@ -692,6 +698,7 @@ public struct MetricsStore: Sendable, Equatable {
         for key in ScalarSeriesKey.allCases {
             clearSeries(key)
         }
+        gpuWattMinutes.clear()
         interfaceBuffers = [:]
         connectionStatusBuffer.clear()
     }

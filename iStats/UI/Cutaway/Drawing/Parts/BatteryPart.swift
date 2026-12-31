@@ -105,6 +105,10 @@ struct BatteryReading: Equatable {
     let ahead: ChargeAhead
     let isOnHold: Bool
     let fullSince: Date?
+    /// Apps taken out of the forecast to see what that would change.
+    var without: [String] = []
+    /// The forecast with them, while `ahead` is the one without.
+    var original: ChargeAhead?
 
     /// With nothing for this long, nobody knows how the charge went.
     static let longestGap: TimeInterval = 30 * 60
@@ -115,10 +119,11 @@ extension BatteryReading {
     ///   - charges: The charge in percent, oldest first.
     ///   - forecast: `BatteryForecast` for a Mac on its battery. While the battery helps a charger it is made here.
     ///   - cpuWatts: What the apps use. Left out, it is part of the rest.
+    ///   - without: The names of apps that `forecast` leaves out, and `original`, the forecast with them.
     init(
         sample: PowerSample, at now: Date, charges: [ChartPoint], forecast: BatteryForecast? = nil,
         verdict: ChargerVerdict? = nil, cpuWatts: Double? = nil, gpuWatts: Double? = nil,
-        unpluggedAt: Date? = nil, fullSince: Date? = nil
+        unpluggedAt: Date? = nil, fullSince: Date? = nil, without: [String] = [], original: BatteryForecast? = nil
     ) {
         func usable(_ value: Double?) -> Double? { value.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } }
         // The picture moves on once a minute, not with every reading.
@@ -153,6 +158,10 @@ extension BatteryReading {
             charger: charger, isTooWeak: verdict?.needsAttention ?? false, unpluggedAt: isPlugged ? nil : unpluggedAt,
             charge: charge, charges: charges.filter { $0.timestamp < minute.timeIntervalSince1970 },
             ahead: ahead, isOnHold: ahead == .stays && (charge ?? 100) < 99, fullSince: fullSince)
+        if let original, !without.isEmpty, flow == .onBattery, ahead != .unknown {
+            self.without = without
+            self.original = .empties(at: original.emptyDate)
+        }
     }
 
     private static func flow(_ charger: ChargerReading?) -> Flow {
@@ -208,11 +217,14 @@ extension BatteryReading {
         (macWatts ?? (flow == .unclear ? charger?.arrivingWatts : nil)).map { String(format: $0 < 99.95 ? "%.1f" : "%.0f", $0) }
     }
 
-    /// The loud and the quiet line beside the number. The last word is a shorter second line, for clocks with AM and PM.
-    func sentences(clock: (Date) -> String) -> (first: String, second: String?, short: String?) {
+    /// The loud and the quiet line beside the number. The last ones are shorter second lines, for clocks with AM and PM
+    /// and for the names of apps.
+    func sentences(clock: (Date) -> String) -> (first: String, second: String?, short: [String]) {
         let (first, second) = lines(clock: clock)
-        guard flow == .onBattery, case .empties(let end) = ahead else { return (first, second, nil) }
-        return (first, second, "It lasts until about \(clock(end)).")
+        guard flow == .onBattery, case .empties(let end) = ahead else { return (first, second, []) }
+        guard !without.isEmpty else { return (first, second, ["It lasts until about \(clock(end))."]) }
+        let who = without.count == 1 ? without[0] : "these \(without.count) apps"
+        return (first, second, ["Without \(who), until about \(clock(end)).", "It would last until about \(clock(end))."])
     }
 
     private func lines(clock: (Date) -> String) -> (first: String, second: String?) {
@@ -220,6 +232,9 @@ extension BatteryReading {
         switch flow {
         case .onBattery:
             guard case .empties(let end) = ahead else { return (first, charge == nil ? nil : "Working out how long it lasts.") }
+            guard without.isEmpty else {
+                return (first, "Without \(without.formatted(.list(type: .and).locale(Locale(identifier: "en_GB")))), it lasts until about \(clock(end)).")
+            }
             return (first, "The battery lasts until about \(clock(end)).")
         case .charging:
             guard case .fills(let end) = ahead else { return (first, "The battery is charging.") }
@@ -308,6 +323,7 @@ enum BatteryFlow {
         let charge: Double?
         let curve: CalmCurve
         let ahead: ChargeAhead
+        let original: ChargeAhead?
 
         func hash(into hasher: inout Hasher) {
             hasher.combine(layout)
@@ -338,6 +354,7 @@ enum BatteryFlow {
             charge = reading?.charge
             curve = reading?.curve ?? CalmCurve(points: [], from: .distantPast, to: .distantPast, steps: 1, longestGap: 1)
             ahead = reading?.ahead ?? .unknown
+            original = reading?.original
         }
     }
 
@@ -426,7 +443,10 @@ enum BatteryFlow {
             area.closeSubpath()
             painter.fillDown(area, CutawayPalette.chargeFill(dark: dark))
         }
-        if let ahead = ahead(shown, from: now, window) {
+        if let original = shown.original, let line = ahead(original, shown, from: now, window) {
+            painter.stroke(line, skin.text.withAlpha(0.55), width: 1.5, dash: [3, 4])
+        }
+        if let ahead = ahead(shown.ahead, shown, from: now, window) {
             let area = ahead.mutableCopy() ?? CGMutablePath()
             area.addLine(to: CGPoint(x: area.currentPoint.x, y: plot.maxY))
             area.addLine(to: CGPoint(x: now.x, y: plot.maxY))
@@ -450,15 +470,15 @@ enum BatteryFlow {
         return path
     }
 
-    private static func ahead(_ shown: Shown, from now: CGPoint, _ window: ChargeWindow) -> CGPath? {
+    private static func ahead(_ ahead: ChargeAhead, _ shown: Shown, from now: CGPoint, _ window: ChargeWindow) -> CGPath? {
         let path = CGMutablePath(), layout = shown.layout, right = layout.plot.maxX
         path.move(to: now)
-        switch shown.ahead {
+        switch ahead {
         case .unknown: return nil
         case .stays: path.addLine(to: CGPoint(x: right, y: now.y))
         case .empties(let end): path.addLine(to: CGPoint(x: max(now.x + 1, layout.x(window.share(of: end))), y: layout.plot.maxY))
         case .fills:
-            guard let bend = shown.ahead.bend(now: shown.now, charge: shown.charge ?? 0, in: window) else { return nil }
+            guard let bend = ahead.bend(now: shown.now, charge: shown.charge ?? 0, in: window) else { return nil }
             func point(_ point: LiveChartMath.Point2D) -> CGPoint { CGPoint(x: layout.x(point.x), y: layout.y(point.y)) }
             path.addCurve(to: point(bend.end), control1: point(bend.control1), control2: point(bend.control2))
             if path.currentPoint.x < right { path.addLine(to: CGPoint(x: right, y: path.currentPoint.y)) }
@@ -473,8 +493,8 @@ struct BatteryPicture: View {
     /// Nil until the first reading.
     let reading: BatteryReading?
     var stage = PictureStage.full(BatteryArt.destination)
-    /// The moment pointed at, which the whole panel shows.
-    @Binding var scrub: ScrubModel
+    /// The moment pointed at. Not observed: only the line and the times below the battery follow it.
+    let scrub: ChartScrub
     var cache: PictureCache = .shared
 
     static let chart = "charge"
@@ -576,16 +596,8 @@ struct BatteryPicture: View {
                 .lineLimit(1)
                 .place(layout.time(isAtTop: reading.timeIsAtTop), alignment: .trailing)
             }
-            axis(reading)
-            Color.clear.contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    switch phase {
-                    case .active(let point):
-                        let moment = reading.window.date(atShare: point.x / plot.width)
-                        scrub.point(at: moment.timeIntervalSince1970, on: Self.chart, points: reading.scrubPoints, longestGap: BatteryReading.longestGap)
-                    case .ended: scrub.leave(Self.chart)
-                    }
-                }
+            times(reading)
+            pointer(reading)
                 .place(plot)
         }
         .accessibilityElement(children: .ignore)
@@ -599,48 +611,59 @@ struct BatteryPicture: View {
         return "empty \(clock(end))"
     }
 
-    @ViewBuilder
-    private func axis(_ reading: BatteryReading) -> some View {
-        let layout = layout, plot = layout.plot, window = reading.window
-        let moment = scrub.moment.map { Date(timeIntervalSince1970: $0) }.flatMap { $0 >= window.start && $0 <= window.end ? $0 : nil }
-        let shown = moment.flatMap { moment in reading.charge(at: moment).map { (moment, $0) } }
-        let isAhead = moment.map { $0 > reading.now } ?? false
-        quiet(clock(window.start)).place(CGRect(x: 23, y: layout.axis, width: 80, height: 16), alignment: .leading)
-        // Pointing at the forecast names its time, which then has the place of the end.
-        if !isAhead {
-            if case .empties(let end) = reading.ahead {
-                // Never so far left that it meets the time beside it.
-                quiet("empty \(clock(end))")
-                    .place(CGRect(x: 21, y: layout.axis, width: min(plot.width, max(300, window.share(of: end) * plot.width + 26)), height: 16), alignment: .trailing)
-            } else {
-                quiet(clock(window.end)).place(CGRect(x: 289, y: layout.axis, width: 100, height: 16), alignment: .trailing)
-            }
+    /// The times below the battery. Pointing takes the one in the middle along.
+    private func times(_ reading: BatteryReading) -> some View {
+        let area = CGRect(x: 0, y: layout.axis, width: stage.size.width, height: 16)
+        return PointedText(
+            destination: BatteryArt.destination,
+            items: { moment in Self.times(reading, at: moment, layout: layout, clock: clock).map {
+                .init(text: $0.text, style: $0.style, isQuiet: $0.isQuiet, place: $0.place.offsetBy(dx: 0, dy: -area.minY), side: $0.side)
+            } }, scrub: scrub)
+            .place(area)
+    }
+
+    static func times(_ reading: BatteryReading, at moment: TimeInterval?, layout: BatteryLayout, clock: (Date) -> String) -> [PointedText.Item] {
+        let plot = layout.plot, window = reading.window
+        let moment = moment.map { Date(timeIntervalSince1970: $0) }.flatMap { $0 >= window.start && $0 <= window.end ? $0 : nil }
+        func quiet(_ text: String, _ x: CGFloat, _ width: CGFloat, _ side: PointedText.Item.Side) -> PointedText.Item {
+            .init(text: text, style: Cutaway.Typography.smallNumber, isQuiet: true, place: CGRect(x: x, y: layout.axis, width: width, height: 16), side: side)
         }
-        let share = window.share(of: moment ?? reading.now)
-        let middle = min(300, max(58, share * plot.width))
-        Text(label(reading, moment, shown?.1.percent)).cutaway(Cutaway.Typography.smallNumberStrong)
-            .foregroundStyle(colors.text).fixedSize()
-            .place(CGRect(x: 21 + middle - 100, y: layout.axis, width: 200, height: 16), alignment: .center)
-        if let (moment, charge) = shown {
-            ZStack(alignment: .topLeading) {
-                Rectangle().fill(colors.text).place(CGRect(x: window.share(of: moment) * plot.width - 0.625, y: 0, width: 1.25, height: plot.height))
-                ScrubDot(color: colors.text, edge: colors.solidCard, radius: 5)
-                    .position(x: window.share(of: moment) * plot.width, y: layout.y(charge.line) - plot.minY)
-            }
-            .frame(width: plot.width, height: plot.height, alignment: .topLeading)
+        let middle = min(300, max(58, window.share(of: moment ?? reading.now) * plot.width))
+        var items = [
+            quiet(clock(window.start), 23, 80, .left),
+            .init(
+                text: label(reading, moment, clock: clock), style: Cutaway.Typography.smallNumberStrong,
+                place: CGRect(x: 21 + middle - 100, y: layout.axis, width: 200, height: 16), side: .middle),
+        ]
+        // Pointing at the forecast names its time, which then has the place of the end.
+        guard moment.map({ $0 <= reading.now }) ?? true else { return items }
+        if case .empties(let end) = reading.ahead {
+            // Never so far left that it meets the time beside it.
+            items.append(quiet("empty \(clock(end))", 21, min(plot.width, max(300, window.share(of: end) * plot.width + 26)), .right))
+        } else {
+            items.append(quiet(clock(window.end), 289, 100, .right))
+        }
+        return items
+    }
+
+    private func pointer(_ reading: BatteryReading) -> some View {
+        let layout = layout, plot = layout.plot, window = reading.window
+        let scale = ChartPlot(
+            start: window.start.timeIntervalSince1970, end: window.end.timeIntervalSince1970, maximum: 100, rect: CGRect(origin: .zero, size: plot.size))
+        return ChartPointer(
+            chart: Self.chart, destination: BatteryArt.destination, size: plot.size, plot: scale, points: reading.scrubPoints,
+            longestGap: BatteryReading.longestGap, summary: "", spoken: { _ in "" }, lineStrength: 1,
+            dots: { moment in
+                reading.charge(at: Date(timeIntervalSince1970: moment)).map { [.init(y: layout.y($0.line) - plot.minY, ink: .text)] } ?? []
+            }, scrub: scrub)
             .clipShape(RoundedRectangle(cornerRadius: layout.plotRadius))
             .place(plot)
-        }
     }
 
-    private func label(_ reading: BatteryReading, _ moment: Date?, _ percent: Double?) -> String {
+    private static func label(_ reading: BatteryReading, _ moment: Date?, clock: (Date) -> String) -> String {
         guard let moment else { return reading.charge.map { "Now, \(Int($0.rounded()))%" } ?? "Now" }
-        guard let percent else { return "\(clock(moment)), not recorded" }
+        guard let percent = reading.charge(at: moment)?.percent else { return "\(clock(moment)), not recorded" }
         return "\(clock(moment)), \(moment > reading.now ? "about " : "")\(Int(percent.rounded()))%"
-    }
-
-    private func quiet(_ text: String) -> some View {
-        Text(text).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.secondTextOnLight).lineLimit(1).fixedSize()
     }
 }
 
@@ -648,7 +671,7 @@ struct BatteryPicture: View {
 /// digits are wider here than in Chrome. A clock with AM and PM gets the shorter line.
 private struct BatteryHeadline: View {
     let number: String?
-    let lines: (first: String, second: String?, short: String?)
+    let lines: (first: String, second: String?, short: [String])
     let colors: Cutaway.Colors
 
     var body: some View {
@@ -663,7 +686,7 @@ private struct BatteryHeadline: View {
             .offset(y: 6)
             ViewThatFits(in: .horizontal) {
                 both(lines.second)
-                if let short = lines.short { both(short) }
+                ForEach(lines.short, id: \.self) { both($0) }
                 both(nil)
             }
             .padding(.bottom, 3)
@@ -718,11 +741,14 @@ extension BatteryReading {
                 at: now, charges: charges([(7, 100), (8.5, 93), (10, 85), (11.5, 76), (12.6, 69), (13.3, 65), (13.6, 63), (14.1, 60), (time, 58)]),
                 verdict: .tooWeak, cpuWatts: 26.1, gpuWatts: 8.4)
         default:
+            let forecast = BatteryForecast(energyWattHours: 70.6, drawWatts: 14.2, chargePercent: 78, date: now)
+            let isWithout = name == "Without"
             return BatteryReading(
                 sample: PowerSample(hasBattery: true, charge: 78, state: .discharging, powerDrawWatts: 14.2), at: now,
                 charges: charges([(7, 62), (8.2, 80), (9.2, 96), (9.8, 100), (10.6, 100), (11.4, 95), (12.2, 91), (13, 88), (13.6, 84), (14.2, 80), (time, 78)]),
-                forecast: BatteryForecast(energyWattHours: 70.6, drawWatts: 14.2, chargePercent: 78, date: now),
-                cpuWatts: 6.3, gpuWatts: 4.6, unpluggedAt: BoardMoment.hour(10.6))
+                forecast: isWithout ? forecast?.removing(watts: 5.3) : forecast,
+                cpuWatts: 6.3, gpuWatts: 4.6, unpluggedAt: BoardMoment.hour(10.6), without: isWithout ? ["Xcode", "Safari"] : [],
+                original: isWithout ? forecast : nil)
         }
     }
 
@@ -760,6 +786,7 @@ extension GalleryPart {
             cases: [
                 batteryCase("board", .board(""), full), batteryCase("charging", .board("Charging"), full, "A-Battery-Charging"),
                 batteryCase("plugged", .board("Plugged"), full, "A-Battery-Plugged"), batteryCase("weak", .board("Weak"), full, "A-Battery-Weak"),
+                batteryCase("without", .board("Without"), full),
                 batteryCase("0", .level(0, .alone), full), batteryCase("50", .level(50, .alone), full), batteryCase("100", .level(100, .alone), full),
                 batteryCase("charging-0", .level(0, .charging), full), batteryCase("helping-50", .level(50, .helping), full),
                 batteryCase("hold-50", .level(50, .hold), full), batteryCase("hold-80", .level(80, .hold), full),
@@ -775,7 +802,7 @@ extension GalleryPart {
         return GalleryCase(
             name: name, board: board,
             picture: {
-                AnyView(BatteryPicture(reading: reading, stage: stage, scrub: .constant(ScrubModel()), cache: $0)
+                AnyView(BatteryPicture(reading: reading, stage: stage, scrub: ChartScrub(), cache: $0)
                     .environment(\.locale, Locale(identifier: "es_ES")).environment(\.timeZone, BoardMoment.zone).onPanelLight(stage, cache: $0))
             },
             ground: {

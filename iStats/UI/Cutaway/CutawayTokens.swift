@@ -325,3 +325,14 @@ struct CutawayPlaceholder: View {
         .background(colors.base)
     }
 }
+
+// MARK: - Battery panel (task 10.15)
+
+extension Cutaway.Typography {
+    /// The time that quitting an app buys, on its button (`part4.js`).
+    static let gain = Style(12, .semibold, tabular: true)
+    /// The watts of the charger and the health of the battery (`part4.js`).
+    static let batteryCardNumber = Style(34, .semibold, design: .rounded, tabular: true, tightness: 0.03)
+
+    static let ofBatteryPanel = [gain, batteryCardNumber]
+}

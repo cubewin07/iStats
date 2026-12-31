@@ -173,6 +173,11 @@ public final class MetricsCoordinator: ObservableObject {
         )
     }
 
+    /// Average watts of the graphics chip for each minute of the last hour.
+    public func gpuWattMinutes(at date: Date) -> [BucketPoint] {
+        store.gpuWattMinutes.buckets(duration: 62 * MinuteSeries.bucketSeconds, bucketWidth: MinuteSeries.bucketSeconds, referenceDate: date)
+    }
+
     /// One network interface's download (primary) and upload rates within `duration` seconds ending at `referenceDate`.
     public func timedInterfaceHistory(for name: String, duration: TimeInterval, referenceDate: Date = Date()) -> [DualChartPoint] {
         store.timedInterfaceHistory(for: name, duration: duration, referenceDate: referenceDate)

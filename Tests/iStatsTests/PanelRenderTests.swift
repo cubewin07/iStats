@@ -221,6 +221,11 @@ final class PanelRenderTests: XCTestCase {
             ("network-history", .category(.network), .history, false),
             ("fan", .category(.fan), .overview, false),
             ("power-charging", .category(.power), .overview, true),
+            ("power", .category(.power), .overview, false),
+            ("power-charger", .category(.power), .charger, true),
+            ("power-health", .category(.power), .health, false),
+            ("power-history", .category(.power), .history, false),
+            ("power-desktop", .category(.power), .overview, false),
             ("overview", .overview, .overview, false),
             ("memory", .category(.memory), .overview, false),
             ("gpu", .category(.gpu), .overview, false),
@@ -271,6 +276,14 @@ final class PanelRenderTests: XCTestCase {
                         adapterWatts: 96, amperageMilliAmps: 2_600
                     ), timestamp: Date())))
                 }
+                #if DEBUG
+                if isCutaway, entry.destination == .category(.power) {
+                    // Every watt differs, on battery, on a charger and without a battery.
+                    let watts = 14 + 3 * sin(step / 9), board: BatteryPanelTests.Board = entry.name == "power-desktop" ? .desktop : entry.isCharging ? .plugged : .battery
+                    latest.removeAll { $0.category == .power }
+                    latest.append(.power(Sample(value: BatteryPanelTests.sample(board, watts: watts), timestamp: Date())))
+                }
+                #endif
                 coordinator.handleReadings(latest)
                 if isCutaway {
                     #if DEBUG
@@ -279,9 +292,12 @@ final class PanelRenderTests: XCTestCase {
                     let busy = 1 + 0.4 * sin(Double(beat) / 3), now = Date()
                     let apps = CutawayAppTests.boardApps(at: now).map { app in
                         AppUsage(
-                            id: app.id, name: app.name, bundleID: app.bundleID, mainPID: app.mainPID, startDate: app.startDate, owner: app.owner,
+                            id: app.id, name: app.name, bundleID: app.bundleID,
+                            // Only an app with a path can be quit, and only one with watts buys time.
+                            appPath: entry.destination == .category(.power) ? app.appPath : nil, mainPID: app.mainPID, startDate: app.startDate, owner: app.owner,
                             parts: app.parts.map {
-                                .init(pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy, memoryBytes: $0.memoryBytes)
+                                .init(pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy, memoryBytes: $0.memoryBytes,
+                                      energyWatts: entry.destination == .category(.power) ? $0.energyWatts * busy : 0)
                             })
                     }
                     coordinator.recordAppsForTesting([(now, apps)], seconds: 2)
