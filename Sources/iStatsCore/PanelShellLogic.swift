@@ -101,6 +101,8 @@ public struct PanelQuickAction: Sendable, Equatable {
     public enum Target: Sendable, Equatable {
         case activityMonitor
         case systemSettings(String)
+        /// The path of a file or a drive.
+        case finder(String)
     }
 
     public let title: String
@@ -147,6 +149,11 @@ public struct PanelQuickAction: Sendable, Equatable {
         default:
             return PanelQuickAction(title: "Open Activity Monitor", systemImage: "waveform.path.ecg", target: .activityMonitor)
         }
+    }
+
+    /// For a drive that is nearly full.
+    public static func showInFinder(_ path: String) -> PanelQuickAction {
+        PanelQuickAction(title: "Show in Finder", systemImage: "folder", target: .finder(path))
     }
 
     /// Button on a warning (or worse) ribbon: always a real action for the category.

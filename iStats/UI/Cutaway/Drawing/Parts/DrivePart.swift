@@ -122,7 +122,7 @@ extension DriveReading {
         }
         let startup = sample.value.volumes.first { $0.mountPoint == "/" }
         self.init(
-            startup: startup.map(drive), externals: sample.value.volumes.filter { $0.mountPoint != "/" }.map(drive),
+            startup: startup.map(drive), externals: sample.value.volumes.filter { $0.mountPoint != "/" && !$0.isHidden }.map(drive),
             read: speed(\.bytesReadPerSec, \.readOpsPerSec), write: speed(\.bytesWrittenPerSec, \.writeOpsPerSec),
             sentence: startup.flatMap { volume in
                 let words = PanelSentences.disk(volume, health: sample.value.health)

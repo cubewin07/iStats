@@ -469,6 +469,8 @@ public struct InterfaceThroughput: Sendable, Equatable, Codable {
     public let totalBytesOut: UInt64
     public let ipv4Address: String?
     public let type: NetworkConnectionType
+    /// Whether something is at the other end, such as a cable. Nil if nobody asked.
+    public let isConnected: Bool?
 
     public init(
         interfaceName: String,
@@ -477,7 +479,8 @@ public struct InterfaceThroughput: Sendable, Equatable, Codable {
         totalBytesIn: UInt64,
         totalBytesOut: UInt64,
         ipv4Address: String? = nil,
-        type: NetworkConnectionType? = nil
+        type: NetworkConnectionType? = nil,
+        isConnected: Bool? = nil
     ) {
         self.interfaceName = interfaceName
         self.bytesInPerSec = bytesInPerSec
@@ -486,6 +489,7 @@ public struct InterfaceThroughput: Sendable, Equatable, Codable {
         self.totalBytesOut = totalBytesOut
         self.ipv4Address = ipv4Address
         self.type = type ?? NetworkConnectionType.infer(from: interfaceName)
+        self.isConnected = isConnected
     }
 }
 
@@ -502,6 +506,10 @@ public struct NetworkSample: Sendable, Equatable, Codable {
     public let wifiDetails: WiFiLinkTelemetry?
     /// Real-world connection status evaluated from OS path + active packet reachability probe.
     public let connectionHealth: NetworkConnectionHealth?
+    /// The latest check of the internet, with its time, for `ResponseLog`.
+    public let probe: NetworkProbeSnapshot?
+    /// Only known without a network. Nil otherwise.
+    public let isWiFiOff: Bool?
 
     public var totalBytesInPerSec: Double {
         interfaces.reduce(0.0) { $0 + $1.bytesInPerSec }
@@ -509,6 +517,11 @@ public struct NetworkSample: Sendable, Equatable, Codable {
 
     public var totalBytesOutPerSec: Double {
         interfaces.reduce(0.0) { $0 + $1.bytesOutPerSec }
+    }
+
+    /// The interface chosen in Settings, if this Mac still has it.
+    public func chosen(_ name: String?) -> InterfaceThroughput? {
+        name.flatMap { name in interfaces.first { $0.interfaceName == name } }
     }
 
     public var totalBytesIn: UInt64 {
@@ -527,7 +540,9 @@ public struct NetworkSample: Sendable, Equatable, Codable {
         gatewayIPv4: String? = nil,
         primaryDNS: String? = nil,
         wifiDetails: WiFiLinkTelemetry? = nil,
-        connectionHealth: NetworkConnectionHealth? = nil
+        connectionHealth: NetworkConnectionHealth? = nil,
+        probe: NetworkProbeSnapshot? = nil,
+        isWiFiOff: Bool? = nil
     ) {
         self.interfaces = interfaces
         self.primaryInterface = primaryInterface
@@ -537,6 +552,8 @@ public struct NetworkSample: Sendable, Equatable, Codable {
         self.primaryDNS = primaryDNS
         self.wifiDetails = wifiDetails
         self.connectionHealth = connectionHealth
+        self.probe = probe
+        self.isWiFiOff = isWiFiOff
     }
 }
 
@@ -550,14 +567,19 @@ public struct VolumeCapacity: Sendable, Equatable, Codable {
     public let free: UInt64
     /// The part of `used` that macOS can free by itself. Nil when unknown, or when no panel asks for it.
     public let purgeable: UInt64?
+    /// One of the system's own volumes, which Finder does not show. The startup drive is never hidden.
+    public let isHidden: Bool
 
-    public init(name: String, mountPoint: String, total: UInt64, used: UInt64, free: UInt64, purgeable: UInt64? = nil) {
+    public init(
+        name: String, mountPoint: String, total: UInt64, used: UInt64, free: UInt64, purgeable: UInt64? = nil, isHidden: Bool = false
+    ) {
         self.name = name
         self.mountPoint = mountPoint
         self.total = total
         self.used = used
         self.free = free
         self.purgeable = purgeable.map { min($0, used) }
+        self.isHidden = isHidden && mountPoint != "/"
     }
 
     /// Used space that macOS cannot free by itself. With `purgeable` and `free` it adds up to the total.
@@ -565,7 +587,7 @@ public struct VolumeCapacity: Sendable, Equatable, Codable {
 
     /// The same volume with purgeable space filled in.
     public func with(purgeable: UInt64?) -> VolumeCapacity {
-        VolumeCapacity(name: name, mountPoint: mountPoint, total: total, used: used, free: free, purgeable: purgeable)
+        VolumeCapacity(name: name, mountPoint: mountPoint, total: total, used: used, free: free, purgeable: purgeable, isHidden: isHidden)
     }
 }
 

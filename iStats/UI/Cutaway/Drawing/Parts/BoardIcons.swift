@@ -110,6 +110,9 @@ extension PartIcon {
         case .bell:
             return [.init(.path("M6 16.500h12l-1.500-2.500v-3.500a4.500 4.500 0 0 0-9 0V14zM10.300 19.500a2 2 0 0 0 3.400 0"))]
         case .menubar: return [.init(.rect(3, 5, 18, 14, 2)), .init(.path("M3 9h18M14 7h.01M17 7h.01"))]
+        case .eject: return [.init(.path("M12 5.500l6.500 7.500h-13zM5.500 17.500h13"))]
+        case .folder:
+            return [.init(.path("M3.500 7a1.500 1.500 0 0 1 1.500-1.500h4l2 2.500h8a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 17z"))]
         case .everythingElse: return [.init(.path("M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"))]
         }
     }

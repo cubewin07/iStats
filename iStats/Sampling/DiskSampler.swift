@@ -224,7 +224,8 @@ public struct HostDiskInfoProvider: DiskInfoProvider {
                     mountPoint: mountPoint,
                     total: totalBytes,
                     used: usedBytes,
-                    free: freeBytes
+                    free: freeBytes,
+                    isHidden: fs.f_flags & UInt32(MNT_DONTBROWSE) != 0
                 )
             )
         }

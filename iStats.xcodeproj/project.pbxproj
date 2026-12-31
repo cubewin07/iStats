@@ -79,6 +79,10 @@
 		10130000000000000000000E /* GPUNow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10130000000000000000000D /* GPUNow.swift */; };
 		101300000000000000000010 /* GPUDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10130000000000000000000F /* GPUDetails.swift */; };
 		10140000000000000000000C /* FanFeeds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10140000000000000000000B /* FanFeeds.swift */; };
+		10160000000000000000000B /* NetworkFeeds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10160000000000000000000A /* NetworkFeeds.swift */; };
+		10160000000000000000000D /* NetworkPanelCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10160000000000000000000C /* NetworkPanelCards.swift */; };
+		10160000000000000000000F /* DiskFeeds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10160000000000000000000E /* DiskFeeds.swift */; };
+		10160000000000000000001B /* DiskPanelCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10160000000000000000001A /* DiskPanelCards.swift */; };
 		10140000000000000000000A /* FanPanelCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101400000000000000000009 /* FanPanelCards.swift */; };
 		101400000000000000000008 /* TemperatureFeeds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101400000000000000000007 /* TemperatureFeeds.swift */; };
 		101400000000000000000006 /* TemperatureCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101400000000000000000005 /* TemperatureCards.swift */; };
@@ -154,6 +158,7 @@
 		1018000000000000000011B1 /* SettingsControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000011F1 /* SettingsControlTests.swift */; };
 		1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000012F1 /* CutawaySettingsTests.swift */; };
 		10140000000000000000000E /* CutawayHeatPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10140000000000000000000D /* CutawayHeatPanelTests.swift */; };
+		10160000000000000000001D /* NetworkDiskPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10160000000000000000001C /* NetworkDiskPanelTests.swift */; };
 		1010A0000000000000000008 /* CutawayChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000007 /* CutawayChartTests.swift */; };
 		10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */; };
 		10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DA7A0000000000000004F1 /* AppIconCacheTests.swift */; };
@@ -359,6 +364,10 @@
 		10130000000000000000000D /* GPUNow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/GPU/GPUNow.swift; sourceTree = "<group>"; };
 		10130000000000000000000F /* GPUDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/GPU/GPUDetails.swift; sourceTree = "<group>"; };
 		10140000000000000000000B /* FanFeeds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Fans/FanFeeds.swift; sourceTree = "<group>"; };
+		10160000000000000000000A /* NetworkFeeds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Network/NetworkFeeds.swift; sourceTree = "<group>"; };
+		10160000000000000000000C /* NetworkPanelCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Network/NetworkPanelCards.swift; sourceTree = "<group>"; };
+		10160000000000000000000E /* DiskFeeds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Disk/DiskFeeds.swift; sourceTree = "<group>"; };
+		10160000000000000000001A /* DiskPanelCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Disk/DiskPanelCards.swift; sourceTree = "<group>"; };
 		101400000000000000000009 /* FanPanelCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Fans/FanPanelCards.swift; sourceTree = "<group>"; };
 		101400000000000000000007 /* TemperatureFeeds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Temperature/TemperatureFeeds.swift; sourceTree = "<group>"; };
 		101400000000000000000005 /* TemperatureCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Panels/Temperature/TemperatureCards.swift; sourceTree = "<group>"; };
@@ -434,6 +443,7 @@
 		1018000000000000000011F1 /* SettingsControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsControlTests.swift; sourceTree = "<group>"; };
 		1018000000000000000012F1 /* CutawaySettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawaySettingsTests.swift; sourceTree = "<group>"; };
 		10140000000000000000000D /* CutawayHeatPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayHeatPanelTests.swift; sourceTree = "<group>"; };
+		10160000000000000000001C /* NetworkDiskPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkDiskPanelTests.swift; sourceTree = "<group>"; };
 		1010A0000000000000000007 /* CutawayChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayChartTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinatorLiveDataTests.swift; sourceTree = "<group>"; };
 		10DA7A0000000000000004F1 /* AppIconCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconCacheTests.swift; sourceTree = "<group>"; };
@@ -693,6 +703,10 @@
 				10130000000000000000000D /* GPUNow.swift */,
 				10130000000000000000000F /* GPUDetails.swift */,
 				10140000000000000000000B /* FanFeeds.swift */,
+				10160000000000000000000A /* NetworkFeeds.swift */,
+				10160000000000000000000C /* NetworkPanelCards.swift */,
+				10160000000000000000000E /* DiskFeeds.swift */,
+				10160000000000000000001A /* DiskPanelCards.swift */,
 				101400000000000000000009 /* FanPanelCards.swift */,
 				101400000000000000000007 /* TemperatureFeeds.swift */,
 				101400000000000000000005 /* TemperatureCards.swift */,
@@ -843,6 +857,7 @@
 				1018000000000000000011F1 /* SettingsControlTests.swift */,
 				1018000000000000000012F1 /* CutawaySettingsTests.swift */,
 				10140000000000000000000D /* CutawayHeatPanelTests.swift */,
+				10160000000000000000001C /* NetworkDiskPanelTests.swift */,
 				1010A0000000000000000007 /* CutawayChartTests.swift */,
 				10DA7A0000000000000005F1 /* CoordinatorLiveDataTests.swift */,
 				10DA7A0000000000000004F1 /* AppIconCacheTests.swift */,
@@ -1087,6 +1102,10 @@
 				10130000000000000000000E /* GPUNow.swift in Sources */,
 				101300000000000000000010 /* GPUDetails.swift in Sources */,
 				10140000000000000000000C /* FanFeeds.swift in Sources */,
+				10160000000000000000000B /* NetworkFeeds.swift in Sources */,
+				10160000000000000000000D /* NetworkPanelCards.swift in Sources */,
+				10160000000000000000000F /* DiskFeeds.swift in Sources */,
+				10160000000000000000001B /* DiskPanelCards.swift in Sources */,
 				10140000000000000000000A /* FanPanelCards.swift in Sources */,
 				101400000000000000000008 /* TemperatureFeeds.swift in Sources */,
 				101400000000000000000006 /* TemperatureCards.swift in Sources */,
@@ -1244,6 +1263,7 @@
 				1018000000000000000011B1 /* SettingsControlTests.swift in Sources */,
 				1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */,
 				10140000000000000000000E /* CutawayHeatPanelTests.swift in Sources */,
+				10160000000000000000001D /* NetworkDiskPanelTests.swift in Sources */,
 				1010A0000000000000000008 /* CutawayChartTests.swift in Sources */,
 				10DA7A0000000000000005F2 /* CoordinatorLiveDataTests.swift in Sources */,
 				10DA7A0000000000000004F2 /* AppIconCacheTests.swift in Sources */,

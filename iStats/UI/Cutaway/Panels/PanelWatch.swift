@@ -44,6 +44,8 @@ extension MetricsCoordinator {
     /// What a feed may follow. The first value is there already, so it is no change.
     var thermalChanges: AnyPublisher<Void, Never> { $latestThermal.dropFirst().map { _ in }.eraseToAnyPublisher() }
     var fanChanges: AnyPublisher<Void, Never> { $latestFan.dropFirst().map { _ in }.eraseToAnyPublisher() }
+    var networkChanges: AnyPublisher<Void, Never> { $latestNetwork.dropFirst().map { _ in }.eraseToAnyPublisher() }
+    var diskChanges: AnyPublisher<Void, Never> { $latestDisk.dropFirst().map { _ in }.eraseToAnyPublisher() }
     var appChanges: AnyPublisher<Void, Never> { $latestProcesses.dropFirst().map { _ in }.eraseToAnyPublisher() }
 }
 

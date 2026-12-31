@@ -25,7 +25,7 @@ final class CutawayRoutePartTests: XCTestCase {
 
     func testTheRouteFollowsTheConnection() {
         func route(_ health: NetworkConnectionHealth?, isWiFiOff: Bool? = nil) -> NetworkReading.Route {
-            NetworkReading(sample: Sample(value: NetworkSample(connectionHealth: health), timestamp: BoardMoment.now), history: [], isWiFiOff: isWiFiOff).route
+            NetworkReading(sample: Sample(value: NetworkSample(connectionHealth: health, isWiFiOff: isWiFiOff), timestamp: BoardMoment.now), history: []).route
         }
         XCTAssertEqual(route(NetworkConnectionHealth(status: .connected, reason: "", isPathSatisfied: true, latencyMs: 14)), .online(delayMs: 14))
         XCTAssertEqual(route(NetworkConnectionHealth(status: .disconnected, reason: "", isPathSatisfied: true)), .noInternet)
@@ -76,6 +76,8 @@ final class CutawayRoutePartTests: XCTestCase {
             (.battery, ["Power, 14.2 watts. What your Mac is using. The battery lasts until about 19:30.", "No charger, Unplugged 10:36",
                         "This Mac, 14.2 W in use", "14.2 W from the battery", "Battery, 78% charged, 4 h 58 m left, empty 19:30"]),
             (.network, ["Down, 12.4 MB/s", "Up, 1.8 MB/s", "Traffic over the last 5 minutes. Downloads reached 21.0 MB/s, uploads 4.2 MB/s",
+                        // The chart can be walked through with VoiceOver, as the other charts can.
+                        "now, down 12.4 MB/s, up 1.8 MB/s",
                         "This Mac", "Wi-Fi 88%", "Home-5G", "14 ms", "Internet"]),
             (.disk, ["334 GB free on the startup drive. Drive health is good. 62% of 994 GB is used.",
                      "Macintosh HD, 62% used, 334 GB free, 48 GB can be cleared by macOS", "Samsung T7, 91% used, 180 GB free, nearly full",
