@@ -88,7 +88,9 @@ struct NetworkNowReading: Equatable {
             case .notGood: .notGood
             case .notSeenYet, .unknown: .open
             }
-            return Use(name: name, words: verdict == .good ? good : PanelSentences.fitness(verdict), mark: mark)
+            // The network is there: "offline" would say something else than the lines above.
+            let isSilent = verdict == .notGood(.offline) && route == .noInternet
+            return Use(name: name, words: verdict == .good ? good : isSilent ? "no answer" : PanelSentences.fitness(verdict), mark: mark)
         }
         let loss = health.packetLossPercent
         let speed = Units.rateComponents(fastestDownload ?? 0, unit: unit, standard: standard)
