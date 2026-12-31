@@ -158,7 +158,7 @@ struct NetworkConnectionReading: Equatable {
         func rate(_ one: InterfaceThroughput) -> Double { one.bytesInPerSec + one.bytesOutPerSec }
         // By what they are and not by how fast they are, or they would change places every second.
         func rank(_ one: InterfaceThroughput) -> Int {
-            one.interfaceName == used ? 0 : one.ipv4Address != nil ? 1 : one.isConnected != false ? 2 : 3
+            one.interfaceName == used ? 0 : one.isConnected == false ? 3 : one.ipv4Address != nil ? 1 : 2
         }
         interfaces = net.interfaces.sorted {
             (rank($0), $0.interfaceName) < (rank($1), $1.interfaceName)
@@ -169,10 +169,20 @@ struct NetworkConnectionReading: Equatable {
             } else if rate(one) <= 0 {
                 value = "Idle"
             } else {
-                value = "↓ \(Units.formatCompactRate(one.bytesInPerSec, unit: unit, standard: standard))  ↑ \(Units.formatCompactRate(one.bytesOutPerSec, unit: unit, standard: standard))"
+                value = Self.rates(one.bytesInPerSec, one.bytesOutPerSec, unit: unit, standard: standard)
             }
             return Row(name: "\(Self.kind(of: one)), \(one.interfaceName)", value: value)
         }
+    }
+
+    /// "↓ 12.4  ↑ 1.8 MB/s": both in the unit of the faster one, or they could not be compared at a glance.
+    static func rates(_ down: Double, _ up: Double, unit: Units.NetworkUnit, standard: Units.ByteUnitStandard) -> String {
+        let top = max(down, up), scale = Units.rateComponents(top, unit: unit, standard: standard)
+        func text(_ rate: Double) -> String {
+            let value = scale.value * (top > 0 ? rate / top : 0)
+            return value > 0 && value < 0.05 ? "<0.1" : String(format: value >= 100 || value == 0 ? "%.0f" : "%.1f", value)
+        }
+        return "↓ \(text(down))  ↑ \(text(up)) \(scale.unit)"
     }
 
     static func kind(of one: InterfaceThroughput) -> String {

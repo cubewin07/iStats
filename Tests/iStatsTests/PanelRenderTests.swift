@@ -218,6 +218,7 @@ final class PanelRenderTests: XCTestCase {
             ("cpu-details", .category(.cpu), .detail, false),
             ("cpu-history", .category(.cpu), .history, false),
             ("network", .category(.network), .overview, false),
+            ("network-details", .category(.network), .detail, false),
             ("network-history", .category(.network), .history, false),
             ("fan", .category(.fan), .overview, false),
             ("fan-details", .category(.fan), .detail, false),
@@ -238,6 +239,10 @@ final class PanelRenderTests: XCTestCase {
             ("gpu-details", .category(.gpu), .detail, false),
             ("gpu-history", .category(.gpu), .history, false),
             ("disk", .category(.disk), .overview, false),
+            ("disk-apps", .category(.disk), .apps, false),
+            ("disk-volumes", .category(.disk), .detail, false),
+            ("disk-health", .category(.disk), .health, false),
+            ("disk-history", .category(.disk), .history, false),
             ("thermal", .category(.thermal), .overview, false),
             ("thermal-sensors", .category(.thermal), .detail, false),
             ("thermal-history", .category(.thermal), .history, false),
@@ -305,6 +310,16 @@ final class PanelRenderTests: XCTestCase {
                     latest.removeAll { $0.category == .power }
                     latest.append(.power(Sample(value: BatteryPanelTests.sample(board, watts: watts), timestamp: Date())))
                 }
+                if isCutaway, entry.destination == .category(.network) || entry.destination == .category(.disk) {
+                    // The whole five minutes the first time, and every reading differs.
+                    let now = Date(), wave = 1 + 0.3 * sin(step / 9), check = now.addingTimeInterval(-now.timeIntervalSince1970.truncatingRemainder(dividingBy: 5))
+                    if beat == 0 { for age in (1...300).reversed() { coordinator.handleReadings(NetworkDiskPanelTests.readings(age: Double(age), at: now)) } }
+                    latest.removeAll { $0.category == .network || $0.category == .disk }
+                    latest += [
+                        .network(Sample(value: NetworkDiskPanelTests.network(down: 12.4 * wave, up: 1.8 * wave, check: (14 * wave, check)), timestamp: now)),
+                        .disk(Sample(value: NetworkDiskPanelTests.disk(read: 84 * wave, write: 22 * wave), timestamp: now)),
+                    ]
+                }
                 #endif
                 coordinator.handleReadings(latest)
                 if isCutaway {
@@ -321,6 +336,7 @@ final class PanelRenderTests: XCTestCase {
                                 .init(
                                     pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy,
                                     memoryBytes: UInt64(Double($0.memoryBytes) * (1 + (busy - 1) / 8)),
+                                    diskReadBytesPerSec: $0.diskReadBytesPerSec * busy, diskWriteBytesPerSec: $0.diskWriteBytesPerSec * busy,
                                     energyWatts: $0.energyWatts * busy, gpuPercent: $0.gpuPercent * busy)
                             })
                     }

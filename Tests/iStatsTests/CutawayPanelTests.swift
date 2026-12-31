@@ -42,7 +42,9 @@ final class CutawayPanelTests: XCTestCase {
             case .none: return CutawayShellTests.ShellState.missing.driver(for: .category(.gpu))
             }
         }, Panel(destination: .category(.thermal)) { CutawayHeatPanelTests.driver($0, for: .category(.thermal)) },
-           Panel(destination: .category(.fan)) { CutawayHeatPanelTests.driver($0, for: .category(.fan)) }] + battery
+           Panel(destination: .category(.fan)) { CutawayHeatPanelTests.driver($0, for: .category(.fan)) },
+           Panel(destination: .category(.network)) { NetworkDiskPanelTests.driver($0, for: .category(.network)) },
+           Panel(destination: .category(.disk)) { NetworkDiskPanelTests.driver($0, for: .category(.disk)) }] + battery
 
         /// With and without a battery. Partial: no apps, no graphics, and a charger that says only how much arrives.
         static let battery = [Panel(destination: .category(.power)) { readings in

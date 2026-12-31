@@ -59,9 +59,10 @@ struct DiskUsers: Equatable {
         self.rows = rows
     }
 
-    /// "52", "1.1", "0": the heading names the unit.
+    /// "52", "9", "1.1", "0": the heading names the unit.
     static func text(_ bytesPerSec: Double, _ standard: Units.ByteUnitStandard) -> String {
-        AppText.value(bytesPerSec, of: .disk, standard: standard, width: .column).replacingOccurrences(of: " M", with: "")
+        let text = AppText.value(bytesPerSec, of: .disk, standard: standard, width: .column).replacingOccurrences(of: " M", with: "")
+        return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
     }
 }
 

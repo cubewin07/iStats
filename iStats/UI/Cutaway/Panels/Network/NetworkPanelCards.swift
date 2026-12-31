@@ -73,13 +73,12 @@ struct NetworkNow: View {
                             if reading.response.points.isEmpty { Capsule().fill(colors.track).frame(height: 2) }
                         }
                     Text(reading.sentence).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
-                        .fixedSize(horizontal: false, vertical: true).padding(.top, 3)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 2)
                 }
                 PanelCard(destination: Self.destination, title: "Good enough for") {
                     HStack(alignment: .top, spacing: 10) {
                         ForEach(reading.uses, id: \.name) { use($0, colors).frame(maxWidth: .infinity, alignment: .leading) }
                     }
-                    .padding(.top, 2)
                 }
                 PanelCard(destination: Self.destination) {
                     VStack(spacing: 0) {
