@@ -173,19 +173,37 @@ final class OverviewPanelTests: XCTestCase {
 
     // MARK: - The move
 
-    func testAPartGrowsIntoThePanelFromItsOwnPlace() {
-        let size = CGSize(width: 420, height: 788), part = PanelMove.Part(rect: CGRect(x: 20, y: 100, width: 105, height: 80), radius: 20)
-        for isFlipped in [false, true] {
-            let transform = CATransform3DGetAffineTransform(PanelMove.transform(into: part.rect, size: size, isFlipped: isFlipped))
-            let masks = PanelMove.masks(of: part, size: size, isFlipped: isFlipped)
-            // What shows of the small panel is the part itself.
-            var shown = masks.small.boundingBoxOfPath.applying(transform)
-            if !isFlipped { shown.origin.y = size.height - shown.maxY }
-            XCTAssertEqual(shown.minX, 20, accuracy: 0.01)
-            XCTAssertEqual(shown.minY, 100, accuracy: 0.01)
-            XCTAssertEqual(shown.width, 105, accuracy: 0.01)
-            XCTAssertEqual(shown.height, 80, accuracy: 0.01)
-            XCTAssertEqual(masks.large.boundingBoxOfPath, CGRect(origin: .zero, size: size))
+    /// On real layers, because a view and its parent may count from the top or from the bottom.
+    func testAPartGrowsIntoThePanelFromItsOwnPlace() throws {
+        final class TopDown: NSView { override var isFlipped: Bool { true } }
+        let frame = CGRect(x: 0, y: 0, width: 420, height: 788), part = PanelMove.Part(rect: CGRect(x: 20, y: 100, width: 105, height: 80), radius: 20)
+        for parent in [NSView(frame: frame), TopDown(frame: frame)] {
+            let views: [NSView] = [NSView(frame: frame), TopDown(frame: frame), NSHostingView(rootView: Color.red), KeptImageView()]
+            for view in views {
+                let window = NSWindow(contentRect: frame.offsetBy(dx: -9_000, dy: -9_000), styleMask: .borderless, backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                defer { window.contentView = nil; window.close() }
+                window.contentView = NSView(frame: frame)
+                window.contentView?.wantsLayer = true
+                view.frame = frame
+                window.contentView?.addSubview(parent)
+                parent.addSubview(view)
+                defer { view.removeFromSuperview() }
+                window.orderFrontRegardless()
+                PictureCostTests.pause(0.05)
+                let layer = try XCTUnwrap(view.layer), root = try XCTUnwrap(window.contentView?.layer)
+                layer.transform = PanelMove.transform(into: part.rect, size: frame.size, isParentFlipped: parent.isFlipped)
+                let masks = PanelMove.masks(of: part, size: frame.size, isFlipped: view.isFlipped)
+                // What shows of the small panel is the part itself.
+                var shown = layer.convert(masks.small.boundingBoxOfPath, to: root)
+                shown.origin.y = frame.height - shown.maxY
+                let what = "\(type(of: view)) in \(type(of: parent))"
+                XCTAssertEqual(shown.minX, 20, accuracy: 0.01, what)
+                XCTAssertEqual(shown.minY, 100, accuracy: 0.01, what)
+                XCTAssertEqual(shown.width, 105, accuracy: 0.01, what)
+                XCTAssertEqual(shown.height, 80, accuracy: 0.01, what)
+                XCTAssertEqual(masks.large.boundingBoxOfPath, frame)
+            }
         }
     }
 
@@ -312,6 +330,38 @@ final class OverviewPanelTests: XCTestCase {
             paused.coordinator.setSamplingPaused(true)
             try write("-Paused", paused)
             try write("-Paused-560", paused, height: 560)
+        }
+    }
+
+    /// Writes what is on screen in the middle of the move to the folder in `ISTATS_OVERVIEW_DIR`.
+    func testWritesTheMove() throws {
+        guard let folder = ProcessInfo.processInfo.environment["ISTATS_OVERVIEW_DIR"] else { throw XCTSkip("Set ISTATS_OVERVIEW_DIR to a folder") }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let driver = Self.board()
+        for (name, category) in [("into", MetricCategory.cpu), ("back", .disk)] {
+            let isBack = name == "back"
+            let host = NSHostingView(rootView: AnyView(CutawayShellTests.panel(isBack ? .category(category) : .overview, driver)))
+            let window = CutawayPanelTests.window(Color.clear), root = NSView(frame: CGRect(origin: .zero, size: PanelLightArt.size))
+            defer { window.contentView = nil; window.close() }
+            root.wantsLayer = true
+            window.contentView = root
+            host.frame = root.bounds
+            host.wantsLayer = true
+            root.addSubview(host)
+            PictureCostTests.pause(1)
+            let part = try XCTUnwrap(OverviewPanelPicture.part(category, panelHeight: 788, coordinator: driver.coordinator)), move = PanelMove(content: host)
+            XCTAssertTrue(move.begin(isBack ? .backTo(part) : .into(part)))
+            host.rootView = AnyView(CutawayShellTests.panel(isBack ? .overview : .category(category), driver))
+            for step in 1...4 {
+                PictureCostTests.pause(0.05)
+                guard let shown = root.layer?.presentation() else { continue }
+                let image = try XCTUnwrap(NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: 420, pixelsHigh: 788, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+                shown.render(in: try XCTUnwrap(NSGraphicsContext(bitmapImageRep: image)).cgContext)
+                try XCTUnwrap(image.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: folder).appendingPathComponent("move-\(name)-\(step).png"))
+            }
         }
     }
 

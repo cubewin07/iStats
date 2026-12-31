@@ -66,13 +66,13 @@ final class PanelMove {
             }
         }
         let isBack = if case .backTo = way { true } else { false }
-        let small = Self.transform(into: way.part.rect, size: bounds.size, isFlipped: layer.contentsAreFlipped() || moving.isFlipped)
+        let small = Self.transform(into: way.part.rect, size: bounds.size, isParentFlipped: parent.isFlipped)
         let move = Self.animation("transform", from: small, to: CATransform3DIdentity, isBack: isBack)
         layer.add(move, forKey: Self.key)
 
         let mask = CAShapeLayer()
         mask.frame = CGRect(origin: .zero, size: bounds.size)
-        let paths = Self.masks(of: way.part, size: bounds.size, isFlipped: layer.contentsAreFlipped() || moving.isFlipped)
+        let paths = Self.masks(of: way.part, size: bounds.size, isFlipped: moving.isFlipped)
         mask.path = paths.large
         mask.add(Self.animation("path", from: paths.small, to: paths.large, isBack: isBack), forKey: Self.key)
         layer.mask = mask
@@ -102,10 +102,11 @@ final class PanelMove {
 
     // MARK: - Geometry
 
-    /// The panel at the size of the part: as wide, with its own proportions.
-    static func transform(into part: CGRect, size: CGSize, isFlipped: Bool) -> CATransform3D {
+    /// The panel at the size of the part: as wide, with its own proportions. A layer is moved in the measures of its
+    /// parent, and masked in its own: each may count from the top or from the bottom.
+    static func transform(into part: CGRect, size: CGSize, isParentFlipped: Bool) -> CATransform3D {
         let scale = part.width / size.width
-        let y = isFlipped ? part.minY : size.height - part.minY - size.height * scale
+        let y = isParentFlipped ? part.minY : size.height - part.minY - size.height * scale
         return CATransform3DScale(CATransform3DMakeTranslation(part.minX, y, 0), scale, scale, 1)
     }
 
