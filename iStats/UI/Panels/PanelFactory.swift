@@ -45,7 +45,8 @@ public enum PanelFactory {
     public static func makePanelView(
         config: MenuBarItemConfig,
         coordinator: MetricsCoordinator = .shared,
-        preferences: PreferencesStore = .shared
+        preferences: PreferencesStore = .shared,
+        cutaway: Bool = Cutaway.isEnabled
     ) -> some View {
         let popConfig = config.resolvedPopoverConfig
         // Tab memory is per category; the per-item "remember last tab" option no longer exists.
@@ -58,7 +59,8 @@ public enum PanelFactory {
             rememberLastTab: true,
             focusSource: focusSource,
             coordinator: coordinator,
-            preferences: preferences
+            preferences: preferences,
+            cutaway: cutaway
         )
     }
 
@@ -75,8 +77,8 @@ public enum PanelFactory {
     ) -> some View {
         if cutaway {
             cutawayPanel(
-                .category(category), initialTab: initialTab, rememberLastTab: rememberLastTab, coordinator: coordinator,
-                preferences: preferences)
+                .category(category), initialTab: initialTab, rememberLastTab: rememberLastTab, focusSource: focusSource,
+                coordinator: coordinator, preferences: preferences)
         } else {
             instrumentPanel(
                 category: category,
@@ -89,9 +91,9 @@ public enum PanelFactory {
         }
     }
 
-    /// Pictures and cards arrive with tasks 10.10 to 10.21. Until then a panel shows its light and its frame.
+    /// - Parameter focusSource: The part that a menu bar item shows. Only the Temperature picture has parts by that name.
     private static func cutawayPanel(
-        _ destination: PanelDestination, initialTab: PopoverTab, rememberLastTab: Bool, coordinator: MetricsCoordinator,
+        _ destination: PanelDestination, initialTab: PopoverTab, rememberLastTab: Bool, focusSource: MetricSource? = nil, coordinator: MetricsCoordinator,
         preferences: PreferencesStore
     ) -> some View {
         CutawayPanel(
@@ -103,7 +105,9 @@ public enum PanelFactory {
             if destination == .category(.memory) { MemoryPanelPicture(stage: stage, coordinator: coordinator) }
             if destination == .category(.gpu) { GPUPanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }
             if destination == .category(.power) { BatteryPanelPicture(stage: stage, coordinator: coordinator) }
-            if destination == .category(.thermal) { TemperaturePanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }
+            if destination == .category(.thermal) {
+                TemperaturePanelPicture(stage: stage, focus: focusSource, coordinator: coordinator, preferences: preferences)
+            }
             if destination == .category(.fan) { FanPanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }
             if destination == .category(.network) { NetworkPanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }
             if destination == .category(.disk) { DrivePanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }

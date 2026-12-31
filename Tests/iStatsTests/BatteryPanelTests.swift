@@ -18,7 +18,9 @@ final class BatteryPanelTests: XCTestCase {
     }
 
     /// One reading. `charger` as on the boards, unless `isBare` leaves out what a charger may not say.
-    static func sample(_ board: Board, charge: Double? = nil, watts: Double? = nil, isBare: Bool = false) -> PowerSample {
+    static func sample(
+        _ board: Board, charge: Double? = nil, watts: Double? = nil, isBare: Bool = false, charger other: ((ChargerReading) -> ChargerReading)? = nil
+    ) -> PowerSample {
         if board == .desktop { return PowerSample(hasBattery: false, powerDrawWatts: watts ?? 12.6, systemWatts: watts ?? 12.6) }
         typealias Offer = ChargerReading.Offer
         let offers = [Offer(volts: 5, amps: 3), Offer(volts: 9, amps: 3), Offer(volts: 15, amps: 3), Offer(volts: 20, amps: 3.5)]
@@ -42,13 +44,18 @@ final class BatteryPanelTests: XCTestCase {
         return PowerSample(
             hasBattery: true, charge: charge ?? reading.charge, state: reading.state, cycleCount: 187, condition: "Normal", designCapacity: 8660,
             currentMaxCapacity: 7884, powerDrawWatts: reading.watts, voltageVolts: 11.54, amperageMilliAmps: reading.milliamps, designCycleCount: 1000,
-            accessories: isBare ? [] : [.init(name: "Magic Mouse", percent: 64), .init(name: "Magic Keyboard", percent: 88)], charger: reading.charger)
+            accessories: isBare ? [] : [.init(name: "Magic Mouse", percent: 64), .init(name: "Magic Keyboard", percent: 88)],
+            charger: reading.charger.map { other?($0) ?? $0 })
     }
 
     /// The day of a board up to 14:32, read once a minute.
     static func board(
-        _ board: Board, at now: Date = BoardMoment.now, firstHour: Double? = nil, isPartial: Bool = false, hasApps: Bool = true
+        _ board: Board, at now: Date = BoardMoment.now, firstHour: Double? = nil, isPartial: Bool = false, hasApps: Bool = true,
+        charger other: ((ChargerReading) -> ChargerReading)? = nil
     ) -> InstrumentGalleryTelemetryDriver {
+        func sample(_ board: Board, charge: Double? = nil, watts: Double? = nil, isBare: Bool = false) -> PowerSample {
+            Self.sample(board, charge: charge, watts: watts, isBare: isBare, charger: other)
+        }
         // Readings for the bottom bar, too old for this panel.
         let driver = InstrumentGalleryTelemetryDriver(referenceDate: now.addingTimeInterval(-40 * 3600), seedSampleCount: 20)
         let coordinator = driver.coordinator

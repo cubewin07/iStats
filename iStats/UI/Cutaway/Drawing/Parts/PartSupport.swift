@@ -14,7 +14,8 @@ struct PictureLiveLayer<Reading: Hashable>: NSViewRepresentable {
 
     func updateNSView(_ view: PictureLiveView, context: Context) {
         let isDark = context.environment.colorScheme == .dark
-        view.show(.init(reading: AnyHashable(reading), area: area, isDark: isDark, scale: context.environment.displayScale)) { painter in
+        view.show(.init(reading: AnyHashable(reading), area: area, isDark: isDark, scale: context.environment.displayScale,
+                        needs: context.environment.surfaceNeeds)) { painter in
             painter.context.translateBy(x: -area.minX, y: -area.minY)
             draw(reading, painter)
         }
@@ -28,6 +29,7 @@ final class PictureLiveView: NSView {
         let area: CGRect
         let isDark: Bool
         let scale: CGFloat
+        var needs = SurfaceNeeds()
     }
 
     private var shown: Shown?
@@ -51,7 +53,7 @@ final class PictureLiveView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.contentsScale = next.scale
-        layer?.contents = Painter.image(size: next.area.size, scale: next.scale, isDark: next.isDark, isOpaque: false, draw: draw)
+        layer?.contents = Painter.image(size: next.area.size, scale: next.scale, isDark: next.isDark, isOpaque: false, needs: next.needs, draw: draw)
         CATransaction.commit()
     }
 }
@@ -240,3 +242,19 @@ enum BoardMoment {
     }
 }
 #endif
+
+extension Sequence {
+    /// The parts of a Mac in the order of the eye: row by row from the top, each from the left. VoiceOver reads them in the order
+    /// in which SwiftUI gets them.
+    func inReadingOrder(_ rect: (Element) -> CGRect) -> [Element] {
+        var rows: [[Element]] = [], top = -CGFloat.infinity
+        for part in sorted(by: { (rect($0).minY, rect($0).minX) < (rect($1).minY, rect($1).minX) }) {
+            // Parts beside each other seldom begin at exactly the same height.
+            if rect(part).minY - top <= 16 { rows[rows.count - 1].append(part) } else {
+                rows.append([part])
+                top = rect(part).minY
+            }
+        }
+        return rows.flatMap { $0.sorted { rect($0).minX < rect($1).minX } }
+    }
+}

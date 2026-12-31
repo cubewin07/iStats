@@ -24,6 +24,40 @@ struct CardGround: View {
     }
 }
 
+/// A thin line between rows. Increase Contrast makes it solid.
+struct Hairline: View {
+    let colors: Cutaway.Colors
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View { (contrast == .increased ? colors.secondTextOnCard : colors.hairline).frame(height: 1) }
+}
+
+/// Something that steps back: a control that does nothing now, or an app that has quit. With Increase Contrast no text is
+/// translucent, so it keeps its full strength, and controls are told apart by their outline (`WorkingOutline`).
+private struct SteppedBack: ViewModifier {
+    let isBack: Bool
+    let strength: Double
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View { content.opacity(isBack && contrast != .increased ? strength : 1) }
+}
+
+/// With Increase Contrast a control that works has an outline, and one that does nothing now has none.
+private struct WorkingOutline: ViewModifier {
+    let color: Color
+    let works: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.overlay { if contrast == .increased, works { Capsule(style: .circular).strokeBorder(color, lineWidth: 1) } }
+    }
+}
+
+extension View {
+    func steppedBack(_ isBack: Bool, to strength: Double = 0.45) -> some View { modifier(SteppedBack(isBack: isBack, strength: strength)) }
+    func workingOutline(_ color: Color, works: Bool) -> some View { modifier(WorkingOutline(color: color, works: works)) }
+}
+
 /// Selected segments and other raised shapes: a fill with the lit edge, and no shadow.
 struct LitShape<Outline: InsettableShape>: View {
     let outline: Outline
@@ -61,6 +95,8 @@ final class CardImage {
         let height: CGFloat?
         let isDark: Bool
         let scale: CGFloat
+        /// Reduce Transparency. The edge of Increase Contrast is drawn by `CardGround`.
+        var isSolid = false
     }
 
     private struct Weak { weak var image: CardImage? }
@@ -91,7 +127,7 @@ final class CardImage {
     }
 
     static func draw(_ key: Key, size: CGSize) -> CGImage? {
-        Painter.image(size: size, scale: key.scale, isDark: key.isDark, isOpaque: false) {
+        Painter.image(size: size, scale: key.scale, isDark: key.isDark, isOpaque: false, needs: SurfaceNeeds(isSolid: key.isSolid)) {
             $0.card(CGRect(origin: .zero, size: size).insetBy(dx: margin, dy: margin), radius: key.radius, of: key.destination)
         }
     }
@@ -103,11 +139,12 @@ private struct StretchedCard: NSViewRepresentable {
 
     func makeNSView(context: Context) -> CardView { CardView() }
     func updateNSView(_ view: CardView, context: Context) {
-        view.show(destination, radius: radius, isDark: context.environment.colorScheme == .dark, scale: context.environment.displayScale)
+        view.show(destination, radius: radius, isDark: context.environment.colorScheme == .dark, scale: context.environment.displayScale,
+                  isSolid: context.environment.surfaceNeeds.isSolid)
     }
 
     final class CardView: NSView {
-        private var wanted: (destination: PanelDestination, radius: CGFloat, isDark: Bool, scale: CGFloat)?
+        private var wanted: (destination: PanelDestination, radius: CGFloat, isDark: Bool, scale: CGFloat, isSolid: Bool)?
         private var key: CardImage.Key?
         private var kept: CardImage?
 
@@ -124,8 +161,8 @@ private struct StretchedCard: NSViewRepresentable {
 
         override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); refresh() }
 
-        func show(_ destination: PanelDestination, radius: CGFloat, isDark: Bool, scale: CGFloat) {
-            wanted = (destination, radius, isDark, scale)
+        func show(_ destination: PanelDestination, radius: CGFloat, isDark: Bool, scale: CGFloat, isSolid: Bool) {
+            wanted = (destination, radius, isDark, scale, isSolid)
             refresh()
         }
 
@@ -134,7 +171,7 @@ private struct StretchedCard: NSViewRepresentable {
             guard let wanted, height > 0 else { return }
             let next = CardImage.Key(
                 destination: wanted.destination, radius: wanted.radius, height: CardImage.fixedHeight(height), isDark: wanted.isDark,
-                scale: wanted.scale)
+                scale: wanted.scale, isSolid: wanted.isSolid)
             guard next != key else { return }
             key = next
             let card = CardImage.image(next)

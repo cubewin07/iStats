@@ -53,6 +53,7 @@ struct Lanes: View {
     let formatActivity: (Double) -> String
     var select: ((String) -> Void)?
     @State private var ownScrub = ChartScrub()
+    @Environment(\.colorSchemeContrast) private var contrast
     var scrub: ChartScrub?
     @Environment(\.isChartPaused) private var isPaused
 
@@ -119,7 +120,7 @@ struct Lanes: View {
         }
         .background(alignment: .topLeading) {
             if let riseMinute, minutes.indices.contains(riseMinute) {
-                Rectangle().fill(colors.text.opacity(0.2)).frame(width: 1)
+                Rectangle().fill(contrast == .increased ? colors.text : colors.text.opacity(0.2)).frame(width: 1)
                     .padding(EdgeInsets(top: 4, leading: 0, bottom: 20, trailing: 0))
                     .offset(x: (Self.labels + shown.plot.x(minutes[riseMinute].timeIntervalSince1970)).rounded())
                     .accessibilityHidden(true)

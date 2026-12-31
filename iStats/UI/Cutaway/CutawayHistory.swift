@@ -131,6 +131,9 @@ struct HistoryCard: View {
     @State private var scrub: ChartScrub
     @State private var pin = HistoryPin.now
     @State private var hidden: Set<Int> = []
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var showsSigns
+    private var isStrong: Bool { contrast == .increased }
 
     static let width: CGFloat = 368
     static let height: CGFloat = 213
@@ -211,7 +214,7 @@ struct HistoryCard: View {
                             .accessibilityHidden(true)
                         HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: plots[index].rect.size, lineWidth: 2)
                             .opacity(hidden.contains(index) ? 0.12 : 1)
-                            .overlay(alignment: .bottom) { Rectangle().fill(Cutaway.colors(for: destination).hairline).frame(height: 1) }
+                            .overlay(alignment: .bottom) { Hairline(colors: Cutaway.colors(for: destination)) }
                     }
                 }
             }
@@ -224,14 +227,14 @@ struct HistoryCard: View {
             let size = CGSize(width: Self.width, height: Self.height), isMirrored = reading.layout == .mirrored
             let curve = reading.curve(0)
             ZStack(alignment: .topLeading) {
-                if isMirrored { Rectangle().fill(text.opacity(0.3)).frame(height: 1).offset(y: Self.height / 2 - 0.5) }
+                if isMirrored { Rectangle().fill(isStrong ? text : text.opacity(0.3)).frame(height: 1).offset(y: Self.height / 2 - 0.5) }
                 Path { path in
                     for share in isMirrored ? [0.25, 0.75] : [73.0 / 220, 146.0 / 220] {
                         path.move(to: CGPoint(x: 0, y: Self.height * share))
                         path.addLine(to: CGPoint(x: Self.width, y: Self.height * share))
                     }
                 }
-                .stroke(text.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1, 5]))
+                .stroke(isStrong ? text : text.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1, 5]))
                 ForEach(reading.channels.indices, id: \.self) { index in
                     HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: size, lineWidth: 1.75)
                         .opacity(hidden.contains(index) ? 0.12 : 1)
@@ -286,7 +289,12 @@ struct HistoryCard: View {
         let colors = Cutaway.colors(for: destination)
         return Button { hidden.formSymmetricDifference([index]) } label: {
             HStack(spacing: 5) {
-                ChartInkDot(ink: channel.ink, destination: destination)
+                if showsSigns, index == 1 {
+                    // The dashes of its line.
+                    HStack(spacing: 2) {
+                        ForEach(0..<3, id: \.self) { _ in Capsule().fill(colors.text).frame(width: 4, height: 2.5) }
+                    }
+                } else { ChartInkDot(ink: channel.ink, destination: destination) }
                 Text(channel.name).cutaway(Cutaway.Typography.smallNumberMedium).foregroundStyle(colors.text).lineLimit(1).fixedSize()
             }
             .padding(.horizontal, 9).frame(height: 24)
@@ -346,6 +354,7 @@ private struct HistoryLine: View {
     let size: CGSize
     let lineWidth: CGFloat
     @Environment(\.isChartPaused) private var isPaused
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var showsSigns
 
     struct Shown: Hashable {
         let destination: PanelDestination
@@ -354,16 +363,19 @@ private struct HistoryLine: View {
         let plot: ChartPlot
         let lineWidth: CGFloat
         let isPaused: Bool
+        /// Two lines in one chart must not be told apart by their colour alone.
+        let isDashed: Bool
     }
 
     var body: some View {
         ChartImage(
-            reading: Shown(destination: destination, reading: reading, index: index, plot: plot, lineWidth: lineWidth, isPaused: isPaused), size: size
+            reading: Shown(destination: destination, reading: reading, index: index, plot: plot, lineWidth: lineWidth, isPaused: isPaused,
+                isDashed: showsSigns && index == 1), size: size
         ) { shown, painter in
+            let color = shown.reading.channels[shown.index].ink.color(for: shown.destination, dark: painter.isDark, isPaused: shown.isPaused)
             painter.chart(
-                shown.reading.curve(shown.index), shown.plot,
-                color: shown.reading.channels[shown.index].ink.color(for: shown.destination, dark: painter.isDark, isPaused: shown.isPaused),
-                width: shown.lineWidth, fill: 0.34, bottom: 0.03)
+                shown.reading.curve(shown.index), shown.plot, color: color, width: shown.lineWidth, fill: 0.34, bottom: 0.03,
+                stroke: shown.isDashed ? { painter.stroke($0, color, width: shown.lineWidth + 0.5, dash: [5, 5], cap: .round) } : nil)
         }
     }
 }

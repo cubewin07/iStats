@@ -97,7 +97,14 @@ struct OverviewSentence: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(sentence.text)
             .accessibilityAddTraits(sentence.category == nil ? .isStaticText : .isLink)
-            .accessibilityAction { open() }
+            .modifier(OpensForVoiceOver(isOn: sentence.category != nil, open: open))
+    }
+
+    /// Anything with an action is read as a button, also a sentence that leads nowhere.
+    private struct OpensForVoiceOver: ViewModifier {
+        let isOn: Bool
+        let open: () -> Void
+        func body(content: Content) -> some View { if isOn { content.accessibilityAction { open() } } else { content } }
     }
 
     private func open() {
@@ -225,7 +232,7 @@ private struct OverviewAppRow: View, Equatable {
             }
             .foregroundStyle(colors.text)
             .lineLimit(1)
-            .opacity(row.isGone ? 0.5 : 1)
+            .steppedBack(row.isGone, to: 0.5)
             .padding(.horizontal, 6)
             .frame(height: Cutaway.OverviewTable.row)
             .background(RoundedRectangle(cornerRadius: 9, style: .circular).fill(isPointedAt || isSelected ? colors.track : .clear))

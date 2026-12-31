@@ -65,6 +65,12 @@ struct FanLayout: Hashable {
         let y = zone == .quiet ? quiet : zone == .audible ? heard : loudest
         return CGRect(x: 22, y: y, width: 376, height: 16)
     }
+    /// Whether the white disc of the marker lies on the name of a zone.
+    func isCovered(_ zone: FanNoiseZone, by marker: CGPoint?) -> Bool {
+        guard let marker else { return false }
+        let row = self.zone(zone), name = CGRect(x: row.minX, y: row.minY + 3, width: Cutaway.Typography.smallMedium.width(of: zone.title), height: 10)
+        return name.insetBy(dx: -9.5, dy: -9.5).contains(marker)
+    }
     var axis: CGRect { CGRect(x: 0, y: height - 56, width: 420, height: 16) }
     var words: CGRect { CGRect(x: 22, y: height - 31, width: 376, height: 24) }
     /// Where pointing counts, with a little room around the plot.
@@ -382,9 +388,10 @@ struct FanPicture: View {
                     if let line = FanLine(reading, layout, isPaused: isPaused) {
                         PictureLiveLayer(reading: line, area: layout.live, draw: FanLine.draw).place(layout.live).accessibilityHidden(true)
                     }
-                    zones(layout, reading)
                     if !layout.isCompact { axis(layout) }
                     FanMarkerLayer(reading: reading, layout: layout, isPaused: isPaused, pointer: pointer).place(layout.live).accessibilityHidden(true)
+                    // Over the soft ring of the marker, which reaches the names on a low screen.
+                    zones(layout, reading)
                     if let reading { line(reading, isPaused: isPaused).place(layout.words) }
                     if let reading { surface(reading, layout, isPaused: isPaused) }
                 }
@@ -410,6 +417,8 @@ struct FanPicture: View {
         ForEach([FanNoiseZone.loud, .audible, .quiet], id: \.self) { zone in
             HStack(spacing: 0) {
                 Text(zone.title).cutaway(Cutaway.Typography.smallMedium).foregroundStyle(colors.secondTextOnLight)
+                    // Fast fans on a cool Mac: the disc lies on the name, and the line below the picture says the zone.
+                    .opacity(layout.isCovered(zone, by: reading?.marker(layout)) ? 0 : 1)
                 Spacer(minLength: 0)
                 // Without a reading nobody knows what these fans can do.
                 if let limit = reading.flatMap({ zone == .quiet ? $0.plot.audible : zone == .audible ? $0.plot.loud : nil }) {

@@ -169,6 +169,9 @@
 		101500000000000000000102 /* BatteryPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101500000000000000000101 /* BatteryPanelTests.swift */; };
 		1018000000000000000011B1 /* SettingsControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000011F1 /* SettingsControlTests.swift */; };
 		1020000000000000000011B1 /* CutawayAlertsPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1020000000000000000011F1 /* CutawayAlertsPageTests.swift */; };
+		102100000000000000001101 /* CutawayMacs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002101 /* CutawayMacs.swift */; };
+		102100000000000000001102 /* CutawayMatrixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002102 /* CutawayMatrixTests.swift */; };
+		102100000000000000001103 /* CutawayAccessibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002103 /* CutawayAccessibilityTests.swift */; };
 		1019000000000000000011B1 /* CutawayWidgetPagesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */; };
 		1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000012F1 /* CutawaySettingsTests.swift */; };
 		10140000000000000000000E /* CutawayHeatPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10140000000000000000000D /* CutawayHeatPanelTests.swift */; };
@@ -469,6 +472,9 @@
 		101500000000000000000101 /* BatteryPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryPanelTests.swift; sourceTree = "<group>"; };
 		1018000000000000000011F1 /* SettingsControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsControlTests.swift; sourceTree = "<group>"; };
 		1020000000000000000011F1 /* CutawayAlertsPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayAlertsPageTests.swift; sourceTree = "<group>"; };
+		102100000000000000002101 /* CutawayMacs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CutawayMacs.swift; path = Fixtures/CutawayMacs.swift; sourceTree = "<group>"; };
+		102100000000000000002102 /* CutawayMatrixTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CutawayMatrixTests.swift; path = CutawayMatrixTests.swift; sourceTree = "<group>"; };
+		102100000000000000002103 /* CutawayAccessibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CutawayAccessibilityTests.swift; path = CutawayAccessibilityTests.swift; sourceTree = "<group>"; };
 		1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayWidgetPagesTests.swift; sourceTree = "<group>"; };
 		1018000000000000000012F1 /* CutawaySettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawaySettingsTests.swift; sourceTree = "<group>"; };
 		10140000000000000000000D /* CutawayHeatPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayHeatPanelTests.swift; sourceTree = "<group>"; };
@@ -898,6 +904,9 @@
 				101500000000000000000101 /* BatteryPanelTests.swift */,
 				1018000000000000000011F1 /* SettingsControlTests.swift */,
 				1020000000000000000011F1 /* CutawayAlertsPageTests.swift */,
+				102100000000000000002101 /* CutawayMacs.swift */,
+				102100000000000000002102 /* CutawayMatrixTests.swift */,
+				102100000000000000002103 /* CutawayAccessibilityTests.swift */,
 				1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */,
 				1018000000000000000012F1 /* CutawaySettingsTests.swift */,
 				10140000000000000000000D /* CutawayHeatPanelTests.swift */,
@@ -1319,6 +1328,9 @@
 				101500000000000000000102 /* BatteryPanelTests.swift in Sources */,
 				1018000000000000000011B1 /* SettingsControlTests.swift in Sources */,
 				1020000000000000000011B1 /* CutawayAlertsPageTests.swift in Sources */,
+				102100000000000000001101 /* CutawayMacs.swift in Sources */,
+				102100000000000000001102 /* CutawayMatrixTests.swift in Sources */,
+				102100000000000000001103 /* CutawayAccessibilityTests.swift in Sources */,
 				1019000000000000000011B1 /* CutawayWidgetPagesTests.swift in Sources */,
 				1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */,
 				10140000000000000000000E /* CutawayHeatPanelTests.swift in Sources */,

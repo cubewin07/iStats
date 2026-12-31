@@ -187,11 +187,12 @@ private struct QuitRow: View {
                 Text(gain).cutaway(Cutaway.Typography.gain).foregroundStyle(isSelected ? colors.selectedItemText : colors.text)
                     .lineLimit(1).fixedSize().frame(width: 82, height: 28)
                     .background(Capsule(style: .circular).fill(isSelected ? colors.selectedItem : colors.track))
+                    .workingOutline(colors.text, works: canSelect)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .disabled(!canSelect)
-            .opacity(canSelect ? 1 : 0.5)
+            .steppedBack(!canSelect, to: 0.5)
             .padding(.leading, 12)
             .help(canSelect ? help : "Together these apps are nearly all your Mac uses, so there is no honest forecast.")
             .accessibilityLabel("Without \(row.app.name), about \(gain.dropFirst()) longer")

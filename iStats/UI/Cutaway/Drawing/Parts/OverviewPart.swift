@@ -505,19 +505,21 @@ struct OverviewPicture: View {
     var body: some View {
         let content = OverviewContent(
             reading: reading, places: OverviewPlaces(family, hasBattery: hasBattery, fanCount: fanCount, stage: stage), moment: stage.moment, clock: clock)
+        let items = content.items.inReadingOrder(\.pane.rect)
         LayeredPicture(art: content.art, size: stage.size, ground: Cutaway.colors(for: OverviewArt.destination).base, cache: cache) {
             ZStack(alignment: .topLeading) {
                 if stage.showsDrawing {
-                    ForEach(Array(content.items.enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         OverviewPartButton(item: item) { openFrom(item.category, .init(rect: item.pane.rect, radius: item.pane.radius)) }
                             .equatable()
                             .place(item.pane.rect)
-                            .accessibilitySortPriority(Double(content.items.count - index))
+                            .accessibilitySortPriority(Double(items.count - index))
                     }
                 }
             }
             .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
             .accessibilityElement(children: .contain)
+            .accessibilityLabel("Parts of your Mac")
         }
     }
 

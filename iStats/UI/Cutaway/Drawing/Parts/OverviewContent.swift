@@ -277,7 +277,9 @@ private struct Words {
                 // Two lines in a narrow part.
                 let isNarrow = Style.openedNote.width(of: "No reading") > pane.width - 16
                 let lines = isNarrow ? ["No", "reading"] : ["No reading"], height = 13 * CGFloat(lines.count)
-                add("number", "—", number("—", 22), y: pane.height - 33.2 - height, height: 24.2)
+                // Between the name and the lines below, which leave little room in a narrow and low part.
+                let y = pane.height - 33.2 - height
+                if y >= top + 12 { add("number", "—", number("—", 22), y: y, height: 24.2) }
                 for (index, line) in lines.enumerated() {
                     add(line, line, Style.openedNote, y: pane.height - 9 - height + 13 * CGFloat(index), height: 13, right: 5)
                 }

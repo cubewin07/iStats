@@ -318,7 +318,7 @@ struct AppCard: View {
         let groups = AppPartGroup.groups(of: app, by: reading)
         // One line that says "1 more" would take as much room as the process itself.
         let isFolded = !showsAllParts && groups.count > Self.foldedParts + 1
-        Rectangle().fill(colors.hairline).frame(height: 1).padding(.top, 8)
+        Hairline(colors: colors).padding(.top, 8)
         HStack {
             Text("What it is made of").cutaway(Cutaway.Typography.cardTitle).accessibilityAddTraits(.isHeader)
             Spacer()
@@ -395,7 +395,7 @@ struct AppCard: View {
                     switch offer.button {
                     case .quit?:
                         pill("Quit", colors.button, colors.buttonText, inset: 19) { model.quit() }
-                            .disabled(offer.isWaiting).opacity(offer.isWaiting ? 0.45 : 1)
+                            .disabled(offer.isWaiting).steppedBack(offer.isWaiting)
                             .help(content.canForceQuit ? "Hold Option to force quit" : "Asks \(shown.name) to quit")
                             .accessibilityLabel("Quit \(shown.name)")
                     case .forceQuit?:

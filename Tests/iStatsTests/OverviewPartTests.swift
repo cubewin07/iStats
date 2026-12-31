@@ -95,11 +95,12 @@ final class OverviewPartTests: XCTestCase {
             let item = try XCTUnwrap(part.cases.first { $0.name == "board" })
             let spoken = try await CutawayPartTests.spoken(item, of: part)
             XCTAssertEqual(spoken.count, content(.board(family)).items.count)
-            XCTAssertEqual(spoken.first, "CPU, 34 percent, mostly Xcode")
+            // Row by row from the top, as the eye goes.
+            XCTAssertEqual(spoken.map { $0.prefix { $0 != "," } }, ["Fan 1", "Network", "Fan 2", "CPU", "GPU", "Memory", "Disk", "Temperature", "Battery"])
         }
         let mini = try XCTUnwrap(GalleryPart.settingsMap.cases.first { $0.name == "board" })
         let spoken = try await CutawayPartTests.spoken(mini, of: .settingsMap)
-        XCTAssertEqual(spoken.first, "CPU settings")
+        XCTAssertEqual(spoken.first, "Fans settings")
         XCTAssertEqual(spoken.count, 8, "The second fan is not mentioned: \(spoken)")
         XCTAssertTrue(spoken.contains("Disk settings, 1 alert"))
     }

@@ -502,6 +502,8 @@ final class ChartNumbersView: NSView {
     private static let color = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
     private var spacing: CGFloat = 0
     var isTrailing = false
+    /// How much the texts were made smaller the last time. Tests watch it.
+    private(set) var shrink: CGFloat = 1
     private weak var scrub: ChartScrub?
     private var following: AnyCancellable?
 
@@ -556,6 +558,7 @@ final class ChartNumbersView: NSView {
         let width = widths.reduce(0, +) + spacing * CGFloat(max(0, words.count - 1))
         // Long readings shrink together.
         let scale = width > bounds.width ? bounds.width / width : 1
+        shrink = scale
         let ascent = (fonts.first?.ascender ?? 0) + (fonts.first?.descender ?? 0)
         context.saveGState()
         context.translateBy(x: 0, y: bounds.height / 2 + ascent * scale / 2)

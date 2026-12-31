@@ -149,7 +149,7 @@ private struct DriveCardView: View {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: drive.id)])
                 }
                 if drive.canEject {
-                    button(.eject, "Eject \(drive.name)") { eject(drive) }.disabled(isBusy).opacity(isBusy ? 0.4 : 1)
+                    button(.eject, "Eject \(drive.name)") { eject(drive) }.disabled(isBusy).steppedBack(isBusy, to: 0.4)
                 }
             }
             .frame(height: 28)

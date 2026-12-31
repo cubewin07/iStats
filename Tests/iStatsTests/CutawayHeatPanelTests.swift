@@ -181,15 +181,11 @@ final class CutawayHeatPanelTests: XCTestCase {
             let sample = Sample(value: ThermalSample(sensors: names.enumerated().map { SensorReading(name: $0.element, celsius: 40 + Double($0.offset)) }))
             return SensorGroups(sample, hasBattery: hasBattery, unit: .celsius, order: &order) { _ in [] }
         }
-        let laptop = groups(["CPU Package"] + (1...14).map { "CPU Core \($0)" } + [
-            "Efficiency Cores Cluster", "Efficiency Cores Die", "GPU Cluster 1", "GPU Cluster 2", "GPU Cluster 3", "SoC Core Cluster A", "SoC Core Cluster B",
-            "Chipset / SoC", "SoC Hot Spot A", "SoC Hot Spot B", "Storage Flash (NAND)", "Battery", "Battery (Sensor 1)", "Battery (Sensor 2)", "Battery (Sensor 3)",
-            "Palm Rest Proximity", "Trackpad Proximity", "Air Intake Left",
-        ], hasBattery: true)
+        let laptop = groups(CutawayMac.laptopSensors, hasBattery: true)
         XCTAssertEqual(laptop.groups.map(\.title), ["CPU", "GPU", "Storage", "Battery", "Other sensors"], "No sensor for the memory")
         XCTAssertEqual(laptop.groups.map(\.sensors.count), [17, 3, 1, 4, 8])
         XCTAssertEqual(laptop.sensorCount, 33)
-        let desktop = groups(["CPU Package", "CPU Core 1", "GPU Die", "GPU Cluster 3", "Heatsink", "Chipset / SoC", "Storage Flash (NAND)", "Battery"], hasBattery: false)
+        let desktop = groups(CutawayMac.desktopSensors, hasBattery: false)
         XCTAssertEqual(desktop.groups.map(\.title), ["CPU", "GPU", "Storage", "Other sensors"])
         XCTAssertEqual(desktop.groups.last?.sensors.count, 3, "Nothing is left out, not even a battery that is not there")
         XCTAssertEqual(groups(["Heatsink"], hasBattery: false).groups.map(\.title), ["Other sensors"])

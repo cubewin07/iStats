@@ -54,7 +54,7 @@ struct MenuBarPieces: View {
             ForEach(ordered) { piece in movable(piece) }
             // They have no place in the menu bar now, so they take no part in its width.
             ForEach(waiting) { piece in
-                chip(piece).opacity(0.5)
+                chip(piece).steppedBack(true, to: 0.5)
                     .transformPreference(PieceWidth.self) { $0 = 0 }
                     .accessibilityElement(children: .contain)
             }
