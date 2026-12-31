@@ -21,7 +21,7 @@ public enum Treemap {
         public let id: String?
         public let value: Double
         public let frame: CGRect
-        /// False if everything else had to be drawn larger than its share to be visible at all.
+        /// False if a block had to be drawn larger than its share to be readable at all.
         public let isToScale: Bool
     }
 
@@ -52,14 +52,48 @@ public enum Treemap {
             let values = items.prefix(count).map(\.value) + (rest > 0 ? [rest] : [])
             let frames = squarify(values, in: rect, smallest: smallest)
             if frames.allSatisfy({ $0.width >= smallest.width && $0.height >= smallest.height }) {
+                if count < fewestNames, let column = columnBesideRest(items, other: other, in: rect, smallest: smallest), column.count > count + 1 {
+                    return column
+                }
                 return zip(values, frames).enumerated().map { index, block in
                     Block(id: index < count ? items[index].id : nil, value: block.0, frame: block.1, isToScale: true)
                 }
             }
             count -= 1
         }
+        if let column = columnBesideRest(items, other: other, in: rect, smallest: smallest) { return column }
         return largestBesideSliver(largest, rest: total - largest.value, in: rect, smallest: smallest)
             ?? [Block(id: nil, value: total, frame: rect, isToScale: true)]
+    }
+
+    /// With fewer apps than this, one large block would say nothing about what fills the area.
+    private static let fewestNames = 3
+
+    /// Many small apps, or much that iStats may not read: everything else is larger than any app and would leave hardly
+    /// one of them a name. The largest apps stand in a column beside it, each at least as large as a name needs.
+    private static func columnBesideRest(_ items: [Item], other: Double, in rect: CGRect, smallest: CGSize) -> [Block]? {
+        let shown = items.prefix(min(fewestNames, Int(rect.height / smallest.height)))
+        let sum = shown.reduce(0) { $0 + $1.value }, rest = items.dropFirst(shown.count).reduce(other) { $0 + $1.value }
+        guard let largest = shown.first, rest > largest.value, rect.width >= smallest.width * 2 else { return nil }
+        let share = rect.width * sum / (sum + rest), width = min(max(share, smallest.width), rect.width - smallest.width)
+        // The smallest come first: what they need more than their share, the larger ones give.
+        var heights: [CGFloat] = [], height = rect.height, left = sum
+        for item in shown.reversed() {
+            let own = item.id == largest.id ? height : max(smallest.height, height * item.value / left)
+            heights.insert(own, at: 0)
+            height -= own
+            left -= item.value
+        }
+        guard heights[0] >= smallest.height else { return nil }
+        let isToScale = abs(width - share) < 0.5 && zip(shown, heights).allSatisfy { abs($1 - rect.height * $0.value / sum) < 0.5 }
+        var y = rect.minY
+        var blocks = zip(shown, heights).map { item, height in
+            defer { y += height }
+            return Block(id: item.id, value: item.value, frame: CGRect(x: rect.minX, y: y, width: width, height: height), isToScale: isToScale)
+        }
+        blocks.append(Block(
+            id: nil, value: rest, frame: CGRect(x: rect.minX + width, y: rect.minY, width: rect.width - width, height: rect.height), isToScale: isToScale))
+        return blocks
     }
 
     /// One app has nearly everything: the rest gets the smallest block instead of hiding that app.
