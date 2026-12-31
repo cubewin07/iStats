@@ -299,5 +299,8 @@ Approved boards: `Main-Air`, `Main-Mini`, `Main-Studio`, `A-Temperature-*`, `A-F
 | First seconds | The fixed picture and "Taking the first reading" |
 | Nothing recorded for part of a range | Empty space, not a line at zero |
 | Paused | The parts keep their last reading, dimmed. A frosted bar above the tabs says "Paused at 14:32" with Resume. While it shows, it takes the place of an alert strip, and on Overview that of the sentence above the table. It is glass like the cards, never yellow: yellow is for warnings |
-| Increase Contrast | Solid hairlines, no translucent text |
+| Increase Contrast | Solid hairlines, no translucent text, an edge around cards, parts and controls that work |
+| Reduce Transparency | Solid cards and parts |
+| Differentiate Without Color | The second line in a History chart is dashed |
+| VoiceOver | Reads the opened Mac row by row from the top |
 | Reduce Motion | No resizing, moving in or transitions |
