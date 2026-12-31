@@ -177,6 +177,22 @@ final class HeatFieldTests: XCTestCase {
         XCTAssertGreaterThan(leftmost, -14.001)
     }
 
+    /// On a hot iMac a small ring stood at the left speaker.
+    func testNoLineSurroundsAPlaceWithoutASensor() throws {
+        for mac in layouts {
+            for cpu in stride(from: 50.0, through: 108, by: 4) {
+                let celsius: [MetricSource: Double] = [.cpu: cpu, .gpu: cpu * 0.92, .memory: cpu * 0.75, .ssd: cpu * 0.68, .battery: 44]
+                let field = try XCTUnwrap(mac.heatField(celsius: celsius)), lines = field.contours().lines
+                XCTAssertTrue(lines.contains { !$0.rings.isEmpty }, "\(mac.family) \(cpu)")
+                for ring in lines.flatMap(\.rings) {
+                    let xs = ring.map(\.x), ys = ring.map(\.y)
+                    let box = CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0, width: (xs.max() ?? 0) - (xs.min() ?? 0), height: (ys.max() ?? 0) - (ys.min() ?? 0))
+                    XCTAssertTrue(mac.parts.contains { box.contains($0.center) }, "\(mac.family) \(cpu): \(box)")
+                }
+            }
+        }
+    }
+
     func testLevels() throws {
         let field = try XCTUnwrap(MachineLayout.macBookPro.heatField(celsius: MachineLayout.macBookPro.drawnCelsius))
         let contours = field.contours()
