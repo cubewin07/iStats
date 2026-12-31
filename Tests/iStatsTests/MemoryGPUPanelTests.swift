@@ -271,7 +271,7 @@ final class MemoryGPUPanelTests: XCTestCase {
     /// The board `A-GPU-Missing`: temperature and memory are known, the load is not.
     func testWithoutTheLoadTheListWaitsAndTheMemoryStays() async throws {
         let spoken = try await CutawayPanelTests.spoken(CutawayShellTests.panel(Self.gpuPanel, Self.board(gpu: Self.gpuWithoutLoad)), Self.gpuPanel)
-        expect(["GPU", "Temperature, 51°", "Who is drawing", "This list comes back with the reading. iStats keeps asking ", "Try Again", "Copy Diagnostics", "Graphics memory"], in: spoken)
+        expect(["GPU", "Temperature, 51°", "Who is drawing", "This list comes back with the reading. iStats keeps asking ", "Try again", "Copy diagnostics", "Graphics memory"], in: spoken)
         XCTAssertFalse(spoken.contains { $0.hasPrefix("Figma") })
         XCTAssertEqual([1, 2, 2.5].map(GPUNow.often), ["every second", "every 2 seconds", "every 2.5 seconds"])
     }

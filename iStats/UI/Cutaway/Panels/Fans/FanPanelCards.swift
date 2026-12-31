@@ -180,7 +180,7 @@ struct FanDetails: View {
                             row("\(fan.name), slowest to fastest", fan.range)
                             row("\(fan.name), now", fan.share)
                         }
-                        row("Control", FanControlPolicy.statusLabel).help(FanControlPolicy.readOnlyExplanation)
+                        row("Control", "By macOS").help(FanControlPolicy.readOnlyExplanation)
                     }
                 }
                 PanelCard(destination: Self.destination, title: "What you hear") {

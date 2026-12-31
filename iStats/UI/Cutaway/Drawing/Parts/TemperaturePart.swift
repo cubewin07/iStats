@@ -242,11 +242,17 @@ struct TemperatureReading: Equatable, Sendable {
             ? "\(source.displayName), hottest of \(Self.count(sensorCount))" : "\(source.displayName), \(Self.count(part.sensorCount))"
     }
 
+    /// "Performance cluster 1" for "CPU Performance Cluster 1", and "GPU cluster 2" for "GPU Cluster 2", as on the boards.
+    static func sensorName(_ name: String) -> String {
+        let isCores = ["CPU Performance", "CPU Efficiency"].contains { name.hasPrefix($0) }
+        return PanelSentences.sentenceCased(isCores ? String(name.dropFirst(4)) : name)
+    }
+
     /// "Performance cluster 1. 47° to 71° today.", and shorter ones for a long sensor name.
     func details(for source: MetricSource?, _ unit: Units.TemperatureUnit) -> [String] {
         guard let part = part(source) else { return ["This Mac does not report any."] }
         // "GPU, 1 sensor" needs no second "GPU".
-        let sensor = part.sensor == source?.displayName ? nil : "\(part.sensor)."
+        let sensor = part.sensor == source?.displayName ? nil : "\(Self.sensorName(part.sensor))."
         guard let range = part.range else { return [sensor].compactMap { $0 } }
         let day = "\(Self.degrees(range.lowerBound, unit)) to \(Self.degrees(range.upperBound, unit)) \(period)."
         return [sensor.map { "\($0) \(day)" }, day].compactMap { $0 }

@@ -105,7 +105,7 @@ final class MemoryGPUPartTests: XCTestCase {
         XCTAssertEqual(MemoryReading.text(gigabyte * 158 / 10), "15.8 GB")
         XCTAssertEqual(MemoryReading.text(gigabyte * 36, digits: 0), "36 GB")
         XCTAssertEqual(MemoryReading.text(gigabyte / 2), "512 MB")
-        XCTAssertEqual(MemoryReading.text(0), "0 B")
+        XCTAssertEqual(MemoryReading.text(0), "0 GB")
         XCTAssertEqual(GPUReading.memory(gigabyte * 21 / 10, of: gigabyte * 27), "2.1 of 27 GB")
         XCTAssertEqual(GPUReading.memory(gigabyte / 2, of: gigabyte * 27), "512 MB of 27 GB")
         XCTAssertEqual(GPUReading.memory(gigabyte, of: nil), "1.0 GB")
