@@ -150,6 +150,9 @@ struct SettingsNote: View {
 /// Words and pills one after another, on as many lines as they need.
 struct SentenceFlow: Layout {
     static let gap = CGSize(width: 5, height: 4)
+    var gap = Self.gap
+    /// The least height of a line.
+    var line = Cutaway.SettingsSize.pill
 
     struct Line: Equatable {
         var items: [Int] = []
@@ -158,11 +161,11 @@ struct SentenceFlow: Layout {
     }
 
     /// Never an empty line, also when one item is wider than the space.
-    static func lines(_ sizes: [CGSize], width: CGFloat) -> [Line] {
+    static func lines(_ sizes: [CGSize], width: CGFloat, gap: CGSize = Self.gap, line: CGFloat = Cutaway.SettingsSize.pill) -> [Line] {
         var lines = [Line]()
         for (index, size) in sizes.enumerated() {
             let start = lines.last.map { $0.width + gap.width } ?? 0
-            if lines.isEmpty || start + size.width > width + 0.5 { lines.append(Line()) }
+            if lines.isEmpty || start + size.width > width + 0.5 { lines.append(Line(height: line)) }
             let isFirst = lines[lines.count - 1].items.isEmpty
             lines[lines.count - 1].items.append(index)
             lines[lines.count - 1].width += (isFirst ? 0 : gap.width) + size.width
@@ -179,22 +182,22 @@ struct SentenceFlow: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-        let width = proposal.width ?? .infinity, lines = Self.lines(sizes(subviews, width), width: width)
-        let height = lines.map(\.height).reduce(0, +) + Self.gap.height * CGFloat(max(0, lines.count - 1))
+        let width = proposal.width ?? .infinity, lines = Self.lines(sizes(subviews, width), width: width, gap: gap, line: line)
+        let height = lines.map(\.height).reduce(0, +) + gap.height * CGFloat(max(0, lines.count - 1))
         return CGSize(width: lines.map(\.width).max() ?? 0, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
         let sizes = sizes(subviews, bounds.width)
         var y = bounds.minY
-        for line in Self.lines(sizes, width: bounds.width) {
+        for line in Self.lines(sizes, width: bounds.width, gap: gap, line: line) {
             var x = bounds.minX
             for index in line.items {
                 subviews[index].place(
                     at: CGPoint(x: x, y: y + (line.height - sizes[index].height) / 2), proposal: ProposedViewSize(sizes[index]))
-                x += sizes[index].width + Self.gap.width
+                x += sizes[index].width + gap.width
             }
-            y += line.height + Self.gap.height
+            y += line.height + gap.height
         }
     }
 }
@@ -344,7 +347,7 @@ struct PillStepper: View {
 }
 
 /// The pill draws its own ring, in its own shape.
-private struct WithoutFocusEffect: ViewModifier {
+struct WithoutFocusEffect: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(macOS 14, *) { content.focusEffectDisabled() } else { content }

@@ -12,7 +12,7 @@ public enum MenuBarPreset: String, CaseIterable, Identifiable, Codable, Sendable
     public var title: String {
         switch self {
         case .minimal: return "Minimal"
-        case .balanced: return "Balanced"
+        case .balanced: return "Everyday"
         case .everything: return "Everything"
         }
     }

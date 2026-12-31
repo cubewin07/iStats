@@ -900,3 +900,35 @@ extension CutawayPalette {
     public static let updateSecondButton = PaletteContrast.white.withAlpha(0.1)
     public static let updateTrack = PaletteContrast.white.withAlpha(0.25)
 }
+
+// MARK: - Menu bar and category pages (task 10.19)
+
+/// Exact copies from `nset.js`.
+extension CutawayPalette {
+    /// Under white words: a widget that is in the menu bar (`t.w_…`, 0.5 in dark mode), its piece and its category (0.6).
+    public static func widgetFill(_ category: MetricCategory, dark: Bool, strength: Double = 0.6) -> RGBColor {
+        let skin = Skin(for: .category(category), dark: dark)
+        return dark ? skin.tile.mixed(with: PaletteContrast.black, by: 0.25).withAlpha(strength) : skin.accent
+    }
+
+    /// The large card with the preview, at 150 degrees.
+    public static func menuBarStage(dark: Bool) -> [RGBColor] {
+        dark ? [PaletteContrast.white.withAlpha(0.09), PaletteContrast.white.withAlpha(0.09)] : [RGBColor(rgb: 0x34406E), RGBColor(rgb: 0x1D2340)]
+    }
+    /// Words on it, and its round buttons.
+    public static let stageText = RGBColor(rgb: 0xD5DBF2)
+    public static let stageButton = PaletteContrast.white.withAlpha(0.14)
+    public static let stageSelectedText = RGBColor(rgb: 0x14181C)
+
+    /// A desktop at 115 degrees, with the menu bar over it and the words in the bar.
+    public static func desktop(dark: Bool) -> [Stop] {
+        dark ? [(0, RGBColor(rgb: 0x14243F)), (0.5, RGBColor(rgb: 0x35406F)), (1, RGBColor(rgb: 0x8A5A78))]
+            : [(0, RGBColor(rgb: 0xF3C9A5)), (0.45, RGBColor(rgb: 0xE88F7C)), (1, RGBColor(rgb: 0x7C6BB0))]
+    }
+    public static func desktopBar(dark: Bool) -> RGBColor { dark ? RGBColor(rgb: 0x0A0E16).withAlpha(0.5) : PaletteContrast.white.withAlpha(0.62) }
+    public static func desktopText(dark: Bool) -> RGBColor { dark ? PaletteContrast.white : RGBColor(rgb: 0x14181C) }
+
+    /// The ring of the card at the top of a category page, and the widgets on it.
+    public static func heroRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.12 : 0.7) }
+    public static func heroPiece(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.16 : 0.7) }
+}

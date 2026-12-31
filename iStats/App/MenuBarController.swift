@@ -20,6 +20,8 @@ public final class MenuBarController: NSObject {
     private(set) var lastStatusItemCreationOrder: [String] = []
     /// Left-to-right order the menu bar is known to have. A stored order that disagrees came from Settings.
     private var knownBarOrder: [String] = []
+    /// The layout the items were made for. Settings starts a new one when pieces change their place by more than a move.
+    private var layoutGeneration: Int?
     private let orderLogger = Logger(subsystem: "com.istats.app", category: "MenuBarOrder")
     private var statusWindowMoveObserver: NSObjectProtocol?
     private var isOrderCheckPending = false
@@ -199,13 +201,16 @@ public final class MenuBarController: NSObject {
         // 2. A new order chosen in Settings needs new items, because macOS has no way to move them.
         // An open panel hangs off its item, so leave the bar alone until it closes.
         let kept = Set(knownBarOrder).intersection(statusItems.keys)
+        let hasNewLayout = layoutGeneration.map { $0 != preferences.menuBarLayoutGeneration } ?? false
         if currentlyShownButton == nil,
-           knownBarOrder.filter(kept.contains) != activeConfigs.map(\.id).filter(kept.contains) {
+           hasNewLayout || knownBarOrder.filter(kept.contains) != activeConfigs.map(\.id).filter(kept.contains) {
             statusItems.values.forEach(NSStatusBar.system.removeStatusItem)
             statusItems.removeAll()
             previousRenderStates.removeAll()
-            preferences.startNewMenuBarLayout()
+            if !hasNewLayout { preferences.startNewMenuBarLayout() }
+            layoutGeneration = preferences.menuBarLayoutGeneration
         }
+        if layoutGeneration == nil { layoutGeneration = preferences.menuBarLayoutGeneration }
 
         // 3. Create and configure status items for newly active items
         // Created last-to-first because the first item created ends up rightmost in the menu bar.

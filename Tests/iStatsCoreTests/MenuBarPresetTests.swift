@@ -14,6 +14,12 @@ final class MenuBarPresetTests: XCTestCase {
         }
     }
 
+    /// Only the title changed: the raw value may be stored.
+    func testBalancedIsCalledEveryday() {
+        XCTAssertEqual(MenuBarPreset.allCases.map(\.title), ["Minimal", "Everyday", "Everything"])
+        XCTAssertEqual(MenuBarPreset.allCases.map(\.rawValue), ["minimal", "balanced", "everything"])
+    }
+
     func testMinimalIsSingleCPUValue() {
         let configs = MenuBarPreset.minimal.configs(hasBattery: true, hasFans: true)
         XCTAssertEqual(configs.count, 1)

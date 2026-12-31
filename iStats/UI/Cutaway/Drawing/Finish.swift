@@ -531,9 +531,16 @@ extension Painter {
 
     /// The light of the Settings window with its sidebar. `size` is that of the window.
     func settingsLight(window size: CGSize, sidebarWidth: CGFloat) {
-        context.setFillColor(CutawayPalette.light(for: .overview, dark: isDark).base.cgColor)
+        wideLight(of: .overview, size: size)
+        cell(CGRect(x: 0, y: 0, width: sidebarWidth, height: size.height), radius: 0, color: CutawayPalette.sidebar(dark: isDark))
+        cell(CGRect(x: sidebarWidth - 1, y: 0, width: 1, height: size.height), radius: 0, color: CutawayPalette.sidebarEdge(dark: isDark))
+    }
+
+    /// The light of something wider than high: the Settings window, and the card at the top of a category page.
+    func wideLight(of destination: PanelDestination, size: CGSize) {
+        context.setFillColor(CutawayPalette.light(for: destination, dark: isDark).base.cgColor)
         context.fill(CGRect(origin: .zero, size: size))
-        for glow in CutawayPalette.glows(for: .overview, dark: isDark, wide: true).reversed() {
+        for glow in CutawayPalette.glows(for: destination, dark: isDark, wide: true).reversed() {
             guard let gradient = Self.gradient([(0, glow.color), (1, glow.color.withAlpha(0))]) else { continue }
             context.saveGState()
             context.translateBy(x: size.width * glow.centerX, y: size.height * glow.centerY)
@@ -542,8 +549,6 @@ extension Painter {
             context.restoreGState()
         }
         grain()
-        cell(CGRect(x: 0, y: 0, width: sidebarWidth, height: size.height), radius: 0, color: CutawayPalette.sidebar(dark: isDark))
-        cell(CGRect(x: sidebarWidth - 1, y: 0, width: 1, height: size.height), radius: 0, color: CutawayPalette.sidebarEdge(dark: isDark))
     }
 }
 
@@ -554,6 +559,14 @@ struct SlantedFill: View {
     let colors: [iStatsCore.RGBColor]
     let degrees: CGFloat
     let radius: CGFloat
+    /// Where each colour lies, from 0 to 1. Evenly spread without it.
+    var places: [Double]?
+
+    private var stops: [Gradient.Stop] {
+        colors.enumerated().map { index, color in
+            Gradient.Stop(color: Color(color), location: places?[index] ?? Double(index) / Double(max(1, colors.count - 1)))
+        }
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -561,7 +574,7 @@ struct SlantedFill: View {
             let half = (abs(size.width * x) + abs(size.height * y)) / 2
             let step = CGPoint(x: x * half / max(1, size.width), y: y * half / max(1, size.height))
             RoundedRectangle(cornerRadius: radius, style: .circular).fill(LinearGradient(
-                colors: colors.map { Color($0) }, startPoint: UnitPoint(x: 0.5 - step.x, y: 0.5 - step.y),
+                stops: stops, startPoint: UnitPoint(x: 0.5 - step.x, y: 0.5 - step.y),
                 endPoint: UnitPoint(x: 0.5 + step.x, y: 0.5 + step.y)))
         }
         .accessibilityHidden(true)

@@ -57,6 +57,12 @@
 		1018000000000000000002B1 /* SettingsMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000002F1 /* SettingsMap.swift */; };
 		1018000000000000000003B1 /* SentenceControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000003F1 /* SentenceControls.swift */; };
 		1018000000000000000004B1 /* BasicsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000004F1 /* BasicsPage.swift */; };
+		1019000000000000000006B1 /* CategoryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000006F1 /* CategoryPage.swift */; };
+		1019000000000000000005B1 /* WidgetGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000005F1 /* WidgetGallery.swift */; };
+		1019000000000000000004B1 /* LiveWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000004F1 /* LiveWidget.swift */; };
+		1019000000000000000003B1 /* MenuBarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000003F1 /* MenuBarLayout.swift */; };
+		1019000000000000000002B1 /* MenuBarPieces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000002F1 /* MenuBarPieces.swift */; };
+		1019000000000000000001B1 /* MenuBarPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000001F1 /* MenuBarPage.swift */; };
 		1018000000000000000005B1 /* AboutPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000005F1 /* AboutPage.swift */; };
 		109000000000000000000602 /* TabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109000000000000000000601 /* TabBar.swift */; };
 		1010A0000000000000000016 /* CutawayHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1010A0000000000000000015 /* CutawayHistory.swift */; };
@@ -156,6 +162,7 @@
 		10120000000000000000000A /* CutawayPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101200000000000000000009 /* CutawayPanelTests.swift */; };
 		101500000000000000000102 /* BatteryPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101500000000000000000101 /* BatteryPanelTests.swift */; };
 		1018000000000000000011B1 /* SettingsControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000011F1 /* SettingsControlTests.swift */; };
+		1019000000000000000011B1 /* CutawayWidgetPagesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */; };
 		1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000012F1 /* CutawaySettingsTests.swift */; };
 		10140000000000000000000E /* CutawayHeatPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10140000000000000000000D /* CutawayHeatPanelTests.swift */; };
 		10160000000000000000001D /* NetworkDiskPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10160000000000000000001C /* NetworkDiskPanelTests.swift */; };
@@ -342,6 +349,12 @@
 		1018000000000000000002F1 /* SettingsMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/SettingsMap.swift; sourceTree = "<group>"; };
 		1018000000000000000003F1 /* SentenceControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/SentenceControls.swift; sourceTree = "<group>"; };
 		1018000000000000000004F1 /* BasicsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/BasicsPage.swift; sourceTree = "<group>"; };
+		1019000000000000000006F1 /* CategoryPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/CategoryPage.swift; sourceTree = "<group>"; };
+		1019000000000000000005F1 /* WidgetGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/WidgetGallery.swift; sourceTree = "<group>"; };
+		1019000000000000000004F1 /* LiveWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/LiveWidget.swift; sourceTree = "<group>"; };
+		1019000000000000000003F1 /* MenuBarLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/MenuBarLayout.swift; sourceTree = "<group>"; };
+		1019000000000000000002F1 /* MenuBarPieces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/MenuBarPieces.swift; sourceTree = "<group>"; };
+		1019000000000000000001F1 /* MenuBarPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/MenuBarPage.swift; sourceTree = "<group>"; };
 		1018000000000000000005F1 /* AboutPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Settings/AboutPage.swift; sourceTree = "<group>"; };
 		109000000000000000000601 /* TabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/Shell/TabBar.swift; sourceTree = "<group>"; };
 		1010A0000000000000000015 /* CutawayHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cutaway/CutawayHistory.swift; sourceTree = "<group>"; };
@@ -441,6 +454,7 @@
 		101200000000000000000009 /* CutawayPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayPanelTests.swift; sourceTree = "<group>"; };
 		101500000000000000000101 /* BatteryPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryPanelTests.swift; sourceTree = "<group>"; };
 		1018000000000000000011F1 /* SettingsControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsControlTests.swift; sourceTree = "<group>"; };
+		1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayWidgetPagesTests.swift; sourceTree = "<group>"; };
 		1018000000000000000012F1 /* CutawaySettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawaySettingsTests.swift; sourceTree = "<group>"; };
 		10140000000000000000000D /* CutawayHeatPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayHeatPanelTests.swift; sourceTree = "<group>"; };
 		10160000000000000000001C /* NetworkDiskPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkDiskPanelTests.swift; sourceTree = "<group>"; };
@@ -681,6 +695,12 @@
 				1018000000000000000002F1 /* SettingsMap.swift */,
 				1018000000000000000003F1 /* SentenceControls.swift */,
 				1018000000000000000004F1 /* BasicsPage.swift */,
+				1019000000000000000006F1 /* CategoryPage.swift */,
+				1019000000000000000005F1 /* WidgetGallery.swift */,
+				1019000000000000000004F1 /* LiveWidget.swift */,
+				1019000000000000000003F1 /* MenuBarLayout.swift */,
+				1019000000000000000002F1 /* MenuBarPieces.swift */,
+				1019000000000000000001F1 /* MenuBarPage.swift */,
 				1018000000000000000005F1 /* AboutPage.swift */,
 				109000000000000000000601 /* TabBar.swift */,
 				1010A0000000000000000015 /* CutawayHistory.swift */,
@@ -855,6 +875,7 @@
 				101200000000000000000009 /* CutawayPanelTests.swift */,
 				101500000000000000000101 /* BatteryPanelTests.swift */,
 				1018000000000000000011F1 /* SettingsControlTests.swift */,
+				1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */,
 				1018000000000000000012F1 /* CutawaySettingsTests.swift */,
 				10140000000000000000000D /* CutawayHeatPanelTests.swift */,
 				10160000000000000000001C /* NetworkDiskPanelTests.swift */,
@@ -1080,6 +1101,12 @@
 				1018000000000000000002B1 /* SettingsMap.swift in Sources */,
 				1018000000000000000003B1 /* SentenceControls.swift in Sources */,
 				1018000000000000000004B1 /* BasicsPage.swift in Sources */,
+				1019000000000000000006B1 /* CategoryPage.swift in Sources */,
+				1019000000000000000005B1 /* WidgetGallery.swift in Sources */,
+				1019000000000000000004B1 /* LiveWidget.swift in Sources */,
+				1019000000000000000003B1 /* MenuBarLayout.swift in Sources */,
+				1019000000000000000002B1 /* MenuBarPieces.swift in Sources */,
+				1019000000000000000001B1 /* MenuBarPage.swift in Sources */,
 				1018000000000000000005B1 /* AboutPage.swift in Sources */,
 				109000000000000000000602 /* TabBar.swift in Sources */,
 				1010A0000000000000000016 /* CutawayHistory.swift in Sources */,
@@ -1261,6 +1288,7 @@
 				10120000000000000000000A /* CutawayPanelTests.swift in Sources */,
 				101500000000000000000102 /* BatteryPanelTests.swift in Sources */,
 				1018000000000000000011B1 /* SettingsControlTests.swift in Sources */,
+				1019000000000000000011B1 /* CutawayWidgetPagesTests.swift in Sources */,
 				1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */,
 				10140000000000000000000E /* CutawayHeatPanelTests.swift in Sources */,
 				10160000000000000000001D /* NetworkDiskPanelTests.swift in Sources */,

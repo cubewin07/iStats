@@ -12,9 +12,11 @@ public enum SettingsSearchIndex {
         case temperatureUnit, networkUnit, storageUnit
         case motion, reset
         // Menu bar
-        case yourWidgets, addWidgets, menuBarColor
+        case yourWidgets, menuBarPresets, addWidgets, menuBarColor
         // One per category
         case monitor(MetricCategory), widgets(MetricCategory), historyRange(MetricCategory)
+        case widgetName(MetricCategory), onlyOneWidget(MetricCategory)
+        case widgetSensor, widgetLayout(MetricCategory), fanControl
         case networkInterface, temperatureAlertSensor, diskAlertVolume
         // Alerts
         case showAlerts, alertRepeat, testAlert, recentAlerts
@@ -116,19 +118,31 @@ public enum SettingsSearchIndex {
             ]
         case .menuBar:
             return [
-                Entry(.yourWidgets, "Your Widgets", section, "order reorder move remove arrange preview"),
-                Entry(.addWidgets, "Add Widgets", section, "gallery catalog new choose graph ring bar"),
-                Entry(.menuBarColor, "Color", section, "colour monochrome tint appearance black white")
+                Entry(.yourWidgets, "Pieces in your menu bar", section, "your widgets order reorder move remove arrange preview drag width"),
+                Entry(.menuBarPresets, "Start from Minimal, Everyday or Everything", section, "presets sets balanced ready made layout replace"),
+                Entry(.menuBarColor, "Color them", section, "colour widget monochrome tint appearance black white"),
+                Entry(.addWidgets, "Add more", section, "widgets gallery catalog new choose graph ring bar")
             ]
         case .category(let category):
             let name = category.displayName(hasBattery: hasBattery)
             var entries = [
-                Entry(.monitor(category), "Monitor \(name)", section, "watch turn on off enable disable hide show"),
-                Entry(.widgets(category), "\(name) in the menu bar", section, "widgets widget label layout sensor icon"),
-                Entry(.historyRange(category), "\(name) history", section, "range last minute minutes hour hours day panel")
+                Entry(.monitor(category), "Watch \(name)", section, "monitor this turn on off enable disable hide show"),
+                Entry(.widgets(category), "Show \(name) as", section, "widgets widget in the menu bar icon gallery add"),
+                Entry(.widgetName(category), "Show the name beside \(name)", section, "label widget text"),
+                Entry(.onlyOneWidget(category), "Keep only the first \(name) widget", section, "use one single remove others"),
+                Entry(.historyRange(category), "\(name) history", section, "open on the last range minute minutes hour hours day panel")
             ]
+            if category == .thermal {
+                entries.append(Entry(.widgetSensor, "Follow a sensor", section, "source hottest peak widget which part"))
+            }
+            if category == .network || category == .disk {
+                entries.append(Entry(.widgetLayout(category), "Put both speeds on one or two lines", section, "layout stacked single widget"))
+            }
+            if category == .fan {
+                entries.append(Entry(.fanControl, "Fan speed is read only", section, "control change set automatically macOS"))
+            }
             if category == .network {
-                entries.append(Entry(.networkInterface, "Active interface", section, "connection adapter ethernet wifi vpn"))
+                entries.append(Entry(.networkInterface, "Network connection to watch", section, "active interface adapter ethernet wifi vpn"))
             }
             if category == .thermal {
                 entries.append(Entry(.temperatureAlertSensor, "Sensor source", section, "alert notification part which"))

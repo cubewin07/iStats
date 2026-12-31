@@ -53,16 +53,13 @@ struct CutawaySettings: View {
 
     @ViewBuilder
     private var page: some View {
-        let hasBattery = feed.state.hasBattery
         switch navigation.selection {
         case .general: BasicsPage(store: store, state: feed.state, navigation: navigation, actions: actions)
         case .about: AboutPage(store: store, coordinator: coordinator, navigation: navigation, actions: actions, updates: updates, version: version)
-        // The pages of the older window, until 10.19 and 10.20 replace them.
-        case .menuBar: OlderPage(title: "Your menu bar") { MenuBarSettingsView(store: store, coordinator: coordinator) }
+        case .menuBar: MenuBarPage(store: store, coordinator: coordinator, state: feed.state, navigation: navigation)
         case .category(let category):
-            OlderPage(title: category.displayName(hasBattery: hasBattery)) {
-                CategorySettingsView(category: category, store: store, coordinator: coordinator, hasBattery: hasBattery)
-            }
+            CategoryPage(category: category, store: store, coordinator: coordinator, state: feed.state, navigation: navigation, cache: cache)
+        // The page of the older window, until 10.20 replaces it.
         case .notifications: OlderPage(title: "When to speak up") { NotificationsSettingsPage(store: store, coordinator: coordinator) }
         }
     }
