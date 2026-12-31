@@ -93,7 +93,7 @@ struct SentenceRow<Sentence: View, Control: View>: View {
         .padding(.bottom, note == nil ? 0 : 2)
         .background { OptionLight(options: options) }
         .padding(.top, 1)
-        .overlay(alignment: .top) { settingsColors.hairline.frame(height: 1) }
+        .overlay(alignment: .top) { Hairline(colors: settingsColors) }
         .accessibilityElement(children: .contain)
     }
 }
@@ -265,7 +265,7 @@ struct PillMenu<Value: Hashable>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .opacity(isEnabled ? 1 : 0.45)
+        .steppedBack(!isEnabled)
         .padding(.horizontal, 2)
         .accessibilityLabel("\(label), \(title)")
     }
@@ -332,7 +332,7 @@ struct PillStepper: View {
             @unknown default: break
             }
         }
-        .opacity(isEnabled ? 1 : 0.45)
+        .steppedBack(!isEnabled)
         .padding(.horizontal, 2)
         .accessibilityRepresentation {
             Slider(value: $value, in: range) { Text(label) }
@@ -363,7 +363,7 @@ struct WithoutFocusEffect: ViewModifier {
 private struct PillGround: ViewModifier {
     var isQuiet = false
     @Environment(\.settingsTint) private var tint
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
 
     func body(content: Content) -> some View {
@@ -371,7 +371,7 @@ private struct PillGround: ViewModifier {
             .background(Capsule(style: .circular).fill(
                 isQuiet ? Cutaway.color(light: CutawayPalette.quietPill(dark: false), dark: CutawayPalette.quietPill(dark: true)) : tint.pill))
             .background(Capsule(style: .circular).fill(isHovered ? tint.text.opacity(0.35) : .clear).padding(-1))
-            .overlay { if contrast == .increased { Capsule(style: .circular).strokeBorder(tint.text, lineWidth: 1) } }
+            .workingOutline(tint.text, works: isEnabled)
             .contentShape(Capsule())
             .onHover { isHovered = $0 }
     }
@@ -404,7 +404,6 @@ struct PillToggleStyle: ToggleStyle {
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.accessibilityDifferentiateWithoutColor) private var showsSigns
-        @Environment(\.colorSchemeContrast) private var contrast
 
         var body: some View {
             Button { isOn.toggle() } label: {
@@ -420,12 +419,12 @@ struct PillToggleStyle: ToggleStyle {
                     .overlay(alignment: isOn ? .trailing : .leading) {
                         Circle().fill(Color(CutawayPalette.switchKnob)).knobShadow().padding(2)
                     }
-                    .overlay { if contrast == .increased { Capsule(style: .circular).strokeBorder(settingsColors.text, lineWidth: 1) } }
+                    .workingOutline(settingsColors.text, works: isEnabled)
                     .contentShape(Capsule())
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isOn)
             }
             .buttonStyle(.plain)
-            .opacity(isEnabled ? 1 : 0.45)
+            .steppedBack(!isEnabled)
             .accessibilityRepresentation { Toggle("", isOn: $isOn).toggleStyle(.switch) }
         }
     }
@@ -459,12 +458,13 @@ struct SettingsButton: View {
                 .padding(.horizontal, 17)
                 .frame(height: Cutaway.SettingsSize.button)
                 .background(Capsule(style: .circular).fill(ground))
+                .workingOutline(text, works: isEnabled)
                 .overlay { if isHovered, isEnabled { Capsule(style: .circular).fill(text.opacity(0.07)) } }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .opacity(isEnabled ? 1 : 0.45)
+        .steppedBack(!isEnabled)
         .accessibilityLabel(spoken ?? title)
     }
 

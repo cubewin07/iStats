@@ -131,6 +131,8 @@ struct HistoryCard: View {
     @State private var scrub: ChartScrub
     @State private var pin = HistoryPin.now
     @State private var hidden: Set<Int> = []
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var isStrong: Bool { contrast == .increased }
 
     static let width: CGFloat = 368
     static let height: CGFloat = 213
@@ -211,7 +213,7 @@ struct HistoryCard: View {
                             .accessibilityHidden(true)
                         HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: plots[index].rect.size, lineWidth: 2)
                             .opacity(hidden.contains(index) ? 0.12 : 1)
-                            .overlay(alignment: .bottom) { Rectangle().fill(Cutaway.colors(for: destination).hairline).frame(height: 1) }
+                            .overlay(alignment: .bottom) { Hairline(colors: Cutaway.colors(for: destination)) }
                     }
                 }
             }
@@ -224,14 +226,14 @@ struct HistoryCard: View {
             let size = CGSize(width: Self.width, height: Self.height), isMirrored = reading.layout == .mirrored
             let curve = reading.curve(0)
             ZStack(alignment: .topLeading) {
-                if isMirrored { Rectangle().fill(text.opacity(0.3)).frame(height: 1).offset(y: Self.height / 2 - 0.5) }
+                if isMirrored { Rectangle().fill(isStrong ? text : text.opacity(0.3)).frame(height: 1).offset(y: Self.height / 2 - 0.5) }
                 Path { path in
                     for share in isMirrored ? [0.25, 0.75] : [73.0 / 220, 146.0 / 220] {
                         path.move(to: CGPoint(x: 0, y: Self.height * share))
                         path.addLine(to: CGPoint(x: Self.width, y: Self.height * share))
                     }
                 }
-                .stroke(text.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1, 5]))
+                .stroke(isStrong ? text : text.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1, 5]))
                 ForEach(reading.channels.indices, id: \.self) { index in
                     HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: size, lineWidth: 1.75)
                         .opacity(hidden.contains(index) ? 0.12 : 1)

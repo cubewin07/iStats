@@ -5,11 +5,15 @@ import iStatsCore
 struct TemperaturePanelPicture: View {
     let stage: PictureStage
     @StateObject private var feed: TemperatureFeed
-    /// Nil follows the hottest part.
+    /// The part of the menu bar item that was clicked. Nil follows the hottest part, and so does a part without a reading.
+    private let focus: MetricSource?
     @State private var selected: MetricSource?
 
-    init(stage: PictureStage, coordinator: MetricsCoordinator, preferences: PreferencesStore) {
+    init(stage: PictureStage, focus: MetricSource? = nil, coordinator: MetricsCoordinator, preferences: PreferencesStore) {
         self.stage = stage
+        // "Hottest" in the menu bar is what the picture follows by itself.
+        self.focus = focus == .peak ? nil : focus
+        _selected = State(initialValue: self.focus)
         _feed = StateObject(wrappedValue: TemperatureFeed(coordinator: coordinator, preferences: preferences))
     }
 
@@ -17,6 +21,8 @@ struct TemperaturePanelPicture: View {
         let shown = feed.shown
         TemperaturePicture(
             reading: shown.reading, mac: shown.mac, macName: shown.macName, fanCount: shown.fanCount, unit: shown.unit, stage: stage, selected: $selected)
+            // The open panel stays when another item of the same category is clicked.
+            .onChange(of: focus) { selected = $0 }
             .background(WindowSight { feed.setSeen($0) })
     }
 }

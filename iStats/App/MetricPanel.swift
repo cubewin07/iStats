@@ -65,6 +65,9 @@ public final class MetricPanel: NSPanel {
     var closeOverlay: (() -> Void)?
     /// The panel's main reading as text, for ⌘C while the pointer is over nothing to copy.
     var readingToCopy: (() -> String?)?
+    /// Reduce Motion and Low Power Mode of this Mac. Tests answer in their place.
+    static var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static var savesPower: () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled }
     /// Where a category lies in the opened Mac of Overview, at a height of the panel. Nil in the old interface.
     var overviewPart: ((MetricCategory, CGFloat) -> PanelMove.Part?)?
     /// The growing move between Overview and the other panels.
@@ -217,8 +220,8 @@ public final class MetricPanel: NSPanel {
 
     /// The new panel appears through the old one, once. The display system blends two still images.
     func fadeContent() {
-        guard NSClassFromString("XCTestCase") == nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        guard NSClassFromString("XCTestCase") == nil || PanelController.shared.animateInTests, !Self.reducesMotion(),
+              !Self.savesPower() else { return }
         let fade = CATransition()
         fade.type = .fade
         fade.duration = 0.15
@@ -236,7 +239,7 @@ public final class MetricPanel: NSPanel {
     /// Runs the content-layer open transform animation (scale 0.96 -> 1.0 top-anchored, y -6 -> 0).
     public func animateOpenTransform() {
         guard NSClassFromString("XCTestCase") == nil,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              !Self.reducesMotion(),
               let layer = hostingView.layer else {
             return
         }

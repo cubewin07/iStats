@@ -11,9 +11,12 @@ struct Painter {
     let size: CGSize
     let scale: CGFloat
     let isDark: Bool
+    var needs = SurfaceNeeds()
 
     /// Draws into a new image. The origin is the top left and one unit is one point.
-    static func image(size: CGSize, scale: CGFloat, isDark: Bool, isOpaque: Bool, draw: (Painter) -> Void) -> CGImage? {
+    static func image(
+        size: CGSize, scale: CGFloat, isDark: Bool, isOpaque: Bool, needs: SurfaceNeeds = SurfaceNeeds(), draw: (Painter) -> Void
+    ) -> CGImage? {
         let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipFirst : .premultipliedFirst
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
@@ -22,7 +25,7 @@ struct Painter {
         ) else { return nil }
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: scale, y: -scale)
-        draw(Painter(context: context, size: size, scale: scale, isDark: isDark))
+        draw(Painter(context: context, size: size, scale: scale, isDark: isDark, needs: needs))
         return context.makeImage()
     }
 
@@ -81,14 +84,20 @@ struct Painter {
         let skin = CutawayPalette.Skin(for: destination, dark: isDark)
         shadow(under: rect, radius: radius, drop: 14, blur: 34, inset: 18, color: skin.cardShadow)
         context.addPath(Self.rounded(rect, radius))
-        context.setFillColor(skin.card.cgColor)
+        context.setFillColor(cardFill(skin).cgColor)
         context.fillPath()
-        edge(rect, radius: radius, top: skin.cardEdgeTop, ring: skin.cardEdgeRing)
+        edge(rect, radius: radius, top: skin.cardEdgeTop, ring: cardRing(skin))
     }
+
+    private func cardFill(_ skin: CutawayPalette.Skin) -> iStatsCore.RGBColor { needs.isSolid ? skin.solidCard : skin.card }
+    private func cardRing(_ skin: CutawayPalette.Skin) -> iStatsCore.RGBColor { needs.hasStrongEdges ? skin.secondTextOnLight : skin.cardEdgeRing }
 
     /// A part in its own colour, lit from the upper left.
     func tintedPart(_ rect: CGRect, radius: CGFloat, tint: CutawayPalette.PartTint) {
         shadow(under: rect, radius: radius, drop: 12, blur: 24, inset: 16, color: tint.shadow)
+        // These parts lie on the opened Mac, whose card is that of Overview.
+        let skin = CutawayPalette.Skin(for: .overview, dark: isDark)
+        if needs.isSolid { fill(Self.rounded(rect, radius), skin.solidCard) }
         context.saveGState()
         context.addPath(Self.rounded(rect, radius))
         context.clip()
@@ -104,7 +113,7 @@ struct Painter {
             )
         }
         context.restoreGState()
-        edge(rect, radius: radius, top: tint.edgeTop, ring: tint.edgeRing)
+        edge(rect, radius: radius, top: tint.edgeTop, ring: needs.hasStrongEdges ? skin.secondTextOnLight : tint.edgeRing)
     }
 
     /// A clear cell inside a card.
@@ -217,8 +226,8 @@ extension Painter {
     func frosted(_ rect: CGRect, radius: CGFloat, of destination: PanelDestination) {
         guard min(rect.width, rect.height) <= 36 else { return card(rect, radius: radius, of: destination) }
         let skin = CutawayPalette.Skin(for: destination, dark: isDark)
-        fill(Self.rounded(rect, radius), skin.card)
-        edge(rect, radius: radius, top: skin.cardEdgeTop, ring: skin.cardEdgeRing)
+        fill(Self.rounded(rect, radius), cardFill(skin))
+        edge(rect, radius: radius, top: skin.cardEdgeTop, ring: cardRing(skin))
     }
 
     func fill(_ path: CGPath, _ color: iStatsCore.RGBColor) {

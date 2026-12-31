@@ -14,10 +14,11 @@ struct LayeredPicture<Live: View>: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.surfaceNeeds) private var needs
     @StateObject private var layers = KeptLayers()
 
     var body: some View {
-        let key = PictureCache.Key(art: art.id, size: size, isDark: colorScheme == .dark, scale: displayScale)
+        let key = PictureCache.Key(art: art.id, size: size, isDark: colorScheme == .dark, scale: displayScale, needs: needs)
         ZStack(alignment: .topLeading) {
             ground
             if let pictures = layers.pictures {
@@ -33,6 +34,10 @@ struct LayeredPicture<Live: View>: View {
         .onChange(of: Wanted(key: key, art: art)) { layers.show($0.art, $0.key, in: cache) }
         .onDisappear { layers.hide() }
     }
+}
+
+extension EnvironmentValues {
+    var surfaceNeeds: SurfaceNeeds { SurfaceNeeds(isSolid: accessibilityReduceTransparency, hasStrongEdges: colorSchemeContrast == .increased) }
 }
 
 /// The art travels with its key: on macOS 13 the closure of `onChange` still sees the art of the view before the change.

@@ -225,7 +225,7 @@ private struct OverviewAppRow: View, Equatable {
             }
             .foregroundStyle(colors.text)
             .lineLimit(1)
-            .opacity(row.isGone ? 0.5 : 1)
+            .steppedBack(row.isGone, to: 0.5)
             .padding(.horizontal, 6)
             .frame(height: Cutaway.OverviewTable.row)
             .background(RoundedRectangle(cornerRadius: 9, style: .circular).fill(isPointedAt || isSelected ? colors.track : .clear))

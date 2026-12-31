@@ -22,7 +22,7 @@ struct ExplainButton: View {
     var body: some View {
         let title = MetricGlossary.entry(for: term).title
         Button { explain(term) } label: {
-            PartIcon.info.view(.info).foregroundStyle(color).opacity(0.62)
+            PartIcon.info.view(.info).foregroundStyle(color).steppedBack(true, to: 0.62)
                 .frame(width: 18, height: 18).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

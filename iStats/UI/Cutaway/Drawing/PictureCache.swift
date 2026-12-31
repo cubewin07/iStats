@@ -20,6 +20,14 @@ extension PictureArt {
     func drawFront(_ painter: Painter) {}
 }
 
+/// What the Accessibility settings of macOS ask of the cards in a picture and in a panel.
+struct SurfaceNeeds: Hashable, Sendable {
+    /// Reduce Transparency: nothing shines through.
+    var isSolid = false
+    /// Increase Contrast: an edge that is seen by itself.
+    var hasStrongEdges = false
+}
+
 /// Keeps the fixed layers per size, mode and display scale. Pictures in use stay; others go after 30 seconds.
 @MainActor
 final class PictureCache {
@@ -30,6 +38,7 @@ final class PictureCache {
         let size: CGSize
         let isDark: Bool
         let scale: CGFloat
+        var needs = SurfaceNeeds()
     }
 
     /// `CGImage` cannot change once made, so it is safe to pass between threads.
@@ -105,9 +114,9 @@ final class PictureCache {
 
     nonisolated private static func draw(_ art: any PictureArt, _ key: Key) -> Pictures {
         let start = DispatchTime.now().uptimeNanoseconds
-        let back = Painter.image(size: key.size, scale: key.scale, isDark: key.isDark, isOpaque: art.isOpaque, draw: art.drawBack)
+        let back = Painter.image(size: key.size, scale: key.scale, isDark: key.isDark, isOpaque: art.isOpaque, needs: key.needs, draw: art.drawBack)
         let front = art.hasFront
-            ? Painter.image(size: key.size, scale: key.scale, isDark: key.isDark, isOpaque: false, draw: art.drawFront) : nil
+            ? Painter.image(size: key.size, scale: key.scale, isDark: key.isDark, isOpaque: false, needs: key.needs, draw: art.drawFront) : nil
         return Pictures(back: back, front: front, drawingSeconds: Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9)
     }
 }

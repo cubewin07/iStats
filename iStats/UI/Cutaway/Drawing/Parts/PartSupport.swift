@@ -14,7 +14,8 @@ struct PictureLiveLayer<Reading: Hashable>: NSViewRepresentable {
 
     func updateNSView(_ view: PictureLiveView, context: Context) {
         let isDark = context.environment.colorScheme == .dark
-        view.show(.init(reading: AnyHashable(reading), area: area, isDark: isDark, scale: context.environment.displayScale)) { painter in
+        view.show(.init(reading: AnyHashable(reading), area: area, isDark: isDark, scale: context.environment.displayScale,
+                        needs: context.environment.surfaceNeeds)) { painter in
             painter.context.translateBy(x: -area.minX, y: -area.minY)
             draw(reading, painter)
         }
@@ -28,6 +29,7 @@ final class PictureLiveView: NSView {
         let area: CGRect
         let isDark: Bool
         let scale: CGFloat
+        var needs = SurfaceNeeds()
     }
 
     private var shown: Shown?
@@ -51,7 +53,7 @@ final class PictureLiveView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.contentsScale = next.scale
-        layer?.contents = Painter.image(size: next.area.size, scale: next.scale, isDark: next.isDark, isOpaque: false, draw: draw)
+        layer?.contents = Painter.image(size: next.area.size, scale: next.scale, isDark: next.isDark, isOpaque: false, needs: next.needs, draw: draw)
         CATransaction.commit()
     }
 }

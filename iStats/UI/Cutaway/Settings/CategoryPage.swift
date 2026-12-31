@@ -78,7 +78,7 @@ struct CategoryPage: View {
                             .frame(height: Cutaway.SettingsSize.piece)
                             .background(Capsule(style: .circular).fill(
                                 Cutaway.color(light: CutawayPalette.heroPiece(dark: false), dark: CutawayPalette.heroPiece(dark: true))))
-                            .opacity(isWatched ? 1 : 0.5)
+                            .steppedBack(!isWatched, to: 0.5)
                     }
                 }
             }

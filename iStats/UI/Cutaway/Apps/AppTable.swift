@@ -237,7 +237,7 @@ private struct AppTableRow: View, Equatable {
                         .clipShape(RoundedRectangle(cornerRadius: 5, style: .circular))
                 }
             }
-            .opacity(app.isGone ? 0.5 : 1)
+            .steppedBack(app.isGone, to: 0.5)
             .padding(.horizontal, 6)
             .frame(height: 38)
             .background(RoundedRectangle(cornerRadius: 9, style: .circular).fill(isPointedAt || isSelected ? colors.track : .clear))

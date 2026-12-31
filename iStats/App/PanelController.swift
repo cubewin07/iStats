@@ -183,7 +183,7 @@ public final class PanelController: NSObject, ObservableObject {
         if !wasVisible {
             panel.alphaValue = 0.0
             panel.makeKeyAndOrderFront(nil)
-            if !shouldAnimateTransitions || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || NSAnimationContext.current.duration == 0 {
+            if !shouldAnimateTransitions || MetricPanel.reducesMotion() || NSAnimationContext.current.duration == 0 {
                 panel.alphaValue = 1.0
             } else {
                 NSAnimationContext.runAnimationGroup { context in
@@ -221,7 +221,7 @@ public final class PanelController: NSObject, ObservableObject {
 
     /// With Reduce Motion and in Low Power Mode the change is plain.
     private var movesPanels: Bool {
-        shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        shouldAnimateTransitions && !MetricPanel.reducesMotion() && !MetricPanel.savesPower()
     }
 
     /// Ties the open panel to another status item without moving it. Resuming replaces the items.
@@ -258,7 +258,7 @@ public final class PanelController: NSObject, ObservableObject {
             }
         }
 
-        if immediately || !shouldAnimateTransitions || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || NSAnimationContext.current.duration == 0 {
+        if immediately || !shouldAnimateTransitions || MetricPanel.reducesMotion() || NSAnimationContext.current.duration == 0 {
             panel.alphaValue = 0.0
             teardown()
             return
@@ -450,7 +450,7 @@ public final class PanelController: NSObject, ObservableObject {
         if let savedOrigin = preferencesStore?.pinnedOrigin(forDestinationKey: storageKey) {
             var frame = panel.frame
             frame.origin = clampedPinnedOrigin(savedOrigin, for: frame.size)
-            if shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && NSAnimationContext.current.duration > 0 {
+            if shouldAnimateTransitions && !MetricPanel.reducesMotion() && NSAnimationContext.current.duration > 0 {
                 animate(panel, to: frame, duration: 0.28)
             } else {
                 panel.setFrame(frame, display: true, animate: false)
@@ -501,7 +501,7 @@ public final class PanelController: NSObject, ObservableObject {
             }
         }
 
-        if immediately || !shouldAnimateTransitions || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || NSAnimationContext.current.duration == 0 {
+        if immediately || !shouldAnimateTransitions || MetricPanel.reducesMotion() || NSAnimationContext.current.duration == 0 {
             panel.alphaValue = 0.0
             finishUnpin()
             return
@@ -573,7 +573,7 @@ public final class PanelController: NSObject, ObservableObject {
 
         panel.targetHeight = targetFrame.height
 
-        let shouldAnimate = animated && shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && NSAnimationContext.current.duration > 0
+        let shouldAnimate = animated && shouldAnimateTransitions && !MetricPanel.reducesMotion() && NSAnimationContext.current.duration > 0
         if shouldAnimate {
             animate(panel, to: targetFrame, duration: 0.32)
         } else {
@@ -632,7 +632,7 @@ public final class PanelController: NSObject, ObservableObject {
         )
         panel.targetHeight = targetFrame.height
 
-        let shouldAnimate = animated && shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && NSAnimationContext.current.duration > 0
+        let shouldAnimate = animated && shouldAnimateTransitions && !MetricPanel.reducesMotion() && NSAnimationContext.current.duration > 0
         if shouldAnimate {
             animate(panel, to: targetFrame, duration: 0.30)
         } else {

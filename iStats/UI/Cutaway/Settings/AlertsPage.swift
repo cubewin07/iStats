@@ -248,7 +248,7 @@ private struct Lately: View {
             .accessibilityLabel("\(record.condition), \(record.isActive ? "still going on" : length.lowercased()), \(time)")
             .accessibilityHint("Opens the \(panel) panel")
             .padding(.top, 1)
-            .overlay(alignment: .top) { settingsColors.hairline.frame(height: 1) }
+            .overlay(alignment: .top) { Hairline(colors: settingsColors) }
         }
     }
 }
