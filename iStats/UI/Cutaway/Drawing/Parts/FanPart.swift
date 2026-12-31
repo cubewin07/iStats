@@ -304,7 +304,7 @@ enum FanPointer {
         return .init(
             chart: chart, plot: plot, points: isLearned ? degrees : [], longestGap: longestGap, resting: isLearned ? resting : nil, scrub: scrub,
             destination: FanArt.destination, lineStrength: 0, summary: "Fan speed against heat",
-            spoken: { [weak scrub] _ in spoken(scrub?.model.moment) })
+            spoken: { [weak scrub] _ in spoken(scrub?.model.moment) }, spokenStep: 5)
     }
 }
 

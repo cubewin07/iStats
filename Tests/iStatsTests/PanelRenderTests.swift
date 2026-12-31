@@ -230,6 +230,8 @@ final class PanelRenderTests: XCTestCase {
             ("thermal", .category(.thermal), .overview, false),
             ("thermal-sensors", .category(.thermal), .detail, false),
             ("thermal-history", .category(.thermal), .history, false),
+            ("thermal-33", .category(.thermal), .overview, false),
+            ("thermal-sensors-33", .category(.thermal), .detail, false),
         ]
         print("BENCH low power mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled), screen: \(NSScreen.main?.frame.size ?? .zero)")
         // A still background: over a playing video wallpaper the glass is blended again for every video frame.
@@ -268,6 +270,16 @@ final class PanelRenderTests: XCTestCase {
                 // Every reading differs, as it does in use: a changed number or bar animates the panel.
                 step += 7
                 var latest = readings(battery, tick: step, date: Date())
+                if entry.name.hasSuffix("-33") {
+                    // As many sensors as a MacBook Pro has, and every one of them changes.
+                    latest = latest.map { reading in
+                        guard case .thermal(let sample) = reading else { return reading }
+                        let more = (1...28).map { index in
+                            SensorReading(name: index < 15 ? "CPU Core \(index)" : "Sensor \(index)", celsius: 48 + 6 * sin(step / 9 + Double(index)))
+                        }
+                        return .thermal(Sample(value: ThermalSample(sensors: sample.value.sensors + more, pressure: sample.value.pressure), timestamp: sample.timestamp))
+                    }
+                }
                 if entry.isCharging {
                     latest.removeLast()
                     latest.append(.power(Sample(value: PowerSample(

@@ -101,7 +101,8 @@ struct TemperatureSensors: View {
     }
 
     var body: some View {
-        VStack(spacing: Cutaway.Space.cardGap) {
+        // Only what is on screen is built: a MacBook Pro has more than 30 sensors, and all of them change every second.
+        LazyVStack(spacing: Cutaway.Space.cardGap) {
             if let reading = feed.reading {
                 if reading.sensorCount > SensorGroups.searchable {
                     PanelSearchField(destination: Self.destination, prompt: "Find a sensor", query: $query, isSearching: $isSearching)
@@ -141,13 +142,9 @@ private struct SensorCard: View, Equatable {
             Text(group.limits).cutaway(group.needsAttention ? Cutaway.Typography.smallStrong : Cutaway.Typography.small)
                 .foregroundStyle(group.needsAttention ? colors.text : colors.secondTextOnCard)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 if group.hour.count > 1 { hour }
-                ForEach(group.sensors) { sensor in
-                    DetailRow(destination: Self.destination, name: sensor.name, value: sensor.text)
-                        .help("\(sensor.name), \(sensor.exact)")
-                        .accessibilityElement(children: .combine)
-                }
+                ForEach(group.sensors) { SensorRow(sensor: $0).equatable() }
             }
         }
     }
@@ -174,5 +171,18 @@ private struct SensorCard: View, Equatable {
                 parts: { [.init(text: value($0), style: Cutaway.Typography.appValue, isQuiet: false)] }, scrub: scrub, isTrailing: true)
         }
         .frame(height: 38)
+    }
+}
+
+/// Drawn again only when its own number changes.
+private struct SensorRow: View, Equatable {
+    let sensor: SensorGroups.Sensor
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.sensor == b.sensor }
+
+    var body: some View {
+        DetailRow(destination: TemperatureCards.destination, name: sensor.name, value: sensor.text)
+            .help("\(sensor.name), \(sensor.exact)")
+            .accessibilityElement(children: .combine)
     }
 }

@@ -173,7 +173,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         XCTAssertEqual(TemperatureNow.words(nil), "Thermal pressure: not reported")
     }
 
-    /// Lists as `ThermalSampler` names them. The laptop has what an M-series MacBook Pro reports; the desktop is put together
+    /// Lists as `ThermalSampler` names them. The laptop's was recorded on an M-series MacBook Pro; the desktop is put together
     /// from the names in the code.
     func testSensorListsOfALaptopAndADesktop() {
         func groups(_ names: [String], hasBattery: Bool) -> SensorGroups {
@@ -181,14 +181,14 @@ final class CutawayHeatPanelTests: XCTestCase {
             let sample = Sample(value: ThermalSample(sensors: names.enumerated().map { SensorReading(name: $0.element, celsius: 40 + Double($0.offset)) }))
             return SensorGroups(sample, hasBattery: hasBattery, unit: .celsius, order: &order) { _ in [] }
         }
-        let laptop = groups([
-            "CPU Package", "Efficiency Cores Cluster", "Efficiency Cores Die", "CPU Performance Core 1", "CPU Performance Core 2", "GPU Cluster 1", "GPU Cluster 2",
-            "SoC Core Cluster A", "SoC Hot Spot A", "SoC Hot Spot B", "Memory Proximity", "Storage Flash (NAND)", "Battery (Sensor 1)", "Battery (Sensor 2)",
-            "Palm Rest Proximity", "Air Intake Left", "Air Intake Right",
+        let laptop = groups(["CPU Package"] + (1...14).map { "CPU Core \($0)" } + [
+            "Efficiency Cores Cluster", "Efficiency Cores Die", "GPU Cluster 1", "GPU Cluster 2", "GPU Cluster 3", "SoC Core Cluster A", "SoC Core Cluster B",
+            "Chipset / SoC", "SoC Hot Spot A", "SoC Hot Spot B", "Storage Flash (NAND)", "Battery", "Battery (Sensor 1)", "Battery (Sensor 2)", "Battery (Sensor 3)",
+            "Palm Rest Proximity", "Trackpad Proximity", "Air Intake Left",
         ], hasBattery: true)
-        XCTAssertEqual(laptop.groups.map(\.title), ["CPU", "GPU", "Memory", "Storage", "Battery", "Other sensors"])
-        XCTAssertEqual(laptop.groups.map(\.sensors.count), [5, 2, 1, 1, 2, 6])
-        XCTAssertEqual(laptop.sensorCount, 17)
+        XCTAssertEqual(laptop.groups.map(\.title), ["CPU", "GPU", "Storage", "Battery", "Other sensors"], "No sensor for the memory")
+        XCTAssertEqual(laptop.groups.map(\.sensors.count), [17, 3, 1, 4, 8])
+        XCTAssertEqual(laptop.sensorCount, 33)
         let desktop = groups(["CPU Package", "CPU Core 1", "GPU Die", "GPU Cluster 3", "Heatsink", "Chipset / SoC", "Storage Flash (NAND)", "Battery"], hasBattery: false)
         XCTAssertEqual(desktop.groups.map(\.title), ["CPU", "GPU", "Storage", "Other sensors"])
         XCTAssertEqual(desktop.groups.last?.sensors.count, 3, "Nothing is left out, not even a battery that is not there")
@@ -377,6 +377,14 @@ final class CutawayHeatPanelTests: XCTestCase {
         pointer.leave()
         PictureCostTests.pause(0.05)
         XCTAssertTrue(words().contains("Now, at 58°:"), words())
+        // VoiceOver goes on from there, five degrees at a time, and past the end it is back at now.
+        XCTAssertTrue(pointer.accessibilityPerformIncrement())
+        PictureCostTests.pause(0.05)
+        XCTAssertTrue(words().contains("If it reaches 63°:"), words())
+        for _ in 0..<7 { _ = pointer.accessibilityPerformIncrement() }
+        XCTAssertEqual(pointer.target?.scrub.model.moment, 98)
+        _ = pointer.accessibilityPerformIncrement()
+        XCTAssertNil(pointer.target?.scrub.model.moment)
     }
 
     /// Nothing in these panels can reach the fans.
