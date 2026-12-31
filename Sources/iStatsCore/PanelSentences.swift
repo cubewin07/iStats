@@ -280,15 +280,17 @@ public enum PanelSentences {
     /// Below the line of memory pressure, such as "Normal now. Tight for 4 minutes at 14:05."
     /// - Parameters:
     ///   - tight: When the pressure was above normal, oldest first, from averages of a minute.
+    ///   - lasted: How long the last of them was, from `tightSeconds`. Without it, every minute in it counts in full.
     ///   - watched: How far back the readings go.
     ///   - end: The time of the last reading.
     ///   - clock: Writes a time of day.
     public static func pressure(
-        _ now: MemoryPressure, tight: [ClosedRange<TimeInterval>], watched: TimeInterval, end: TimeInterval, clock: (Date) -> String
+        _ now: MemoryPressure, tight: [ClosedRange<TimeInterval>], lasted: TimeInterval? = nil, watched: TimeInterval, end: TimeInterval,
+        clock: (Date) -> String
     ) -> String {
         func minutes(_ stretch: ClosedRange<TimeInterval>) -> Int {
             // A reading in the middle of a minute stands for all of it.
-            max(1, Int(((min(end, stretch.upperBound + 30) - stretch.lowerBound + 30) / 60).rounded()))
+            max(1, Int(((lasted ?? min(end, stretch.upperBound + 30) - stretch.lowerBound + 30) / 60).rounded()))
         }
         func length(_ minutes: Int) -> String { minutes == 1 ? "a minute" : "\(minutes) minutes" }
         guard now == .normal else {
@@ -303,6 +305,22 @@ public enum PanelSentences {
         return tight.count == 1
             ? "Normal now. Tight for \(length(minutes(last))) at \(time)."
             : "Normal now. Tight \(tight.count) times, last at \(time)."
+    }
+
+    /// How long memory was tight in a stretch. Four minutes rarely begin on the minute: they fill three and a part of two
+    /// others, and counting both parts in full would make them five.
+    /// - Parameter levels: 0 is normal, averages of a minute and the last reading itself, oldest first.
+    public static func tightSeconds(in stretch: ClosedRange<TimeInterval>, levels: [ChartPoint], end: TimeInterval) -> TimeInterval {
+        var sum = 0.0, counted: Double?
+        // The minutes beside it, which were tight for less than half, belong to it too.
+        for level in levels where level.value.isFinite && level.timestamp >= stretch.lowerBound - 90 && level.timestamp <= stretch.upperBound + 90 {
+            let minute = (level.timestamp / 60).rounded(.down) * 60
+            // The last reading lies in a minute that has its average already.
+            guard minute != counted else { continue }
+            counted = minute
+            sum += min(1, max(0, level.value)) * min(60, max(0, end - minute))
+        }
+        return sum
     }
 
     // MARK: - Panels

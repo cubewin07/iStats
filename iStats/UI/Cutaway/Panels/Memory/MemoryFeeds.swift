@@ -51,7 +51,9 @@ struct MemoryHour: Equatable {
         self.end = end
         tight = PressureLine.stretches(of: levels.filter { $0.timestamp > end - 3600 }, longestGap: Self.longestGap)
         let first = points.first { $0.timestamp > end - 3600 }?.timestamp ?? end
-        caption = PanelSentences.pressure(now, tight: tight, watched: end - first, end: end, clock: clock)
+        caption = PanelSentences.pressure(
+            now, tight: tight, lasted: tight.last.map { PanelSentences.tightSeconds(in: $0, levels: levels, end: end) }, watched: end - first, end: end,
+            clock: clock)
     }
 
     /// "14:05", or "2:05 PM" where that is usual.

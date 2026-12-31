@@ -77,6 +77,25 @@ final class MemoryGPUPanelTests: XCTestCase {
         XCTAssertEqual(hour.points.last?.timestamp, hour.end)
     }
 
+    /// Four minutes are four minutes at every second of the clock, also while they are still going on.
+    @MainActor
+    func testTheLengthDoesNotDependOnTheTimeOfDay() {
+        for shift in 0..<60 {
+            for (ago, now, text) in [(1_500.0, MemoryPressure.normal, "Normal now. Tight for 4 minutes at then."), (0, .warning, "Tight now, for 4 minutes.")] {
+                let end = 1_800_000_000 + Double(shift)
+                var minutes = MinuteSeries(), last: ChartPoint?
+                for age in stride(from: 3_600.0, through: 0, by: -5) {
+                    let isTight = age >= ago && age < ago + 240
+                    minutes.add(timestamp: end - age, value: isTight ? 1 : 0)
+                    last = ChartPoint(timestamp: end - age, value: isTight ? 1 : 0)
+                }
+                let levels = HistorySeries.minutes(
+                    minutes.buckets(duration: 3_780, bucketWidth: 60, referenceDate: Date(timeIntervalSince1970: end)), latest: last)
+                XCTAssertEqual(MemoryHour(points: levels, levels: levels, now: now, end: end) { _ in "then" }.caption, text, "\(shift) s past the minute")
+            }
+        }
+    }
+
     /// Swap in use at normal pressure is ordinary (ADR 0016): no word about it, no amber, no alert strip.
     func testSwapAtNormalPressureIsNoWarning() throws {
         let gigabyte = 1_073_741_824.0
