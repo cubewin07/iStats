@@ -984,6 +984,8 @@ extension CutawayPalette {
     public static func alertChart(dark: Bool) -> RGBColor { dark ? PaletteContrast.black.withAlpha(0.16) : PaletteContrast.white.withAlpha(0.6) }
     /// "Still going on".
     public static func goingOnText(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFF9E73 : 0xA8330F) }
+    /// What is left of the fill of a disk that the alert is not about. The board has 0.85, where white words are too faint.
+    public static let otherDisk = 0.95
     /// A menu beside quiet words (`at.sel`).
     public static func quietPill(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.12 : 0.75) }
     /// The empty part of a slider and its edge, as the browser draws them on the board.

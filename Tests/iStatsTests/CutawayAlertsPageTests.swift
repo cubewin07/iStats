@@ -313,6 +313,7 @@ final class CutawayAlertsPageTests: XCTestCase {
         waitForAnswer(battery) { battery.answer != nil }
         XCTAssertTrue(battery.answer?.sentence.hasPrefix("At this pace, that is around ") == true, "\(battery.answer?.sentence ?? "")")
         XCTAssertGreaterThan(battery.answer?.chart?.ahead.count ?? 0, 1)
+        XCTAssertGreaterThan(battery.answer?.chart?.points.count ?? 0, 400, "Today's charge")
         XCTAssertEqual(battery.now.text, "78% right now")
     }
 
@@ -366,6 +367,9 @@ final class CutawayAlertsPageTests: XCTestCase {
         XCTAssertTrue(try text(window).contains("has not allowed banners yet"))
         _ = try element(window, "Allow banners").press()
         XCTAssertEqual(standIn.asked, ["ask"])
+        _ = try element(window, "Send a test alert").press()
+        SettingsWindowProbe.pause(0.1)
+        XCTAssertEqual(standIn.asked, ["ask", "test"], "The first test asks for permission")
         standIn.banners.permission = .blocked
         XCTAssertTrue(try text(window).contains("macOS blocks banners"))
         _ = try element(window, "Allow banners in System Settings").press()
@@ -374,7 +378,7 @@ final class CutawayAlertsPageTests: XCTestCase {
         XCTAssertFalse(try text(window).contains("banners"))
         _ = try element(window, "Send a test alert").press()
         SettingsWindowProbe.pause(0.1)
-        XCTAssertEqual(standIn.asked, ["ask", "test"])
+        XCTAssertEqual(standIn.asked, ["ask", "test", "test"])
     }
 
     func testPermissions() {
@@ -437,6 +441,10 @@ final class CutawayAlertsPageTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(ratios.min() ?? 0, 4.5, "\(isDark) \(x) \(y)")
                 }
             }
+            // The track is see-through, on the card and the light. White is its lightest ground, and dark mode only gets darker.
+            let track = CutawayPalette.Skin(for: .overview, dark: isDark).track.composited(over: isDark ? CutawayPalette.lightColor(for: .overview, dark: true, wide: true, x: 0.6, y: 0.5) : PaletteContrast.white)
+            let other = CutawayPalette.SettingsTint(.disk, dark: isDark).fill.withAlpha(CutawayPalette.otherDisk).composited(over: track)
+            XCTAssertGreaterThanOrEqual(PaletteContrast.white.contrastRatio(with: other), 4.5)
             XCTAssertGreaterThanOrEqual(CutawayPalette.bannerButtonText(dark: isDark).contrastRatio(with: CutawayPalette.bannerButton(dark: isDark)), 4.5)
         }
     }

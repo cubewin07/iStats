@@ -99,7 +99,7 @@ struct AlertDiskBars: View {
                         words.foregroundStyle(settingsColors.text)
                         // White on the filled part, also where the words are longer than it is.
                         ZStack(alignment: .leading) {
-                            tint.fill
+                            tint.fill.opacity(bar.isWatched || bars.count == 1 ? 1 : CutawayPalette.otherDisk)
                             words.foregroundStyle(Color(PaletteContrast.white))
                         }
                         .frame(width: width, alignment: .leading)
@@ -109,7 +109,6 @@ struct AlertDiskBars: View {
                 }
                 .frame(height: Cutaway.SettingsSize.diskBar)
                 .clipShape(RoundedRectangle(cornerRadius: Cutaway.Radius.diskBar, style: .circular))
-                .opacity(bar.isWatched || bars.count == 1 ? 1 : 0.85)
             }
         }
         .padding(.vertical, 4)

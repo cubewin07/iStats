@@ -382,6 +382,7 @@ final class CutawaySettingsTests: XCTestCase {
         // The alerts of the board.
         store.notificationsEnabled = true
         store.memoryAlertCriticalPressureOnly = false
+        store.defaultAlertCooldownSeconds = 900
         for (kind, limit, wait) in [(AlertKind.cpu, 90.0, 30.0), (.memory, 85, 30), (.temperature, 90, 15), (.disk, 90, 0), (.batteryLow, 20, 0)] {
             store.updateAlertRule(kind) {
                 $0.enabled = true
@@ -405,11 +406,12 @@ final class CutawaySettingsTests: XCTestCase {
             for (name, mac, hasBattery, fans, section) in macs {
                 let coordinator = MetricsCoordinator(preferencesStore: store)
                 coordinator.setMachineForTesting(Machine(productName: mac, modelIdentifier: nil))
+                let hasHour = ["-Alerts", "-Temperature", ""].contains(name)
+                if !hasHour { coordinator.handleReadings([.power(Sample(value: PowerSample(hasBattery: hasBattery, charge: hasBattery ? 78 : nil)))]) }
                 coordinator.handleReadings([
-                    .power(Sample(value: PowerSample(hasBattery: hasBattery, charge: hasBattery ? 78 : nil))),
                     .fan(Sample(value: FanSample(fans: (0..<fans).map { FanReading(name: "Fan \($0 + 1)", rpm: 2_000) }))),
                 ])
-                if ["-Alerts", "-Temperature", ""].contains(name) {
+                if hasHour {
                     CutawayAlertsPageTests.addHour(to: coordinator)
                     CutawayAlertsPageTests.addDisksAndBattery(to: coordinator)
                     CutawayAlertsPageTests.addLately(to: coordinator)
@@ -436,7 +438,7 @@ final class CutawaySettingsTests: XCTestCase {
                     for category in MetricCategory.allCases { try write("-\(category.rawValue)Tall", CGSize(width: 1_000, height: 1_500), nil, .category(category)) }
                 }
                 if name == "-Basics" { try write("-BasicsTall", CGSize(width: 1_000, height: 1_240)) }
-                if name == "-Alerts" { try write("-AlertsTall", CGSize(width: 1_000, height: 1_640)) }
+                if name == "-Alerts" { try write("-AlertsTall", CGSize(width: 1_000, height: 1_960)) }
                 if name == "-Alerts" { try write("-AlertsTall-Small", CGSize(width: smallest.width, height: 1_760)) }
                 if name == "-Basics" { try write("-Found", full, "storage") }
                 if ["-Basics", "-About", "-Air", "-Temperature", "-Alerts"].contains(name) { try write("\(name)-Small", smallest) }

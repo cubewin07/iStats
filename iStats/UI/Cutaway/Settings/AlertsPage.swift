@@ -12,12 +12,12 @@ final class AlertBanners: ObservableObject {
 
     @Published var permission: Permission
     /// Looks again: it may have changed in System Settings.
-    var refresh: () async -> Void = {}
+    var refresh: @MainActor () async -> Void = {}
     /// Lets macOS ask the user.
     var ask: () -> Void = {}
     /// The same, but only if macOS has not asked yet.
     var askIfNeeded: () -> Void = {}
-    var sendTest: () async -> Void = {}
+    var sendTest: @MainActor () async -> Void = {}
     /// Opens the panel that explains an alert, as a click on its banner does.
     var showPanel: (AlertKind) -> Void = { _ in }
 
@@ -28,7 +28,11 @@ final class AlertBanners: ObservableObject {
         banners.refresh = { await manager.refreshAuthorizationStatus() }
         banners.ask = { Task { await manager.requestAuthorization() } }
         banners.askIfNeeded = { manager.requestAuthorizationIfNeeded() }
-        banners.sendTest = { await AlertCoordinator.shared.sendTestNotification() }
+        banners.sendTest = {
+            // The first test is a good moment for macOS to ask.
+            if manager.authorizationStatus == .notDetermined { await manager.requestAuthorization() }
+            if manager.isAuthorized { await AlertCoordinator.shared.sendTestNotification() }
+        }
         banners.showPanel = { manager.onNotificationClicked?(AlertCoordinator.AlertType(kind: $0).notificationIdentifier) }
         banners.following = manager.$authorizationStatus.dropFirst().sink { [weak banners] in banners?.permission = permission($0) }
         return banners
@@ -121,7 +125,7 @@ struct AlertsPage: View {
                     }
                     HStack(spacing: 12) {
                         SettingsButton("Send a test", spoken: "Send a test alert") { Task { await banners.sendTest() } }
-                            .disabled(banners.permission != .allowed)
+                            .disabled(banners.permission == .blocked)
                         SettingsNote(Self.note(isOn: store.notificationsEnabled, isPaused: store.isSamplingPaused))
                     }
                 }
