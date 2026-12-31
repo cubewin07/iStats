@@ -908,7 +908,14 @@ extension CutawayPalette {
     /// Under white words: a widget that is in the menu bar (`t.w_…`, 0.5 in dark mode), its piece and its category (0.6).
     public static func widgetFill(_ category: MetricCategory, dark: Bool, strength: Double = 0.6) -> RGBColor {
         let skin = Skin(for: .category(category), dark: dark)
-        return dark ? skin.tile.mixed(with: PaletteContrast.black, by: 0.25).withAlpha(strength) : skin.accent
+        // The drawing has 0.25 for all. The light tiles need more, or white words on them stay below 4.5 to 1.
+        let shade: Double
+        switch category {
+        case .memory, .disk, .fan: shade = 0.36
+        case .power: shade = 0.44
+        default: shade = 0.25
+        }
+        return dark ? skin.tile.mixed(with: PaletteContrast.black, by: shade).withAlpha(strength) : skin.accent
     }
 
     /// The large card with the preview, at 150 degrees.

@@ -96,14 +96,10 @@ struct CategoryPage: View {
         .background { OptionLight(options: [.monitor(category)], radius: Cutaway.Radius.settingsHero) }
     }
 
-    /// Why there are no readings, or that the first is on its way.
+    /// Why there are no readings.
     private var problem: String? {
         guard store.isCategoryEnabled(category), !store.isSamplingPaused, !isMissing else { return nil }
-        switch state.availability[category] {
-        case .some(.available): return nil
-        case .some(.unavailable(let reason)): return "No readings: \(reason)"
-        case .none: return "Waiting for the first reading"
-        }
+        return state.problems[category].map { "No readings: \($0)" }
     }
 
     // MARK: - Options of the widgets

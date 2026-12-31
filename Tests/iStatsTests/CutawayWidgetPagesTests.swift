@@ -36,7 +36,13 @@ final class CutawayWidgetPagesTests: XCTestCase {
         let view = CutawaySettings(
             store: store, coordinator: coordinator, navigation: navigation, actions: CutawaySettingsTests.Asked().actions,
             version: CutawaySettingsTests.version)
+            .modifier(WithoutActivation())
         return (SettingsWindowProbe.window(view, size: CGSize(width: 1_000, height: height)), navigation)
+    }
+
+    /// Inside the first chip: title 48, words 26, gap 16, inset 16, desktop 92, gap 14.
+    private var firstPiece: CGPoint {
+        CGPoint(x: 308 + 32 + 18 + 20, y: 28 + 48 + (coordinator.isShownBesideANotch ? 44 : 26) + 16 + 16 + 92 + 14 + 20)
     }
 
     private func element(_ window: NSWindow, _ name: String, _ role: NSAccessibility.Role? = nil) throws -> SettingsWindowProbe.Element {
@@ -86,16 +92,14 @@ final class CutawayWidgetPagesTests: XCTestCase {
         var changes = 0
         let watch = store.$menuBarItems.dropFirst().sink { _ in changes += 1 }
         defer { watch.cancel() }
-        // The middle of the chips: title 48, words 26, gap 16, inset 16, desktop 92, gap 14.
-        let y: CGFloat = 28 + 48 + (coordinator.isShownBesideANotch ? 44 : 26) + 16 + 16 + 92 + 14 + 20
         func send(_ type: NSEvent.EventType, _ x: CGFloat) throws {
             let event = try XCTUnwrap(NSEvent.mouseEvent(
-                with: type, location: NSPoint(x: x, y: window.frame.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                with: type, location: NSPoint(x: x, y: window.frame.height - firstPiece.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
             window.sendEvent(event)
             SettingsWindowProbe.pause(0.03)
         }
-        let start: CGFloat = 308 + 32 + 18 + 20
+        let start = firstPiece.x
         try send(.leftMouseDown, start)
         for x in stride(from: start + 6, through: start + 330, by: 12) { try send(.leftMouseDragged, x) }
         XCTAssertEqual(changes, 0, "The menu bar stays as it is while a piece is dragged")
@@ -110,11 +114,10 @@ final class CutawayWidgetPagesTests: XCTestCase {
         let (window, _) = window(.menuBar)
         defer { SettingsWindowProbe.close(window) }
         SettingsWindowProbe.pause(0.4)
-        // Tab goes through the search field first.
-        for _ in 0..<6 where store.activeMenuBarItems.first == cpu {
-            SettingsWindowProbe.press(window, "\t", 48)
-            SettingsWindowProbe.press(window, "\u{F703}", 124)
-        }
+        // A click gives it the keyboard. In a test process Tab does not get into a scrolling page.
+        SettingsWindowProbe.click(window, firstPiece.x, firstPiece.y)
+        XCTAssertEqual(store.activeMenuBarItems, [cpu, memory, network])
+        SettingsWindowProbe.press(window, "\u{F703}", 124)
         XCTAssertEqual(store.activeMenuBarItems, [memory, cpu, network])
         SettingsWindowProbe.press(window, "\u{F703}", 124)
         XCTAssertEqual(store.activeMenuBarItems, [memory, network, cpu], "It keeps the keyboard")
@@ -132,7 +135,7 @@ final class CutawayWidgetPagesTests: XCTestCase {
             return try XCTUnwrap(all.first { ($0.name + $0.value).contains("CPU, Cluster bars") && $0.role != .button }, "\(all)")
         }
         func act(_ name: String) throws {
-            let actions = (try piece().object as? any NSAccessibilityProtocol)?.accessibilityCustomActions() ?? []
+            let actions = try piece().object.value(forKey: "accessibilityCustomActions") as? [NSAccessibilityCustomAction] ?? []
             let action = try XCTUnwrap(actions.first { $0.name == name }, "\(actions.map(\.name))")
             if let handler = action.handler { _ = handler() } else { _ = (action.target as? NSObject)?.perform(action.selector, with: action) }
             SettingsWindowProbe.pause(0.2)
@@ -342,8 +345,8 @@ final class CutawayWidgetPagesTests: XCTestCase {
         let expected: [(MetricCategory, [String])] = [
             (.network, ["Watch Network", "Up and down", "Two-way history", "Activity arrows", "Put both speeds on, two lines",
                         "Open history on the last, hour", "Network connection to watch, en9 (not connected)"]),
-            (.thermal, ["Sensor, hottest sensor", "High temperature alert"]), (.disk, ["Put both speeds on", "Low disk space alert"]),
-            (.power, ["Watch Battery", "Low battery alert", "Battery full"]), (.fan, ["Watch Fans", "Fan symbol"]),
+            (.thermal, ["Sensor, hottest sensor", "High Temperature alert"]), (.disk, ["Put both speeds on", "Low Disk Space alert"]),
+            (.power, ["Watch Battery", "Low Battery alert", "Battery full"]), (.fan, ["Watch Fans", "Fan symbol"]),
             (.memory, ["Memory cells"]), (.gpu, ["Load bar"]),
         ]
         for (category, names) in expected {
@@ -389,18 +392,29 @@ final class CutawayWidgetPagesTests: XCTestCase {
         XCTAssertEqual(CategoryPage.nameNote(.thermal, hasBattery: true), "Only for “Peak history”.")
     }
 
-    /// White on the pieces and on the cards that are in the menu bar, over the darkest and the lightest ground they lie on.
+    /// White on the pieces, the tiles and the cards that are in the menu bar, wherever they lie on the page.
     func testWhiteWordsHaveEnoughContrast() {
+        let white = PaletteContrast.white
         for category in MetricCategory.allCases {
-            XCTAssertGreaterThanOrEqual(PaletteContrast.white.contrastRatio(with: CutawayPalette.widgetFill(category, dark: false)), 4.5, "\(category)")
-            for (strength, tint) in [(0.6, 0.09), (0.5, 0.0)] {
-                for light in CutawayPalette.glows(for: .overview, dark: true, wide: true).map(\.color) {
-                    let ground = CutawayPalette.widgetFill(category, dark: true, strength: strength)
-                        .composited(over: PaletteContrast.white.withAlpha(tint).composited(over: light))
-                    XCTAssertGreaterThanOrEqual(PaletteContrast.white.contrastRatio(with: ground), 4.5, "\(category) \(strength)")
+            XCTAssertGreaterThanOrEqual(white.contrastRatio(with: CutawayPalette.widgetFill(category, dark: false)), 4.5, "\(category)")
+            for (strength, tint) in [(0.6, 0.09), (0.6, 0), (0.5, 0)] {
+                let fill = CutawayPalette.widgetFill(category, dark: true, strength: strength)
+                let ratios = stride(from: 0.31, through: 1, by: 0.03).flatMap { x in
+                    stride(from: 0.0, through: 1, by: 0.05).map { y -> Double in
+                        let light = CutawayPalette.lightColor(for: .overview, dark: true, wide: true, x: x, y: y)
+                        return white.contrastRatio(with: fill.composited(over: white.withAlpha(tint).composited(over: light)))
+                    }
                 }
+                XCTAssertGreaterThanOrEqual(ratios.min() ?? 0, 4.5, "\(category) \(strength) \(tint)")
             }
         }
+    }
+}
+
+/// The tests run in the background, where the first click only brings a window to the front.
+private struct WithoutActivation: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) { content.allowsWindowActivationEvents(true) } else { content }
     }
 }
 

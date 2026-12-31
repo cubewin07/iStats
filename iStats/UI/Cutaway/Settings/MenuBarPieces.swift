@@ -77,6 +77,8 @@ struct MenuBarPieces: View {
             // Outside the offset: the place in the row, not that of the pointer.
             .background(GeometryReader { Color.clear.preference(key: Frames.self, value: [piece.id: $0.frame(in: .named(Self.space))]) })
             .zIndex(isDragged ? 1 : 0)
+            // A click gives it the keyboard, so that the arrow keys go on from there.
+            .onTapGesture { focused = piece.id }
             .gesture(moving(piece))
             .focusable()
             .focused($focused, equals: piece.id)
@@ -106,6 +108,7 @@ struct MenuBarPieces: View {
             .onEnded { _ in
                 guard let drag else { return }
                 layout.order(drag.order)
+                focused = drag.id
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { self.drag = nil }
             }
     }
