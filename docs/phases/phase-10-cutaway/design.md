@@ -229,7 +229,7 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 
 **GPU.** The chip draws the last minute of renderer and tiler in lit cells. Beside it, Tiler → Renderer → Display; below, power, temperature and memory. *Now:* the last minute of each app as a small curve; graphics memory. *Details:* engines, device, displays, driver resets.
 
-**Temperature.** The Mac you own, seen from above with its lid off, with heat contours under its parts. Each part carries its own name and temperature, such as "Memory 44°". Selecting a part selects the reading. Scale 20 to 105 °C with each part's own warm and hot limits (#38), and the lowest and highest since iStats started. *Now:* 30 minutes of heat above app activity on the same timeline.
+**Temperature.** The Mac you own, seen from above with its lid off, with heat contours under its parts. Each part carries its own name and temperature, such as "Memory 44°". Selecting a part selects the reading. Scale 20 to 105 °C with each part's own warm and hot limits (#38), and the lowest and highest of the day (see "Words for time"). *Now:* 30 minutes of heat above app activity on the same timeline.
 
 | Mac | What the picture shows |
 |---|---|
@@ -243,7 +243,7 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 
 The layouts are simplified. Positions follow the real machine; shapes do not copy it. A part without a sensor, such as the mini's power supply, has a name and no number.
 
-**Fans.** Speed against heat, drawn as a line that turns from blue to red across the zones Quiet, You can hear them and Loud. The bright stretch is what the last hour used, and the marker always sits on the curve; the number is the real reading. Pointing at the line reads "If it reaches 75°: about 4,200 RPM". *Now:* both fans with a ring that shows how much of their range they use, then processor power by app. *History:* speed and heat as two charts.
+**Fans.** Speed against heat, drawn as a line that turns from blue to red across the zones Quiet, You can hear them and Loud. The bright stretch is what the last hour used, and the marker always sits on the curve; the number is the real reading. Pointing at the line reads "If it reaches 75°: about 4,200 RPM". The axis ends at "100° peak", because the heat is that of the hottest sensor. *Now:* both fans with a ring that shows how much of their range they use, then processor power by app. *History:* speed and heat as two charts.
 - Zones start at 30% and 55% of the fan's own range, which gives 3,000 and 4,500 RPM for a 1,200 to 7,200 fan. Without a known range, use 3,000 and 4,500.
 
 **Network.** Down and up numbers over five minutes of mirrored traffic on one scale. Scrubbing changes the numbers. The route is This Mac – Wi-Fi 88% – router – 14 ms – Internet. *Now:* response time with slow moments marked, "Good enough for" (video calls, online games, 4K video), session totals, local address with Copy. *Connection:* signal, noise, link speed, gateway, DNS, interfaces.
