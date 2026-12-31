@@ -275,7 +275,7 @@ The layouts are simplified. Positions follow the real machine; shapes do not cop
 
 ## 9. Settings
 
-Window 1000 × 740 pt. Left: search, The basics, Menu bar, Alerts, the opened Mac as a map of the categories, About. Parts that are not watched lose their colour. Right: one page with a large heading and sentences whose values are pills, such as "Tell me when CPU stays above **90%** for **30 seconds**".
+Window 1000 × 740 pt, at least 900 × 620, so that the map is never cut. Left: search, The basics, Menu bar, Alerts, the opened Mac as a map of the categories, About. Parts that are not watched lose their colour. Right: one page with a large heading and sentences whose values are pills, such as "Tell me when CPU stays above **90%** for **30 seconds**". The words on a pill have a contrast of at least 4.5 to 1; where an accent does not reach that, they get a little darker, or lighter in dark mode.
 
 - **Menu bar:** a preview on a light or dark desktop, chips to remove and reorder, the presets Minimal, Everyday and Everything, colour, and a gallery whose cards say "Add" or "In your menu bar". "Everyday" is the existing `balanced` preset with a new title.
 - **Alerts:** each rule is a sentence. CPU, memory and temperature show the last hour against the limit and "Would have told you once in the last hour". Disk and battery show where things stand now.
