@@ -100,7 +100,7 @@ final class OverviewPartTests: XCTestCase {
         }
         let mini = try XCTUnwrap(GalleryPart.settingsMap.cases.first { $0.name == "board" })
         let spoken = try await CutawayPartTests.spoken(mini, of: .settingsMap)
-        XCTAssertEqual(spoken.first, "Network settings")
+        XCTAssertEqual(spoken.first, "Fans settings")
         XCTAssertEqual(spoken.count, 8, "The second fan is not mentioned: \(spoken)")
         XCTAssertTrue(spoken.contains("Disk settings, 1 alert"))
     }
