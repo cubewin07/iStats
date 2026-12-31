@@ -10,18 +10,20 @@ struct CutawaySettings: View {
     @ObservedObject var navigation: SettingsNavigationModel
     let actions: SettingsActions
     let updates: UpdateManager
+    let version: AppVersion
     let cache: PictureCache
     @StateObject private var feed: SettingsFeed
 
     init(
         store: PreferencesStore, coordinator: MetricsCoordinator, navigation: SettingsNavigationModel, actions: SettingsActions = .live,
-        updates: UpdateManager = .shared, cache: PictureCache = .shared
+        updates: UpdateManager = .shared, version: AppVersion = UpdateManager.bundleAppVersion(), cache: PictureCache = .shared
     ) {
         self.store = store
         self.coordinator = coordinator
         self.navigation = navigation
         self.actions = actions
         self.updates = updates
+        self.version = version
         self.cache = cache
         _feed = StateObject(wrappedValue: SettingsFeed(coordinator: coordinator, store: store))
     }
@@ -45,7 +47,6 @@ struct CutawaySettings: View {
         .background(SettingsLight(cache: cache))
         .background(WindowSight { feed.setSeen($0) })
         .ignoresSafeArea()
-        .frame(minWidth: Cutaway.SettingsSize.smallestWindow.width, minHeight: Cutaway.SettingsSize.smallestWindow.height)
     }
 
     // MARK: - Pages
@@ -55,7 +56,7 @@ struct CutawaySettings: View {
         let hasBattery = feed.state.hasBattery
         switch navigation.selection {
         case .general: BasicsPage(store: store, state: feed.state, navigation: navigation, actions: actions)
-        case .about: AboutPage(store: store, coordinator: coordinator, navigation: navigation, actions: actions, updates: updates)
+        case .about: AboutPage(store: store, coordinator: coordinator, navigation: navigation, actions: actions, updates: updates, version: version)
         // The pages of the older window, until 10.19 and 10.20 replace them.
         case .menuBar: OlderPage(title: "Your menu bar") { MenuBarSettingsView(store: store, coordinator: coordinator) }
         case .category(let category):
@@ -132,7 +133,6 @@ private struct SettingsSidebarColumn: View {
                 .padding(EdgeInsets(
                     top: Cutaway.SettingsSize.windowButtons, leading: Cutaway.SettingsSize.sidebarInset, bottom: 10,
                     trailing: Cutaway.SettingsSize.sidebarInset))
-                .zIndex(1)
             if isLooking { results } else { pages }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -145,7 +145,7 @@ private struct SettingsSidebarColumn: View {
 
     private var pages: some View {
         VStack(spacing: 0) {
-            // Everything fits from 640 pt. A lower window scrolls.
+            // Everything fits, but a map may grow.
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 0) {
                     ForEach([SettingsSection.general, .menuBar, .notifications]) { row($0) }

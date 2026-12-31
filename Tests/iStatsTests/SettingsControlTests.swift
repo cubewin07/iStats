@@ -92,22 +92,11 @@ final class SettingsControlTests: XCTestCase {
         let values = Values(), window = SettingsWindowProbe.window(Sample(values: values), size: CGSize(width: 600, height: 340))
         defer { SettingsWindowProbe.close(window) }
         SettingsWindowProbe.pause(0.2)
-        var titles = [String](), checked = [String]()
-        let popUp = try XCTUnwrap(class_getInstanceMethod(NSMenu.self, #selector(NSMenu.popUp(positioning:at:in:))))
-        let caught: @convention(block) (NSMenu, NSMenuItem?, NSPoint, NSView?) -> Bool = { menu, _, _, _ in
-            menu.delegate?.menuNeedsUpdate?(menu)
-            let items = menu.items.filter { !$0.isSeparatorItem && !$0.title.isEmpty }
-            titles = items.map(\.title)
-            checked = items.filter { $0.state == .on }.map(\.title)
-            if let index = menu.items.firstIndex(where: { $0.title == "5 seconds" }) { menu.performActionForItem(at: index) }
-            return true
+        let menu = try SettingsWindowProbe.menu(choosing: "5 seconds") {
+            SettingsWindowProbe.click(window, 20 + 22 + Cutaway.Typography.sentence.width(of: "Refresh every") + 30, 170 - 59 * 1.5)
         }
-        let before = method_setImplementation(popUp, imp_implementationWithBlock(caught))
-        defer { method_setImplementation(popUp, before) }
-        SettingsWindowProbe.click(window, 20 + 22 + Cutaway.Typography.sentence.width(of: "Refresh every") + 30, 170 - 59 * 1.5)
-        for _ in 0..<20 where titles.isEmpty { SettingsWindowProbe.pause(0.1) }
-        XCTAssertEqual(titles, ["1 second", "2 seconds", "5 seconds"])
-        XCTAssertEqual(checked, ["2 seconds"])
+        XCTAssertEqual(menu.titles, ["1 second", "2 seconds", "5 seconds"])
+        XCTAssertEqual(menu.checked, ["2 seconds"])
         XCTAssertEqual(values.seconds, 5)
     }
 
@@ -191,6 +180,30 @@ enum SettingsWindowProbe {
             _ = object.perform(selector)
             return true
         }
+    }
+
+    /// Catches the menu that `open` opens, reads it and chooses an item. It never gets onto the desktop, where it would take over
+    /// the run loop and wait for the user. SwiftUI opens it with a private method of AppKit, so this skips where there is none.
+    static func menu(choosing title: String, _ open: () -> Void) throws -> (titles: [String], checked: [String]) {
+        let name = NSSelectorFromString("popUpMenu:atLocation:width:view:selectedItemIndexProvider:font:positioningRect:flags:options:")
+        guard let method = NSClassFromString("NSCocoaMenuImpl").flatMap({ class_getInstanceMethod($0, name) }) else {
+            throw XCTSkip("This macOS opens menus in another way")
+        }
+        var titles = [String](), checked = [String]()
+        // Only the first argument is of interest. The others stay in their registers.
+        let caught: @convention(block) (AnyObject, NSMenu) -> Void = { _, menu in
+            menu.delegate?.menuNeedsUpdate?(menu)
+            let items = menu.items.filter { !$0.isSeparatorItem && !$0.title.isEmpty }
+            titles = items.map(\.title)
+            checked = items.filter { $0.state == .on }.map(\.title)
+            if let index = menu.items.firstIndex(where: { $0.title == title }) { menu.performActionForItem(at: index) }
+        }
+        let before = method_setImplementation(method, imp_implementationWithBlock(caught))
+        defer { method_setImplementation(method, before) }
+        open()
+        for _ in 0..<20 where titles.isEmpty { pause(0.05) }
+        pause(0.1)
+        return (titles, checked)
     }
 
     static func pause(_ seconds: Double) { PictureCostTests.pause(seconds) }

@@ -357,7 +357,7 @@ extension Cutaway.Typography {
 /// Sizes of `nset.js`.
 extension Cutaway.Typography {
     /// The heading of a page (`big`).
-    static let pageTitle = Style(42, .bold, tightness: 0.03)
+    static let pageTitle = Style(42, .semibold, tightness: 0.03)
     /// The sentences and the values in them (`say`).
     static let sentence = Style(18, .semibold, tightness: 0.015)
     /// Above a group of cards (`h2`).
@@ -380,7 +380,8 @@ extension Cutaway.Radius {
 extension Cutaway {
     enum SettingsSize {
         static let window = CGSize(width: 1_000, height: 740)
-        static let smallestWindow = CGSize(width: 900, height: 560)
+        /// Low enough for small screens, and high enough for the whole map.
+        static let smallestWindow = CGSize(width: 900, height: 620)
         static let sidebar: CGFloat = 308
         static let sidebarInset: CGFloat = 16
         static let sidebarItem: CGFloat = 42

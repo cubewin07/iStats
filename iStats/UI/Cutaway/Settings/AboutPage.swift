@@ -8,6 +8,7 @@ struct AboutPage: View {
     let navigation: SettingsNavigationModel
     let actions: SettingsActions
     @ObservedObject var updates: UpdateManager = .shared
+    var version = UpdateManager.bundleAppVersion()
 
     @State private var didCopy = false
     @State private var shownNotes: ShownNotes?
@@ -19,19 +20,19 @@ struct AboutPage: View {
 
     var body: some View {
         SettingsPage(navigation: navigation) {
-            UpdateCard(content: UpdateCardContent(updates.state, version: UpdateManager.bundleAppVersion(), lastCheck: store.lastUpdateCheckDate), act: act)
+            UpdateCard(content: UpdateCardContent(updates.state, version: version, lastCheck: store.lastUpdateCheckDate), act: act)
                 .background { OptionLight(options: [.checkForUpdates], radius: Cutaway.Radius.settingsHero) }
                 .padding(EdgeInsets(top: -12, leading: -16, bottom: 0, trailing: -16))
             GroupTitle("What stays private")
             SettingsCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 10) {
                     paragraph("Readings stay in memory while iStats runs. They are never saved or sent anywhere. Only your settings are saved.")
                     paragraph("""
                         iStats goes online for two things: asking GitHub for updates, which you can turn off in The basics, and opening an \
                         empty connection to 1.1.1.1 or 8.8.8.8 to check that you are online and how fast the answer comes.
                         """)
                 }
-                .padding(.vertical, 16)
+                .padding(.vertical, 19)
                 .background { OptionLight(options: [.privacy]) }
             }
             GroupTitle("Need a hand?")
@@ -57,7 +58,7 @@ struct AboutPage: View {
     }
 
     private func paragraph(_ text: String) -> some View {
-        Text(text).cutaway(Cutaway.Typography.paragraph).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+        Text(text).cutaway(Cutaway.Typography.paragraph).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
     }
 
     private func act(_ action: UpdateCardContent.Action) {

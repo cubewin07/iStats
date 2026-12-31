@@ -77,11 +77,16 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
         newWindow.toolbarStyle = .unified
         if usesCutaway { Self.letTheLightThrough(newWindow) }
         newWindow.title = "iStats Settings"
+        // The window takes the size of its content, so that of the drawing and the remembered one come after it.
+        if usesCutaway {
+            newWindow.contentViewController = hostingController
+            newWindow.setContentSize(Self.cutawaySize())
+        }
         newWindow.center()
         if let frameAutosaveName {
             newWindow.setFrameAutosaveName(frameAutosaveName)
         }
-        newWindow.contentViewController = hostingController
+        if !usesCutaway { newWindow.contentViewController = hostingController }
         newWindow.isReleasedWhenClosed = false
         newWindow.delegate = self
 
@@ -93,7 +98,10 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
 
     private func makeContentController() -> NSViewController {
         if usesCutaway {
-            return NSHostingController(rootView: CutawaySettings(store: store, coordinator: coordinator, navigation: navigation))
+            let controller = NSHostingController(rootView: CutawaySettings(store: store, coordinator: coordinator, navigation: navigation))
+            // The window keeps its own limits: SwiftUI would add the height of the hidden title bar to them.
+            controller.sizingOptions = []
+            return controller
         }
         return NSHostingController(rootView: SettingsView(
             store: store,
@@ -114,9 +122,16 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
     private static func letTheLightThrough(_ window: NSWindow) {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.toolbarStyle = .unifiedCompact
+        window.toolbarStyle = .unified
         window.toolbar = NSToolbar(identifier: "iStatsSettings")
         window.titlebarSeparatorStyle = .none
+    }
+
+    /// SwiftUI clears `minSize` of the window that holds it, so the limit of the Cutaway window is kept here.
+    public func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        guard usesCutaway else { return frameSize }
+        let smallest = Cutaway.SettingsSize.smallestWindow
+        return NSSize(width: max(smallest.width, frameSize.width), height: max(smallest.height, frameSize.height))
     }
 
     /// Closes the Settings window if open.

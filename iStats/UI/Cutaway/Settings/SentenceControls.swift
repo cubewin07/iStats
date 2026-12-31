@@ -488,7 +488,8 @@ struct PageTitle: View {
     var body: some View {
         Text(text).cutaway(Cutaway.Typography.pageTitle)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(minHeight: 48, alignment: .leading)
+            // The line of the board is 48 pt high, that of the font 50.
+            .padding(.vertical, -1)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -524,18 +525,20 @@ struct SettingsPage<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollViewReader { proxy in
+        GeometryReader { page in ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .foregroundStyle(settingsColors.text)
                     .padding(Cutaway.SettingsSize.page)
-                    .frame(maxWidth: Cutaway.SettingsSize.widestPage, alignment: .topLeading)
+                    // As wide as the page and not as the scroll view leaves: a scroll bar that is always there takes its room
+                    // from the margin, not from the cards.
+                    .frame(width: min(Cutaway.SettingsSize.widestPage, page.size.width), alignment: .topLeading)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .environment(\.pointedOption, navigation.pointed)
             .onAppear { go(to: navigation.pointed, proxy, animated: false) }
             .onChange(of: navigation.pointed) { go(to: $0, proxy, animated: true) }
-        }
+        } }
     }
 
     private func go(to pointed: SettingsNavigationModel.Pointed?, _ proxy: ScrollViewProxy, animated: Bool) {
