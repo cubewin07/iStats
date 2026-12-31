@@ -140,6 +140,7 @@ final class TextAudit {
 final class CutawayMatrixTests: XCTestCase {
     private static let environment = ProcessInfo.processInfo.environment
 
+    static var writesPictures: Bool { environment["ISTATS_MATRIX_DIR"] != nil }
     private static func isWanted(_ mac: String) -> Bool { environment["ISTATS_MATRIX_MACS"]?.split(separator: ",").contains { $0 == mac } ?? true }
 
     /// A low screen, as in the tests of the panels.
@@ -183,14 +184,22 @@ final class CutawayMatrixTests: XCTestCase {
 
     private func check(_ destination: PanelDestination, _ driver: CutawayMac.Driver, _ tab: PopoverTab, name: String, isEmpty: Bool) throws {
         guard #available(macOS 15, *) else { throw XCTSkip("Needs macOS 15 to look at the texts") }
-        for height in [Cutaway.Size.panelHeight, Self.lowHeight] {
-            for isDark in [false, true] {
+        // The lowest a panel gets, where only the number and the cards are left. It looks the same on every tab.
+        let lowest = tab == .overview ? [StageLayout.minimumHeight] : []
+        for height in [Cutaway.Size.panelHeight, Self.lowHeight] + lowest {
+            for isDark in height < Self.lowHeight ? [false] : [false, true] {
                 let name = "\(destination.storageKey)-\(tab)-\(name)-\(Int(height))\(isDark ? "-Dark" : "")"
                 let audit = TextAudit(CutawayShellTests.panel(destination, driver, tab: tab), size: CGSize(width: 420, height: height), isDark: isDark)
                 defer { audit.close() }
                 try Self.settle(audit.window)
-                let bitmap = try audit.bitmap()
+                var bitmap = try audit.bitmap()
+                // While the picture is drawn there is one plain colour between the title and the tabs.
+                for _ in 0..<100 where Self.colors(bitmap, from: 50, to: 120) < Self.leastColors {
+                    PictureCostTests.pause(0.1)
+                    bitmap = try audit.bitmap()
+                }
                 try Self.write(bitmap, name)
+                XCTAssertGreaterThanOrEqual(Self.colors(bitmap, from: 50, to: 120), Self.leastColors, "The picture of \(name) is empty")
                 XCTAssertGreaterThan(Self.colors(bitmap), 150, "\(name) is empty")
                 // Where the text is does not depend on the mode.
                 guard !isDark else { continue }
@@ -321,10 +330,13 @@ final class CutawayMatrixTests: XCTestCase {
         PictureCostTests.pause(0.05)
     }
 
-    static func colors(_ bitmap: NSBitmapImageRep) -> Int {
+    private static let leastColors = 30
+
+    /// - Parameters: Points from the top.
+    static func colors(_ bitmap: NSBitmapImageRep, from top: Int = 0, to bottom: Int = .max) -> Int {
         guard let data = bitmap.bitmapData else { return 0 }
         var colors = Set<UInt32>()
-        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 9) {
+        for y in stride(from: top * 2, to: min(bitmap.pixelsHigh, bottom == .max ? .max : bottom * 2), by: 9) {
             for x in stride(from: 0, to: bitmap.pixelsWide, by: 7) {
                 let pixel = data + y * bitmap.bytesPerRow + x * 4
                 colors.insert(UInt32(pixel[0]) << 16 | UInt32(pixel[1]) << 8 | UInt32(pixel[2]))

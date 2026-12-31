@@ -242,3 +242,19 @@ enum BoardMoment {
     }
 }
 #endif
+
+extension Sequence {
+    /// The parts of a Mac in the order of the eye: row by row from the top, each from the left. VoiceOver reads them in the order
+    /// in which SwiftUI gets them.
+    func inReadingOrder(_ rect: (Element) -> CGRect) -> [Element] {
+        var rows: [[Element]] = [], top = -CGFloat.infinity
+        for part in sorted(by: { (rect($0).minY, rect($0).minX) < (rect($1).minY, rect($1).minX) }) {
+            // Parts beside each other seldom begin at exactly the same height.
+            if rect(part).minY - top <= 16 { rows[rows.count - 1].append(part) } else {
+                rows.append([part])
+                top = rect(part).minY
+            }
+        }
+        return rows.flatMap { $0.sorted { rect($0).minX < rect($1).minX } }
+    }
+}

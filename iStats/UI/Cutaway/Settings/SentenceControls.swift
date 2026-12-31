@@ -578,6 +578,7 @@ struct OptionLight: View {
     var radius: CGFloat = 14
     @Environment(\.pointedOption) private var pointed
     @Environment(\.settingsTint) private var tint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isLit = false
 
     var body: some View {
@@ -596,7 +597,7 @@ struct OptionLight: View {
             isLit = true
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.4)) { isLit = false }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { isLit = false }
         }
     }
 }

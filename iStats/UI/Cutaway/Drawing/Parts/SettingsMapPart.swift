@@ -267,15 +267,16 @@ struct SettingsMapPicture: View {
     var body: some View {
         let places = SettingsMapPlaces(family, hasBattery: hasBattery, fanCount: fanCount)
         let content = SettingsMapContent(places: places, watched: watched, alerts: alerts, selected: selected)
+        let items = content.items.inReadingOrder(\.live.area)
         LayeredPicture(art: content.art, size: places.size, ground: .clear, cache: cache) {
             ZStack(alignment: .topLeading) {
-                ForEach(Array(content.items.enumerated()), id: \.element.id) { index, item in
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     SettingsMapButton(item: item) { select(item.category) }
                         .equatable()
                         .place(item.live.area)
                         // The ring lies over the neighbours.
                         .zIndex(item.isSelected ? 1 : 0)
-                        .accessibilitySortPriority(Double(content.items.count - index))
+                        .accessibilitySortPriority(Double(items.count - index))
                 }
             }
             .frame(width: places.size.width, height: places.size.height, alignment: .topLeading)
