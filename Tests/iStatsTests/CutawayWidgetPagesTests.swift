@@ -132,7 +132,7 @@ final class CutawayWidgetPagesTests: XCTestCase {
         defer { SettingsWindowProbe.close(window) }
         func piece() throws -> SettingsWindowProbe.Element {
             let all = try SettingsWindowProbe.elements(in: window, atLeast: 25)
-            return try XCTUnwrap(all.first { ($0.name + $0.value).contains("CPU, Cluster bars") && $0.role != .button }, "\(all)")
+            return try XCTUnwrap(all.first { $0.name == "CPU, Cluster bars" }, "\(all)")
         }
         func act(_ name: String) throws {
             let actions = try piece().object.value(forKey: "accessibilityCustomActions") as? [NSAccessibilityCustomAction] ?? []
@@ -346,7 +346,7 @@ final class CutawayWidgetPagesTests: XCTestCase {
             (.network, ["Watch Network", "Up and down", "Two-way history", "Activity arrows", "Put both speeds on, two lines",
                         "Open history on the last, hour", "Network connection to watch, en9 (not connected)"]),
             (.thermal, ["Sensor, hottest sensor", "High Temperature alert"]), (.disk, ["Put both speeds on", "Low Disk Space alert"]),
-            (.power, ["Watch Battery", "Low Battery alert", "Battery full"]), (.fan, ["Watch Fans", "Fan symbol"]),
+            (.power, ["Watch Battery", "Low Battery alert", "Battery Fully Charged alert"]), (.fan, ["Watch Fans", "Fan symbol"]),
             (.memory, ["Memory cells"]), (.gpu, ["Load bar"]),
         ]
         for (category, names) in expected {
