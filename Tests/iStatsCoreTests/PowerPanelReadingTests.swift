@@ -26,24 +26,24 @@ final class PowerPanelReadingTests: XCTestCase {
     // MARK: - The day
 
     func testTodayOnlySinceMidnight() throws {
-        let day = try XCTUnwrap(PowerDay(minutes: [bucket(-1, 1, 99), bucket(0, 6, 8), bucket(9, 7, 41)], latest: 12.6, at: now, calendar: utc))
+        let day = try XCTUnwrap(DayRange([bucket(-1, 1, 99), bucket(0, 6, 8), bucket(9, 7, 41)], latest: 12.6, at: now, calendar: utc))
         XCTAssertEqual(day.range, 6...41, "Yesterday does not count")
         XCTAssertNil(day.since)
         XCTAssertEqual(day.words(clock: clock), "today")
         // The first minute of the day is enough.
-        XCTAssertNil(try XCTUnwrap(PowerDay(minutes: [bucket(0, 6, 8)], latest: nil, at: now, calendar: utc)).since)
+        XCTAssertNil(try XCTUnwrap(DayRange([bucket(0, 6, 8)], latest: nil, at: now, calendar: utc)).since)
     }
 
     func testOtherwiseSinceTheFirstReading() throws {
-        let day = try XCTUnwrap(PowerDay(minutes: [bucket(9.2, 7, 9), bucket(10, 9, 11)], latest: 12.6, at: now, calendar: utc))
+        let day = try XCTUnwrap(DayRange([bucket(9.2, 7, 9), bucket(10, 9, 11)], latest: 12.6, at: now, calendar: utc))
         XCTAssertEqual(day.range, 7...12.6, "The number on show lies inside")
         XCTAssertEqual(day.words(clock: clock), "since 09:12")
     }
 
     func testADayWithoutReadings() {
-        XCTAssertNil(PowerDay(minutes: [], latest: nil, at: now, calendar: utc))
-        XCTAssertNil(PowerDay(minutes: [], latest: .nan, at: now, calendar: utc))
-        XCTAssertEqual(PowerDay(minutes: [], latest: 9, at: now, calendar: utc)?.range, 9...9)
+        XCTAssertNil(DayRange([], latest: nil, at: now, calendar: utc))
+        XCTAssertNil(DayRange([], latest: .nan, at: now, calendar: utc))
+        XCTAssertEqual(DayRange([], latest: 9, at: now, calendar: utc)?.range, 9...9)
     }
 
     // MARK: - Full since

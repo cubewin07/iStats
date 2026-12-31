@@ -135,16 +135,16 @@ final class OverviewPanelTests: XCTestCase {
 
     func testTheDayOfAMacWithoutABatterySaysSinceWhen() throws {
         let shares = try XCTUnwrap(PowerShares(total: 12.6, cpu: 7.1, gpu: 1.4))
-        func words(_ day: PowerDay?, _ family: MachineFamily = .macMini) -> String? {
+        func words(_ day: DayRange?, _ family: MachineFamily = .macMini) -> String? {
             let reading = OverviewReading.board(family).with { $0.power = .reading(.watts(shares, day: day)) }
             let stage = PictureStage.full(.overview)
             let content = OverviewContent(
                 reading: reading, places: OverviewPlaces(family, hasBattery: false, fanCount: 1, stage: stage), moment: .live, clock: { _ in "09:12" })
             return content.items.first { $0.category == .power }?.texts.first { $0.name == "today" }?.text
         }
-        XCTAssertEqual(words(PowerDay(range: 6...41)), "6 to 41 W today")
+        XCTAssertEqual(words(DayRange(range: 6...41)), "6 to 41 W today")
         for family in [MachineFamily.macMini, .macStudio, .iMac] {
-            let since = try XCTUnwrap(words(PowerDay(range: 6...41, since: Date()), family), "\(family)")
+            let since = try XCTUnwrap(words(DayRange(range: 6...41, since: Date()), family), "\(family)")
             XCTAssertTrue(since.hasSuffix("since 09:12"), since)
         }
         XCTAssertNil(words(nil))

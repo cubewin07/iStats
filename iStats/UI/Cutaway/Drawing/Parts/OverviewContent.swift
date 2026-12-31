@@ -67,7 +67,7 @@ struct OverviewReading: Equatable {
     enum Power: Equatable {
         case battery(BatteryReading)
         /// A Mac without a battery: what all of it uses, and its lowest and highest use of the day.
-        case watts(PowerShares, day: PowerDay?)
+        case watts(PowerShares, day: DayRange?)
     }
 
     var cpu = Part<Load>.waiting
@@ -526,7 +526,7 @@ private struct Words {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
-    private mutating func watts(_ shares: PowerShares, _ day: PowerDay?, x: CGFloat, lamp: CGFloat, radius: CGFloat, isFront: Bool, _ clock: (Date) -> String) {
+    private mutating func watts(_ shares: PowerShares, _ day: DayRange?, x: CGFloat, lamp: CGFloat, radius: CGFloat, isFront: Bool, _ clock: (Date) -> String) {
         let isTall = pane.height > 110, isShort = pane.height < 80
         let style = isTall ? Style.openedCharge : isShort ? Style.openedWattsLow : Style.openedWatts
         let top: CGFloat = isTall ? 14 : isShort ? 4 : 9, line = top + style.size * (0.5 + Self.baseline)

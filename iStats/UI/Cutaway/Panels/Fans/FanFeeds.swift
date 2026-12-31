@@ -165,7 +165,7 @@ struct FanDetailsReading: Equatable {
                 // The line ends with the reading beside it.
                 points: points(index).filter { $0.timestamp < now } + [ChartPoint(timestamp: now, value: Double(fan.rpm))])
         }
-        fastest = day.map { ("Fastest " + $0.words(clock: clock), "\(rpm(Int($0.range.upperBound.rounded()))) RPM at \(clock($0.highestAt))") }
+        fastest = day.map { ("Fastest " + $0.words(clock: clock), "\(rpm(Int($0.range.upperBound.rounded()))) RPM\($0.highestAt.map { " at " + clock($0) } ?? "")") }
         let audible = FanPictureReading.limit(plot.audible), loud = FanPictureReading.limit(plot.loud)
         zones = [
             (FanNoiseZone.quiet.title, "Below \(audible)"), (FanNoiseZone.audible.title, "\(audible.replacingOccurrences(of: " RPM", with: "")) to \(loud)"),

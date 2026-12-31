@@ -107,8 +107,6 @@ public enum Cutaway {
 
         // Symbols. The boards draw them 16, 18 and 14 pt high; these sizes give the same height.
         public static let headerIcon = Style(12, .medium)
-        public static let barIcon = Style(15)
-        public static let infoIcon = Style(12)
         // Memory and GPU (task 10.3), from `part1.js`
         /// The percentage of a step in the GPU picture.
         public static let stepNumber = Style(16, .semibold, tabular: true)
@@ -118,7 +116,7 @@ public enum Cutaway {
         static let all = [
             mainNumber, mainNumberCompact, mainUnit, mainUnitSymbol, chartNumber, panelTitle, cardTitle,
             body, bodyStrong, bodyMedium, helpTitle, bodyNumber, coreNumber, coreNumberSmall, small, smallStrong, smallNumber, smallest, identifier,
-            headerIcon, barIcon, infoIcon,
+            headerIcon,
         ]
     }
 

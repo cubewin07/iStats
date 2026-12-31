@@ -2,37 +2,6 @@ import Foundation
 
 // What the Battery panel, and the Power panel of a Mac without a battery, work out of the stored readings.
 
-/// The lowest and highest use of the day, and how much of the day that covers (`design.md` §8, "Words for time").
-public struct PowerDay: Sendable, Equatable {
-    public let range: ClosedRange<Double>
-    /// Nil if iStats has been reading since midnight; then the words are "today".
-    public let since: Date?
-
-    public init(range: ClosedRange<Double>, since: Date? = nil) {
-        self.range = range
-        self.since = since
-    }
-
-    /// - Parameters:
-    ///   - minutes: One bucket a minute over the last 24 hours, oldest first. One from before midnight shows that iStats was running then.
-    ///   - latest: The reading on show, which must lie inside the range.
-    public init?(minutes: [BucketPoint], latest: Double?, at date: Date, calendar: Calendar = .current) {
-        let midnight = calendar.startOfDay(for: date).timeIntervalSince1970
-        // A bucket carries the middle of its minute.
-        func start(_ bucket: BucketPoint) -> TimeInterval { bucket.timestamp - MinuteSeries.bucketSeconds / 2 }
-        let today = minutes.filter { start($0) >= midnight && $0.timestamp <= date.timeIntervalSince1970 && $0.min.isFinite && $0.max.isFinite }
-        let latest = latest.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
-        guard let low = (today.map(\.min) + [latest].compactMap { $0 }).min(),
-              let high = (today.map(\.max) + [latest].compactMap { $0 }).max() else { return nil }
-        range = low...high
-        let wasRunning = minutes.first.map { start($0) < midnight + MinuteSeries.bucketSeconds } ?? false
-        since = wasRunning ? nil : Date(timeIntervalSince1970: today.first.map { min(start($0), date.timeIntervalSince1970) } ?? date.timeIntervalSince1970)
-    }
-
-    /// "today", or "since 09:12".
-    public func words(clock: (Date) -> String) -> String { since.map { "since \(clock($0))" } ?? "today" }
-}
-
 public enum BatteryDay {
     /// The same limit as `PowerSampler` uses for a full battery.
     static let fullPercent = 99.0
