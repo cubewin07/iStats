@@ -423,3 +423,31 @@ extension Cutaway {
         static let row: CGFloat = 29
     }
 }
+
+// MARK: - Menu bar and category pages (task 10.19)
+
+/// Sizes of `nset.js`.
+extension Cutaway.SettingsSize {
+    /// The preview: a desktop with its menu bar.
+    static let desktop: CGFloat = 92
+    static let menuBar: CGFloat = 34
+    /// A widget with its cross, and a widget at the top of a category page.
+    static let piece: CGFloat = 40
+    static let stageButton: CGFloat = 30
+    static let categoryTile: CGFloat = 42
+    /// How much larger than in the menu bar a widget is on its card.
+    static let galleryScale: CGFloat = 1.45
+}
+
+extension Cutaway.Radius {
+    static let desktop: CGFloat = 16
+    static let widgetCard: CGFloat = 22
+    static let categoryTile: CGFloat = 13
+}
+
+extension Cutaway.Icon {
+    static let menuBarSearch = Cutaway.Icon(size: 15, lineWidth: 2)
+    static let removePiece = Cutaway.Icon(size: 14, lineWidth: 2.4)
+    static let categoryTile = Cutaway.Icon(size: 21, lineWidth: 1.7)
+    static let addWidget = Cutaway.Icon(size: 14, lineWidth: 2.6)
+}

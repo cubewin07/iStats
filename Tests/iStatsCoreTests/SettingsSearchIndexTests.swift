@@ -40,7 +40,8 @@ final class SettingsSearchIndexTests: XCTestCase {
             "enabledCategories": MetricCategory.allCases.map { .monitor($0) },
             "temperatureUnit": [.temperatureUnit], "networkUnit": [.networkUnit], "byteUnitStandard": [.storageUnit],
             "showDockIcon": [.showDockIcon], "launchAtLogin": [.launchAtLogin],
-            "menuBarItems": [.yourWidgets, .addWidgets] + MetricCategory.allCases.map { .widgets($0) },
+            "menuBarItems": [.yourWidgets, .menuBarPresets, .addWidgets, .widgetSensor, .widgetLayout(.network), .widgetLayout(.disk)]
+                + MetricCategory.allCases.flatMap { [.widgets($0), .widgetName($0), .onlyOneWidget($0)] },
             "categoryHistoryRanges": MetricCategory.allCases.map { .historyRange($0) },
             "isSamplingPaused": [.pauseMonitoring], "autoPauseOnLowPowerMode": [.pauseInLowPowerMode],
             "notificationsEnabled": [.showAlerts], "memoryAlertCriticalPressureOnly": [.criticalMemoryOnly],
@@ -114,6 +115,11 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertEqual(found("check for updates automatically"), [.automaticUpdates])
         XCTAssertTrue(found("links").contains(.reportProblem))
         XCTAssertEqual(found("welcome again"), [.welcome])
+        XCTAssertEqual(found("your widgets"), [.yourWidgets])
+        XCTAssertEqual(found("add widgets").first, .addWidgets)
+        XCTAssertEqual(found("active interface"), [.networkInterface])
+        XCTAssertTrue(found("balanced").contains(.menuBarPresets))
+        XCTAssertTrue(found("everyday").contains(.menuBarPresets))
     }
 
     func testNothingToLookFor() {

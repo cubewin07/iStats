@@ -172,14 +172,18 @@ final class CutawaySettingsTests: XCTestCase {
         XCTAssertNil(navigation.pointed)
     }
 
-    /// Both new pages hold every option the index lists for them. Reads the source: a row names its option.
-    func testBothPagesHaveARowForEveryOption() throws {
+    /// The new pages hold every option the index lists for them. Reads the source: a row names its option.
+    func testEveryPageHasARowForEveryOption() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { root.deleteLastPathComponent() }
-        for (section, file) in [(SettingsSection.general, "BasicsPage"), (.about, "AboutPage")] {
+        let pages = [(SettingsSection.general, "BasicsPage"), (.about, "AboutPage"), (.menuBar, "MenuBarPage")]
+            + MetricCategory.allCases.map { (.category($0), "CategoryPage") }
+        for (section, file) in pages {
             let source = try String(contentsOf: root.appendingPathComponent("iStats/UI/Cutaway/Settings/\(file).swift"), encoding: .utf8)
             for entry in SettingsSearchIndex.entries() where entry.section == section && entry.option != .page(section) {
-                XCTAssertNotNil(source.range(of: "option(s: \\[|: )[^\\n]*\\.\(entry.option)\\b", options: .regularExpression), "\(entry.option)")
+                // Without the category: `.widgets(category)`. The alerts of a category name theirs in a function.
+                let name = "\(entry.option)".prefix { $0 != "(" }
+                XCTAssertNotNil(source.range(of: "(option(s: \\[|: )[^\\n]*|return \\[)\\.\(name)\\b", options: .regularExpression), "\(name)")
             }
         }
     }
@@ -343,6 +347,24 @@ final class CutawaySettingsTests: XCTestCase {
 
     // MARK: - Pictures to look at
 
+    /// The widgets and readings of the boards.
+    private static func addBoardReadings(to coordinator: MetricsCoordinator) {
+        let gigabyte: UInt64 = 1_073_741_824
+        for load in [30.0, 34, 31, 28, 33, 40, 36, 34] {
+            coordinator.handleReadings([.cpu(Sample(value: CPUSample(
+                totalUsage: load, perCore: [61, 58, 52, 49, 47, 45, 38, 24, 14, 10, 7, 3], user: load * 0.7, system: load * 0.3, idle: 100 - load,
+                efficiencyCoreCount: 4, performanceCoreCount: 8)))])
+        }
+        coordinator.handleReadings([
+            .memory(Sample(value: MemorySample(
+                total: 36 * gigabyte, used: 23 * gigabyte, free: 13 * gigabyte, wired: 4 * gigabyte, compressed: 3 * gigabyte, cached: 0,
+                swapUsed: 0, pressure: .normal, appMemory: 16 * gigabyte, active: 16 * gigabyte))),
+            .thermal(Sample(value: ThermalSample(sensors: [SensorReading(name: "CPU Package", celsius: 58)], pressure: .nominal))),
+            .network(Sample(value: NetworkSample(interfaces: [InterfaceThroughput(
+                interfaceName: "en0", bytesInPerSec: 12_400_000, bytesOutPerSec: 1_800_000, totalBytesIn: 1, totalBytesOut: 1, type: .wifi)]))),
+        ])
+    }
+
     /// Writes the window as PNG files to the folder in `ISTATS_SETTINGS_DIR`. `ISTATS_SETTINGS_MODE=light` or `dark` writes only those.
     func testWritesTheSettingsWindow() throws {
         let environment = ProcessInfo.processInfo.environment
@@ -351,6 +373,11 @@ final class CutawaySettingsTests: XCTestCase {
         let full = Cutaway.SettingsSize.window, smallest = Cutaway.SettingsSize.smallestWindow
         store.byteUnitStandard = .si
         store.launchAtLogin = true
+        store.menuBarItems = [
+            .init(category: .cpu, style: .sparkline), .init(category: .memory, style: .cells), .init(category: .thermal, style: .text),
+            .init(category: .network, style: .throughput), .init(category: .power, style: .glyph),
+        ]
+        for category in MetricCategory.allCases { store.setHistoryRange(.fifteenMinutes, for: category) }
         let updates = updates(Self.release)
         // Not an async test: the drawn pictures would arrive only after it.
         Task { await updates.checkForUpdates(isAutomatic: false) }
@@ -371,7 +398,8 @@ final class CutawaySettingsTests: XCTestCase {
                     .fan(Sample(value: FanSample(fans: (0..<fans).map { FanReading(name: "Fan \($0 + 1)", rpm: 2_000) }))),
                 ])
                 coordinator.activateAlert(.disk, since: Date(), isNewAlert: true, condition: "", detail: "")
-                func write(_ name: String, _ size: CGSize, _ point: String? = nil) throws {
+                Self.addBoardReadings(to: coordinator)
+                func write(_ name: String, _ size: CGSize, _ point: String? = nil, _ section: SettingsSection = section) throws {
                     let navigation = SettingsNavigationModel(store: store)
                     navigation.select(section)
                     if let point, let entry = SettingsSearchIndex.search(point).first { navigation.open(entry) }
@@ -382,9 +410,14 @@ final class CutawaySettingsTests: XCTestCase {
                         .write(to: URL(fileURLWithPath: folder).appendingPathComponent("A-Settings\(name)\(isDark ? "-Dark" : "").png"))
                 }
                 try write(name, full)
+                if name.isEmpty {
+                    try write("-Small", smallest)
+                    try write("-Tall", CGSize(width: 1_000, height: 1_300))
+                    for category in MetricCategory.allCases { try write("-\(category.rawValue)Tall", CGSize(width: 1_000, height: 1_500), nil, .category(category)) }
+                }
                 if name == "-Basics" { try write("-BasicsTall", CGSize(width: 1_000, height: 1_240)) }
                 if name == "-Basics" { try write("-Found", full, "storage") }
-                if ["-Basics", "-About", "-Air"].contains(name) { try write("\(name)-Small", smallest) }
+                if ["-Basics", "-About", "-Air", "-Temperature"].contains(name) { try write("\(name)-Small", smallest) }
             }
         }
     }

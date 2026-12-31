@@ -11,7 +11,7 @@ final class CutawayIconTests: XCTestCase {
         (.grid, "grid"), (.cpu, "cpu"), (.memory, "memory"), (.gpu, "gpu"), (.thermal, "thermal"), (.fan, "fan"), (.network, "network"),
         (.disk, "disk"), (.battery, "power"), (.bolt, "bolt"), (.pin, "pin"), (.more, "more"), (.pause, "pause"), (.play, "play"),
         (.gear, "gear"), (.info, "info"), (.search, "search"), (.warn, "warn"), (.check, "check"), (.unfold, "down"), (.cross, "x"),
-        (.bell, "bell"), (.menubar, "menubar"),
+        (.bell, "bell"), (.menubar, "menubar"), (.plus, "plus"),
     ]
 
     private static let source: URL = {

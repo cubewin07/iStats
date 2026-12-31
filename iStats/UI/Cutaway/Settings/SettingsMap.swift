@@ -14,6 +14,8 @@ final class SettingsFeed: ObservableObject {
         var watched = Set(MetricCategory.allCases)
         var alerts: [MetricCategory: Int] = [:]
         var isLowPower = false
+        /// Why a category has no readings.
+        var problems: [MetricCategory: String] = [:]
 
         var hasFans: Bool { fanCount != 0 }
     }
@@ -42,7 +44,8 @@ final class SettingsFeed: ObservableObject {
         return State(
             family: family, hasBattery: coordinator.latestPower?.value.hasBattery ?? canHaveBattery(family),
             fanCount: coordinator.latestFan?.value.fans.count, watched: store.enabledCategories,
-            alerts: Dictionary(grouping: problems, by: \.kind.category).mapValues(\.count), isLowPower: coordinator.isLowPowerModeActive)
+            alerts: Dictionary(grouping: problems, by: \.kind.category).mapValues(\.count), isLowPower: coordinator.isLowPowerModeActive,
+            problems: coordinator.categoryAvailability.compactMapValues(\.unavailableReason))
     }
 
     /// Until the first reading, or when Battery is not watched.
