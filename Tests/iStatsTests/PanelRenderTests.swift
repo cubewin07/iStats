@@ -220,12 +220,16 @@ final class PanelRenderTests: XCTestCase {
             ("network", .category(.network), .overview, false),
             ("network-history", .category(.network), .history, false),
             ("fan", .category(.fan), .overview, false),
+            ("fan-details", .category(.fan), .detail, false),
+            ("fan-history", .category(.fan), .history, false),
             ("power-charging", .category(.power), .overview, true),
             ("overview", .overview, .overview, false),
             ("memory", .category(.memory), .overview, false),
             ("gpu", .category(.gpu), .overview, false),
             ("disk", .category(.disk), .overview, false),
             ("thermal", .category(.thermal), .overview, false),
+            ("thermal-sensors", .category(.thermal), .detail, false),
+            ("thermal-history", .category(.thermal), .history, false),
         ]
         print("BENCH low power mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled), screen: \(NSScreen.main?.frame.size ?? .zero)")
         // A still background: over a playing video wallpaper the glass is blended again for every video frame.
@@ -281,7 +285,8 @@ final class PanelRenderTests: XCTestCase {
                         AppUsage(
                             id: app.id, name: app.name, bundleID: app.bundleID, mainPID: app.mainPID, startDate: app.startDate, owner: app.owner,
                             parts: app.parts.map {
-                                .init(pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy, memoryBytes: $0.memoryBytes)
+                                .init(pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy, memoryBytes: $0.memoryBytes,
+                                      energyWatts: $0.energyWatts * busy)
                             })
                     }
                     coordinator.recordAppsForTesting([(now, apps)], seconds: 2)

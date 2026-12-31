@@ -24,7 +24,8 @@ final class CutawayPanelTests: XCTestCase {
             case .partial: return CutawayPanelTests.board(cores: [61, 58, 52, 49], isPartial: true)
             case .none: return CutawayShellTests.ShellState.missing.driver(for: .category(.cpu))
             }
-        }]
+        }, Panel(destination: .category(.thermal)) { CutawayHeatPanelTests.driver($0, for: .category(.thermal)) },
+           Panel(destination: .category(.fan)) { CutawayHeatPanelTests.driver($0, for: .category(.fan)) }]
 
         @MainActor
         func view(_ driver: InstrumentGalleryTelemetryDriver, _ tab: PopoverTab) -> some View { CutawayShellTests.panel(destination, driver, tab: tab) }
@@ -329,7 +330,7 @@ final class CutawayPanelTests: XCTestCase {
             + DrawingGallery.views(KeptImageView.self, in: window.contentView).map(\.changeCount)
     }
 
-    private static func spoken(_ view: some View, _ destination: PanelDestination) async throws -> [String] {
+    static func spoken(_ view: some View, _ destination: PanelDestination) async throws -> [String] {
         let item = GalleryCase(name: "panel", board: "") { _ in AnyView(view) }
         let part = GalleryPart(name: "panel", destination: destination, size: CGSize(width: 420, height: 788), cases: [item])
         return try await CutawayPartTests.spoken(item, of: part)
