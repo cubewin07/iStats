@@ -229,7 +229,7 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 
 **GPU.** The chip draws the last minute of renderer and tiler in lit cells. Beside it, Tiler → Renderer → Display; below, power, temperature and memory. *Now:* the last minute of each app as a small curve; graphics memory. *Details:* engines, device, displays, driver resets.
 
-**Temperature.** The Mac you own, seen from above with its lid off, with heat contours under its parts. Each part carries its own name and temperature, such as "Memory 44°". Selecting a part selects the reading. Scale 20 to 105 °C with each part's own warm and hot limits (#38), and the lowest and highest of the day (see "Words for time"). *Now:* 30 minutes of heat above app activity on the same timeline.
+**Temperature.** The Mac you own, seen from above with its lid off, with heat contours under its parts. Each part carries its own name and temperature, such as "Memory 44°". Selecting a part selects the reading. Scale 20 to 105 °C with each part's own warm and hot limits (#38), and the lowest and highest of the day (see "Words for time"). Hot spots on the chip count as the hottest sensor (owner, 2026-12-31): when one is hottest, the headline names it, no part is raised, and the warm and hot limits are left out, because they are for parts. *Now:* 30 minutes of heat above app activity on the same timeline.
 
 | Mac | What the picture shows |
 |---|---|
