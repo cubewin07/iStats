@@ -129,8 +129,10 @@ struct WaitingCard: View {
 
     var body: some View {
         // The card that is about to come, where a panel names it. Later panels add theirs.
-        let card: (title: String, term: MetricTerm)? = switch (destination, tab) {
+        let card: (title: String, term: MetricTerm?)? = switch (destination, tab) {
         case (.category(.cpu), .overview): (CPUNow.title, .cpuUsage)
+        case (.category(.memory), .overview): (MemoryNow.title, .memoryPressure)
+        case (.category(.gpu), .overview): (GPUNow.title, nil)
         default: nil
         }
         PanelCard(destination: destination, title: card?.title ?? "Waiting for the first reading", term: card?.term) {
@@ -171,29 +173,53 @@ struct EmptyStateCard: View {
     let tryAgain: () -> Void
     let copyDiagnostics: () -> Void
 
-    @State private var didCopy = false
-
     var body: some View {
         let colors = Cutaway.colors(for: destination)
         PanelCard(destination: destination, title: state.title) {
             Text(state.reason).cutaway(Cutaway.Typography.body).lineSpacing(3).foregroundStyle(colors.secondTextOnCard)
                 .fixedSize(horizontal: false, vertical: true)
             if state.offersSettings {
-                button("Open Settings…", colors.button, colors.buttonText, openSettings).padding(.top, 6)
+                PillButton(title: "Open Settings…", fill: colors.button, text: colors.buttonText, height: 32, inset: 16, action: openSettings)
+                    .padding(.top, 6)
             } else if isUnavailable {
-                HStack(spacing: 7) {
-                    button("Try Again", colors.button, colors.buttonText, tryAgain)
-                    button(didCopy ? "Copied" : "Copy Diagnostics", colors.track, colors.text) {
-                        copyDiagnostics()
-                        didCopy = true
-                    }
-                }
-                .padding(.top, 6)
+                MissingReadingButtons(destination: destination, tryAgain: tryAgain, copyDiagnostics: copyDiagnostics).padding(.top, 6)
+            }
+        }
+    }
+}
+
+/// What helps when macOS does not report a reading.
+struct MissingReadingButtons: View {
+    let destination: PanelDestination
+    let tryAgain: () -> Void
+    let copyDiagnostics: () -> Void
+
+    @State private var didCopy = false
+
+    var body: some View {
+        let colors = Cutaway.colors(for: destination)
+        HStack(spacing: 7) {
+            button("Try Again", colors.button, colors.buttonText, tryAgain)
+            button(didCopy ? "Copied" : "Copy Diagnostics", colors.track, colors.text) {
+                copyDiagnostics()
+                didCopy = true
             }
         }
     }
 
     private func button(_ title: String, _ fill: Color, _ text: Color, _ action: @escaping () -> Void) -> some View {
         PillButton(title: title, fill: fill, text: text, height: 32, inset: 16, action: action)
+    }
+}
+
+extension MetricsCoordinator {
+    /// Puts the report about missing readings on the clipboard.
+    func copyDiagnostics() {
+        let availability = categoryAvailability
+        Task {
+            let report = await Task.detached { DiagnosticsReport.current(availability: availability).render() }.value
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(report, forType: .string)
+        }
     }
 }

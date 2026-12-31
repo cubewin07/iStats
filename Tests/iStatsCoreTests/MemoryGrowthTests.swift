@@ -39,7 +39,7 @@ final class MemoryGrowthTests: XCTestCase {
         XCTAssertNil(growth([]))
         XCTAssertNil(growth([5_000]))
         XCTAssertNil(growth(Array(repeating: .nan, count: 30)))
-        XCTAssertNil(MemoryGrowth(points: [], at: start))
+        XCTAssertNil(MemoryGrowth(points: [], openedAt: nil, at: start))
     }
 
     func testFromTheHistoryOfAnApp() throws {
@@ -48,6 +48,28 @@ final class MemoryGrowthTests: XCTestCase {
         })
         let date = start.addingTimeInterval(30 * 60 + 31)
         let points = try XCTUnwrap(history["safari"]).minutePoints(at: date)
-        XCTAssertEqual(try XCTUnwrap(MemoryGrowth(points: points, at: date)).bytes, 900e6, accuracy: 1_000)
+        XCTAssertEqual(try XCTUnwrap(MemoryGrowth(points: points, openedAt: nil, at: date)).bytes, 900e6, accuracy: 1_000)
+    }
+
+    /// Opened within the hour, an app fills its memory and then holds it.
+    func testStartingUpIsNotGrowth() throws {
+        let filling = (0...50).map { min(2_000, 200 + Double($0) * 300) }
+        func growth(_ megabytes: [Double], openedAfter minutes: Double?) -> MemoryGrowth? {
+            let points = megabytes.enumerated().map { ChartPoint(timestamp: start.timeIntervalSince1970 + Double($0.offset) * 60, value: $0.element * 1e6) }
+            return MemoryGrowth(
+                memory: points, openedAt: minutes.map { start.addingTimeInterval($0 * 60) }, at: start.addingTimeInterval(Double(megabytes.count - 1) * 60))
+        }
+        XCTAssertNotNil(growth(filling, openedAfter: nil), "Without the time it was opened nobody can tell")
+        XCTAssertNil(growth(filling, openedAfter: 0))
+        // One that goes on growing after that has a badge, for the time since it settled.
+        let growing = filling.enumerated().map { $0.element + max(0, Double($0.offset) - 10) * 30 }
+        let grown = try XCTUnwrap(growth(growing, openedAfter: 0))
+        XCTAssertEqual(grown.bytes, 1_200e6, accuracy: 1)
+        XCTAssertEqual(grown.seconds, 40 * 60)
+        // Opened again: what the copy before used does not count.
+        XCTAssertNil(growth(Array(repeating: 100, count: 20) + Array(repeating: 2_000, count: 31), openedAfter: 19.5))
+        // Settled, but not watched for long enough since.
+        XCTAssertNil(growth(growing, openedAfter: 25))
+        XCTAssertNotNil(growth(ramp(1_000, 2_000, minutes: 25), openedAfter: -600))
     }
 }

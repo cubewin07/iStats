@@ -24,6 +24,20 @@ final class CutawayPanelTests: XCTestCase {
             case .partial: return CutawayPanelTests.board(cores: [61, 58, 52, 49], isPartial: true)
             case .none: return CutawayShellTests.ShellState.missing.driver(for: .category(.cpu))
             }
+        }, Panel(destination: .category(.memory)) { readings in
+            switch readings {
+            case .full: return MemoryGPUPanelTests.board()
+            // No kinds of memory, no size of the swap, no pages, and no app was read.
+            case .partial: return MemoryGPUPanelTests.board(memory: MemoryGPUPanelTests.memory(apps: 14, isPartial: true), hasApps: false)
+            case .none: return CutawayShellTests.ShellState.missing.driver(for: .category(.memory))
+            }
+        }, Panel(destination: .category(.gpu)) { readings in
+            switch readings {
+            case .full: return MemoryGPUPanelTests.board()
+            // No engines, no power, no device, and no app was read.
+            case .partial: return MemoryGPUPanelTests.board(gpu: GPUSample(utilization: 22, tempCelsius: 51), hasApps: false)
+            case .none: return CutawayShellTests.ShellState.missing.driver(for: .category(.gpu))
+            }
         }]
 
         @MainActor
@@ -319,20 +333,20 @@ final class CutawayPanelTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private static func window(_ view: some View) -> NSWindow {
+    static func window(_ view: some View) -> NSWindow {
         DrawingGallery.window(view, size: CGSize(width: Cutaway.Size.panelWidth, height: Cutaway.Size.panelHeight), isDark: false, scale: 1)
     }
 
     /// How often each layer of the picture and the charts, and each fixed picture, was drawn.
-    private static func drawings(in window: NSWindow) -> [Int] {
+    static func drawings(in window: NSWindow) -> [Int] {
         DrawingGallery.views(NSView.self, in: window.contentView).compactMap { ($0 as? any CountedLiveLayer)?.changeCount }
             + DrawingGallery.views(KeptImageView.self, in: window.contentView).map(\.changeCount)
     }
 
-    private static func spoken(_ view: some View, _ destination: PanelDestination) async throws -> [String] {
+    static func spoken(_ view: some View, _ destination: PanelDestination, pressing: String? = nil) async throws -> [String] {
         let item = GalleryCase(name: "panel", board: "") { _ in AnyView(view) }
         let part = GalleryPart(name: "panel", destination: destination, size: CGSize(width: 420, height: 788), cases: [item])
-        return try await CutawayPartTests.spoken(item, of: part)
+        return try await CutawayPartTests.spoken(item, of: part, pressing: pressing)
     }
 
     static let boardCores: [Double] = [61, 58, 52, 49, 47, 45, 38, 24, 14, 10, 7, 3]

@@ -105,7 +105,7 @@ enum PartIcon {
     case plug, mac, down, up, cross
     // In `BoardIcons.swift`.
     case grid, cpu, memory, gpu, thermal, fan, network, disk, battery, bolt
-    case pin, more, pause, play, gear, info, search, warn, check, unfold, macOS, everythingElse
+    case pin, more, pause, play, gear, info, search, warn, check, unfold, macOS, everythingElse, copy
 
     func path(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()

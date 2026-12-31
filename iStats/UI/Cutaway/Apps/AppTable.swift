@@ -336,7 +336,7 @@ struct AppIcon: View {
                         case .macOS: PartIcon.macOS.view(.onTile(side: side))
                         case .everythingElse: PartIcon.everythingElse.view(.onTile(side: side))
                         // The boards have no command line tool.
-                        case .tool: Image(systemName: "terminal").font((side > 22 ? Cutaway.Typography.mainUnit : Cutaway.Typography.headerIcon).font)
+                        case .tool: Image(systemName: "terminal").font((side > 30 ? Cutaway.Typography.mainUnit : Cutaway.Typography.headerIcon).font)
                         }
                     }
                     .foregroundStyle(Color(PaletteContrast.white))

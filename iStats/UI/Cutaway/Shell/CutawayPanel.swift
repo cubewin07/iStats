@@ -155,7 +155,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
                 if let empty = state.empty {
                     EmptyStateCard(
                         destination: destination, state: empty, isUnavailable: state.moment != .paused, openSettings: actions.openSettings,
-                        tryAgain: { destination.category.map(coordinator.triggerImmediateSample) }, copyDiagnostics: copyDiagnostics)
+                        tryAgain: { destination.category.map(coordinator.triggerImmediateSample) }, copyDiagnostics: coordinator.copyDiagnostics)
                 } else if state.moment == .first {
                     WaitingCard(destination: destination, tab: tab)
                 } else {
@@ -207,15 +207,6 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
             explained = nil
         } else {
             withAnimation(slide) { card.escape() }
-        }
-    }
-
-    private func copyDiagnostics() {
-        let availability = coordinator.categoryAvailability
-        Task {
-            let report = await Task.detached { DiagnosticsReport.current(availability: availability).render() }.value
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(report, forType: .string)
         }
     }
 
