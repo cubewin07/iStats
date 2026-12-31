@@ -81,7 +81,7 @@ final class PanelSentencesTests: XCTestCase {
         XCTAssertEqual(verdict(cpu: steady + [180]), "Busier than usual for the last minute.")
         XCTAssertEqual(verdict(cpu: steady + [180, 180, 10]), "About the same as the last 33 minutes.", "It is over")
         XCTAssertEqual(verdict(cpu: steady + [29]), "About the same as the last 31 minutes.", "Too little to matter")
-        XCTAssertEqual(verdict(cpu: steady, memory: (0..<30).map { 2_000 + Double($0) * 30 }), "Memory is up 0.9 GB in the last 29 minutes.")
+        XCTAssertEqual(verdict(cpu: steady, memory: (0..<30).map { 2_000 + Double($0) * 30 }), "Memory is up 0.8 GB in the last 29 minutes.")
         XCTAssertEqual(verdict(cpu: steady, keepsAwake: true), "Keeps your Mac awake.")
         XCTAssertEqual(verdict(cpu: steady, isTopGraphics: true), "Uses the graphics chip more than any other app.")
         XCTAssertEqual(verdict(cpu: [10, 200, 200]), "Not watched long enough to compare.")
@@ -181,9 +181,38 @@ final class PanelSentencesTests: XCTestCase {
     }
 
     func testGrowthNamesTheTimeItWasWatched() throws {
-        let points = (0...40).map { ChartPoint(timestamp: start.timeIntervalSince1970 + Double($0) * 60, value: 2e9 + Double($0) * 20e6) }
+        let points = (0...40).map { ChartPoint(timestamp: start.timeIntervalSince1970 + Double($0) * 60, value: 2e9 + Double($0) * 21.5e6) }
         let growth = try XCTUnwrap(MemoryGrowth(memory: points, at: start.addingTimeInterval(2_400)))
         XCTAssertEqual(PanelSentences.growth(of: "Safari", growth), "Safari grew by 0.8 GB in the last 40 minutes.")
         XCTAssertEqual(PanelSentences.growthBadge(growth), "+0.8")
+    }
+
+    func testOneSentenceAboutTheLargestGrowth() throws {
+        func grown(_ megabytes: Double) throws -> MemoryGrowth {
+            let points = (0...59).map { ChartPoint(timestamp: start.timeIntervalSince1970 + Double($0) * 60, value: 1e9 + Double($0) / 59 * megabytes * 1_048_576) }
+            return try XCTUnwrap(MemoryGrowth(memory: points, at: start.addingTimeInterval(59 * 60)))
+        }
+        let large = try grown(820), small = try grown(400)
+        XCTAssertEqual(PanelSentences.growth([("Safari", large)], watched: 3600), "Safari grew by 0.8 GB in the last hour. The rest held steady.")
+        XCTAssertEqual(PanelSentences.growth([("Slack", small), ("Safari", large)], watched: 3600), "Safari grew by 0.8 GB in the last hour. One more app grew.")
+        XCTAssertEqual(PanelSentences.growth([("A", small), ("Safari", large), ("B", small)], watched: 3600), "Safari grew by 0.8 GB in the last hour. 2 more apps grew.")
+        XCTAssertEqual(PanelSentences.growth([], watched: 3600), "No app grew much in the last hour.")
+        XCTAssertEqual(PanelSentences.growth([], watched: 1500), "No app grew much in the last 25 minutes.")
+        XCTAssertEqual(PanelSentences.growth([], watched: 1199), "After 20 minutes iStats can tell which apps grow.")
+    }
+
+    func testPressureOverTheHour() {
+        func say(_ now: MemoryPressure, _ tight: [ClosedRange<TimeInterval>], watched: TimeInterval = 3600) -> String {
+            PanelSentences.pressure(now, tight: tight, watched: watched, end: 3600) { "\(Int($0.timeIntervalSince1970))" }
+        }
+        XCTAssertEqual(say(.normal, []), "Normal for the last hour.")
+        XCTAssertEqual(say(.normal, [], watched: 720), "Normal for the last 12 minutes.")
+        XCTAssertEqual(say(.normal, [], watched: 10), "Normal now.")
+        XCTAssertEqual(say(.normal, [1830...2010]), "Normal now. Tight for 4 minutes at 1830.")
+        XCTAssertEqual(say(.normal, [1830...1830]), "Normal now. Tight for a minute at 1830.")
+        XCTAssertEqual(say(.normal, [90...150, 1830...2010]), "Normal now. Tight 2 times, last at 1830.")
+        XCTAssertEqual(say(.warning, [3390...3600]), "Tight now, for 4 minutes.")
+        XCTAssertEqual(say(.warning, [3600...3600]), "Tight now.")
+        XCTAssertEqual(say(.critical, [3600...3600]), "Very tight now.")
     }
 }

@@ -50,7 +50,7 @@ public enum Treemap {
         while count > 0 {
             let rest = items.dropFirst(count).reduce(other) { $0 + $1.value }
             let values = items.prefix(count).map(\.value) + (rest > 0 ? [rest] : [])
-            let frames = squarify(values, in: rect)
+            let frames = squarify(values, in: rect, smallest: smallest)
             if frames.allSatisfy({ $0.width >= smallest.width && $0.height >= smallest.height }) {
                 return zip(values, frames).enumerated().map { index, block in
                     Block(id: index < count ? items[index].id : nil, value: block.0, frame: block.1, isToScale: true)
@@ -79,7 +79,8 @@ public enum Treemap {
     }
 
     /// The squarified layout of Bruls, Huizing and van Wijk. All values must be above 0.
-    private static func squarify(_ values: [Double], in rect: CGRect) -> [CGRect] {
+    /// - Parameter smallest: A row thinner than this takes one more block, even if a square is then further away.
+    private static func squarify(_ values: [Double], in rect: CGRect, smallest: CGSize) -> [CGRect] {
         var frames: [CGRect] = []
         var free = rect
         var start = 0
@@ -90,7 +91,7 @@ public enum Treemap {
             var worst = worstRatio(values[start..<end], scale: scale, side: side)
             while end < values.count {
                 let next = worstRatio(values[start...end], scale: scale, side: side)
-                guard next <= worst else { break }
+                guard next <= worst || isTooThin(values[start..<end], next: values[end], scale: scale, in: free, smallest: smallest) else { break }
                 worst = next
                 end += 1
             }
@@ -120,6 +121,15 @@ public enum Treemap {
             start = end
         }
         return frames
+    }
+
+    /// Whether a row is too thin for its blocks to be read, and one more block would help without making any too short.
+    private static func isTooThin(_ row: ArraySlice<Double>, next: Double, scale: Double, in free: CGRect, smallest: CGSize) -> Bool {
+        let isWide = free.width >= free.height
+        let side = Double(min(free.width, free.height)), sum = row.reduce(0, +)
+        let thickness = Double(isWide ? smallest.width : smallest.height), length = Double(isWide ? smallest.height : smallest.width)
+        guard sum * scale / side < thickness, let least = row.min() else { return false }
+        return min(least, next) / (sum + next) * side >= length
     }
 
     private static func worstRatio(_ row: ArraySlice<Double>, scale: Double, side: Double) -> Double {

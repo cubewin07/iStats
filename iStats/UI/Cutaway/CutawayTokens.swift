@@ -284,7 +284,7 @@ extension Cutaway {
 
         /// On the grey tile of macOS and everything else (`icon` in `appdata.js`), and on the app card.
         static func onTile(side: CGFloat) -> Icon {
-            side > 22 ? Icon(size: 32, lineWidth: 1.7) : Icon(size: (side * 0.72).rounded(), lineWidth: 2)
+            side > 30 ? Icon(size: 32, lineWidth: 1.7) : Icon(size: (side * 0.72).rounded(), lineWidth: 2)
         }
     }
 }
@@ -301,6 +301,21 @@ extension Cutaway.Typography {
     static let smallMedium = Style(12, .medium)
 
     static let ofFansAndPower = [cardNumber, mainWords, smallMedium]
+}
+
+// MARK: - Memory and GPU panels (10.13)
+
+extension Cutaway.Typography {
+    /// What an app uses, on its block (`treemap` in `part0.js`): the largest, the second, and all others.
+    static let blockNumbers = [22, 15, 13].map { Style($0, .semibold, tabular: true, tightness: 0.01) }
+
+    static let ofMemoryAndGPU = blockNumbers
+}
+
+extension Cutaway.Radius {
+    static let memoryBlock: CGFloat = 12
+    /// "Memory" and "SSD" in Details of the Memory panel (`part1.js`).
+    static let swapBox: CGFloat = 14
 }
 
 /// Stands in for a Cutaway panel or window that is not built yet. Only seen with `-iStatsCutaway YES`.

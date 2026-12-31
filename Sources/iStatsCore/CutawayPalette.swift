@@ -801,3 +801,37 @@ extension CutawayPalette {
     public static func sidebar(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.035 : 0.34) }
     public static func sidebarEdge(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.06 : 0.6) }
 }
+
+// MARK: - Memory and GPU panels (10.13)
+
+/// Exact copies from `treemap` in `part0.js`.
+extension CutawayPalette {
+    /// A block of an app, from its upper to its lower end at 165 degrees. The largest is the darkest in light mode and
+    /// the lightest in dark mode; from the fourth on all are alike.
+    public static func memoryBlock(_ index: Int, dark: Bool) -> [Stop] {
+        let hex: [UInt32] = dark ? [0x0F7466, 0x0F675B, 0x105B52, 0x115048] : [0x077264, 0x0C7769, 0x127C6E, 0x188173]
+        return memoryBlock(RGBColor(rgb: hex[min(max(index, 0), hex.count - 1)]), dark: dark)
+    }
+    /// The block of all other apps.
+    public static func otherMemoryBlock(dark: Bool) -> [Stop] { memoryBlock(RGBColor(rgb: dark ? 0x2C4C4A : 0x5B7A78), dark: dark) }
+
+    private static func memoryBlock(_ color: RGBColor, dark: Bool) -> [Stop] {
+        [(0, color.mixed(with: PaletteContrast.white, by: 0.07)), (1, color.mixed(with: PaletteContrast.black, by: dark ? 0.14 : 0.1))]
+    }
+
+    public static let memoryBlockEdge = PaletteContrast.white.withAlpha(0.16)
+    /// Under the pointer.
+    public static let memoryBlockHover = PaletteContrast.white.withAlpha(0.1)
+    /// The last hour of the largest app, on its block.
+    public static let memoryBlockLine = PaletteContrast.white.withAlpha(0.6)
+    public static let memoryBlockArea: [Stop] = [(0, PaletteContrast.white.withAlpha(0.2)), (1, PaletteContrast.white.withAlpha(0))]
+
+    /// How much an app has grown.
+    public static let growthBadge = RGBColor(rgb: 0xF6D58E)
+    public static let growthBadgeText = RGBColor(rgb: 0x3D2A00)
+
+    /// The text on a box filled with the accent (`ONFG` in `theme.js`).
+    public static func textOnAccent(for destination: PanelDestination, dark: Bool) -> RGBColor {
+        dark ? light(for: destination, dark: false).accent.mixed(with: RGBColor(rgb: 0x0B0B14), by: 0.72) : PaletteContrast.white
+    }
+}

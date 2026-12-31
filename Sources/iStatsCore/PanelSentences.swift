@@ -164,7 +164,7 @@ public enum PanelSentences {
                 ? "Busier than usual for the last minute."
                 : "Busier than usual for the last \(minutes) minutes."
         }
-        if let growth = MemoryGrowth(points: points, at: date) {
+        if let growth = MemoryGrowth(points: points, openedAt: app.startDate, at: date) {
             return "Memory is up \(gigabytes(growth.bytes)) \(during(growth.seconds))."
         }
         if keepsAwake { return "Keeps your Mac awake." }
@@ -194,12 +194,57 @@ public enum PanelSentences {
 
     /// The badge on a memory block, such as "+0.8".
     public static func growthBadge(_ growth: MemoryGrowth) -> String {
-        String(format: "+%.1f", growth.bytes / 1_000_000_000)
+        String(format: "+%.1f", growth.bytes / gigabyte)
     }
 
     /// Such as "Safari grew by 0.8 GB in the last hour."
     public static func growth(of name: String, _ growth: MemoryGrowth) -> String {
         "\(name) grew by \(gigabytes(growth.bytes)) \(during(growth.seconds))."
+    }
+
+    /// Below the apps that fill the memory: the largest growth and nothing else.
+    /// - Parameters:
+    ///   - grown: Every app that has grown.
+    ///   - watched: How long the apps have been watched.
+    public static func growth(_ grown: [(name: String, growth: MemoryGrowth)], watched: TimeInterval) -> String {
+        if let largest = grown.max(by: { $0.growth.bytes < $1.growth.bytes }) {
+            let sentence = growth(of: largest.name, largest.growth)
+            switch grown.count {
+            case 1: return sentence + " The rest held steady."
+            case 2: return sentence + " One more app grew."
+            default: return sentence + " \(grown.count - 1) more apps grew."
+            }
+        }
+        guard watched >= MemoryGrowth.minimumSeconds else { return "After 20 minutes iStats can tell which apps grow." }
+        return "No app grew much \(during(watched))."
+    }
+
+    /// Below the line of memory pressure, such as "Normal now. Tight for 4 minutes at 14:05."
+    /// - Parameters:
+    ///   - tight: When the pressure was above normal, oldest first, from averages of a minute.
+    ///   - watched: How far back the readings go.
+    ///   - end: The time of the last reading.
+    ///   - clock: Writes a time of day.
+    public static func pressure(
+        _ now: MemoryPressure, tight: [ClosedRange<TimeInterval>], watched: TimeInterval, end: TimeInterval, clock: (Date) -> String
+    ) -> String {
+        func minutes(_ stretch: ClosedRange<TimeInterval>) -> Int {
+            // A reading in the middle of a minute stands for all of it.
+            max(1, Int(((min(end, stretch.upperBound + 30) - stretch.lowerBound + 30) / 60).rounded()))
+        }
+        func length(_ minutes: Int) -> String { minutes == 1 ? "a minute" : "\(minutes) minutes" }
+        guard now == .normal else {
+            let words = now == .critical ? "Very tight now" : "Tight now"
+            guard let last = tight.last, minutes(last) > 1 else { return words + "." }
+            return "\(words), for \(length(minutes(last)))."
+        }
+        guard let last = tight.last else {
+            return watched < 90 ? "Normal now." : "Normal \(during(watched).replacingOccurrences(of: "in the", with: "for the"))."
+        }
+        let time = clock(Date(timeIntervalSince1970: last.lowerBound))
+        return tight.count == 1
+            ? "Normal now. Tight for \(length(minutes(last))) at \(time)."
+            : "Normal now. Tight \(tight.count) times, last at \(time)."
     }
 
     // MARK: - Panels
@@ -362,7 +407,9 @@ public enum PanelSentences {
         }
     }
 
-    private static func gigabytes(_ bytes: Double) -> String { String(format: "%.1f GB", bytes / 1_000_000_000) }
+    /// Memory is counted in units of 1024, like the numbers beside these sentences.
+    private static let gigabyte = 1_073_741_824.0
+    private static func gigabytes(_ bytes: Double) -> String { String(format: "%.1f GB", bytes / gigabyte) }
 
     /// "In the last hour" only if it was close to an hour.
     private static func during(_ seconds: TimeInterval) -> String {

@@ -81,4 +81,13 @@ final class TreemapTests: XCTestCase {
         let first = Treemap.blocks(items: items([2, 2, 2]), in: rect)
         XCTAssertEqual(first, Treemap.blocks(items: items([2, 2, 2]).reversed(), in: rect))
     }
+
+    /// The apps of the board `A-Memory`. Safari alone made a column a little too thin to read, and then only Xcode was left.
+    func testAThinColumnTakesTheNextApp() {
+        let area = CGRect(x: 0, y: 0, width: 372, height: 146)
+        let blocks = Treemap.blocks(items: items([6.2, 3.1, 2.4, 1.3]), other: 2.8, in: area, smallest: CGSize(width: 92, height: 40))
+        XCTAssertEqual(blocks.map(\.id), ["000", "001", "002", "003", nil])
+        XCTAssertEqual(blocks[1].frame.minX, blocks[2].frame.minX)
+        assertCovers(blocks, area, "Board")
+    }
 }

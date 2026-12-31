@@ -223,7 +223,13 @@ final class PanelRenderTests: XCTestCase {
             ("power-charging", .category(.power), .overview, true),
             ("overview", .overview, .overview, false),
             ("memory", .category(.memory), .overview, false),
+            ("memory-apps", .category(.memory), .apps, false),
+            ("memory-details", .category(.memory), .detail, false),
+            ("memory-history", .category(.memory), .history, false),
             ("gpu", .category(.gpu), .overview, false),
+            ("gpu-apps", .category(.gpu), .apps, false),
+            ("gpu-details", .category(.gpu), .detail, false),
+            ("gpu-history", .category(.gpu), .history, false),
             ("disk", .category(.disk), .overview, false),
             ("thermal", .category(.thermal), .overview, false),
         ]
@@ -281,7 +287,9 @@ final class PanelRenderTests: XCTestCase {
                         AppUsage(
                             id: app.id, name: app.name, bundleID: app.bundleID, mainPID: app.mainPID, startDate: app.startDate, owner: app.owner,
                             parts: app.parts.map {
-                                .init(pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy, memoryBytes: $0.memoryBytes)
+                                .init(
+                                    pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy,
+                                    memoryBytes: UInt64(Double($0.memoryBytes) * (1 + (busy - 1) / 8)), gpuPercent: $0.gpuPercent * busy)
                             })
                     }
                     coordinator.recordAppsForTesting([(now, apps)], seconds: 2)

@@ -143,7 +143,8 @@ final class CutawayPartTests: XCTestCase {
     // MARK: - Helpers
 
     /// What VoiceOver reads, in its order. SwiftUI may start at the bottom of a picture: `accessibilitySortPriority` helps.
-    static func spoken(_ item: GalleryCase, of part: GalleryPart) async throws -> [String] {
+    /// - Parameter pressing: The start of the label of a button to press first, as VoiceOver does.
+    static func spoken(_ item: GalleryCase, of part: GalleryPart, pressing: String? = nil) async throws -> [String] {
         let window = DrawingGallery.window(item.picture(PictureCache()), size: part.size, isDark: false, scale: 1)
         defer { window.close() }
         try await DrawingGallery.waitForPicture(in: window)
@@ -164,6 +165,20 @@ final class CutawayPartTests: XCTestCase {
             let children = (ask(element, "accessibilityChildren") as? [Any] ?? []).flatMap(read)
             if !children.isEmpty { return children }
             return [ask(element, "accessibilityLabel") as? String, ask(element, "accessibilityValue") as? String].compactMap { $0 }.filter { !$0.isEmpty }
+        }
+        func find(_ label: String, in element: Any) -> NSObject? {
+            guard let element = element as? NSObject else { return nil }
+            if (ask(element, "accessibilityLabel") as? String)?.hasPrefix(label) == true { return element }
+            return (ask(element, "accessibilityChildren") as? [Any] ?? []).lazy.compactMap { find(label, in: $0) }.first
+        }
+        if let pressing {
+            let button = try XCTUnwrap(find(pressing, in: view), "\(pressing) is missing")
+            // The elements of SwiftUI answer this without saying that they follow the protocol.
+            let press = NSSelectorFromString("accessibilityPerformPress")
+            XCTAssertTrue(button.responds(to: press), "\(pressing) is no button")
+            typealias Press = @convention(c) (NSObject, Selector) -> Bool
+            XCTAssertTrue(unsafeBitCast(button.method(for: press), to: Press.self)(button, press), "\(pressing) is no button")
+            try await Task.sleep(nanoseconds: 600_000_000)
         }
         return read(view)
     }

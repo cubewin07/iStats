@@ -177,6 +177,9 @@ struct MemoryPicture: View {
     @Binding var selected: MemoryCells.Kind?
     var cache: PictureCache = .shared
 
+    /// The arrow keys, after a click on a kind or with the Tab key.
+    @State private var keys = MemoryKeys.Focus()
+
     private let colors = Cutaway.colors(for: MemoryArt.destination)
     private var art: MemoryArt { MemoryArt(stage: stage) }
 
@@ -203,6 +206,8 @@ struct MemoryPicture: View {
                 if stage.showsDrawing {
                     PictureLiveLayer(reading: live, area: art.liveArea) { [art] in $0.draw(art, with: $1) }
                         .place(art.liveArea).accessibilityHidden(true)
+                    MemoryKeys(art: art, selected: live.selected, isOn: shown?.cells != nil, focus: keys) { selected = $0 }
+                        .frame(width: stage.size.width, height: stage.size.height)
                     ForEach(Array(MemoryCells.Kind.allCases.enumerated()), id: \.element) { index, kind in
                         self.kind(kind).place(art.place(index)).accessibilitySortPriority(Double(9 - index))
                     }
@@ -226,7 +231,11 @@ struct MemoryPicture: View {
 
     private func kind(_ kind: MemoryCells.Kind) -> some View {
         let isSelected = live.selected == kind
-        return Button { if shown?.cells != nil { selected = isSelected ? nil : kind } } label: {
+        return Button {
+            guard shown?.cells != nil else { return }
+            selected = isSelected ? nil : kind
+            keys.take()
+        } label: {
             row(art.isLow && kind == .cached ? "Cached" : MemoryReading.name(kind), shown?.cells?[kind].map { MemoryReading.text($0.bytes) },
                 isStrong: art.isLow && isSelected)
         }
@@ -248,6 +257,89 @@ struct MemoryPicture: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(amount ?? "no reading")")
+    }
+}
+
+// MARK: - Keys
+
+/// Takes the arrow keys for the kinds of memory. Until it has the focus they belong to the panel, which changes tabs
+/// with them. The sixth place, "In total" and "Show all", stands for all kinds alike.
+struct MemoryKeys: NSViewRepresentable {
+    @MainActor
+    final class Focus {
+        fileprivate weak var view: KeyView?
+        /// After a click. The light behind the kind shows where the keys go, so there is no second ring around it.
+        func take() {
+            guard let view, view.window?.firstResponder !== view else { return }
+            view.focusRingType = .none
+            view.window?.makeFirstResponder(view)
+        }
+    }
+
+    let art: MemoryArt
+    let selected: MemoryCells.Kind?
+    let isOn: Bool
+    let focus: Focus
+    let select: (MemoryCells.Kind?) -> Void
+
+    private static let columns = 3
+
+    /// The place an arrow key leads to. Nil at the edge, where the key does nothing, so that it never changes the tab by
+    /// surprise.
+    static func place(from place: Int, toward direction: CoreArrangement.Direction) -> Int? {
+        let column = place % columns, row = place / columns
+        switch direction {
+        case .left: return column > 0 ? place - 1 : nil
+        case .right: return column < columns - 1 ? place + 1 : nil
+        case .up: return row > 0 ? place - columns : nil
+        case .down: return row < 1 ? place + columns : nil
+        }
+    }
+
+    fileprivate var place: Int { selected.flatMap(MemoryCells.Kind.allCases.firstIndex(of:)) ?? MemoryCells.Kind.allCases.count }
+
+    fileprivate func move(_ direction: CoreArrangement.Direction) {
+        // With nothing selected, the keys that lead nowhere begin at the first kind.
+        guard let next = Self.place(from: place, toward: direction) ?? (selected == nil ? 0 : nil) else { return }
+        select(MemoryCells.Kind.allCases.indices.contains(next) ? MemoryCells.Kind.allCases[next] : nil)
+    }
+
+    func makeNSView(context: Context) -> KeyView { KeyView() }
+    func updateNSView(_ view: KeyView, context: Context) {
+        focus.view = view
+        view.keys = self
+        view.noteFocusRingMaskChanged()
+    }
+
+    final class KeyView: NSView {
+        fileprivate var keys: MemoryKeys?
+
+        override var isFlipped: Bool { true }
+        override var acceptsFirstResponder: Bool { keys?.isOn == true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        // VoiceOver has the kinds themselves.
+        override func isAccessibilityElement() -> Bool { false }
+
+        override func keyDown(with event: NSEvent) {
+            let direction: CoreArrangement.Direction
+            switch event.specialKey {
+            case .leftArrow: direction = .left
+            case .rightArrow: direction = .right
+            case .upArrow: direction = .up
+            case .downArrow: direction = .down
+            default: return super.keyDown(with: event)
+            }
+            guard let keys, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return super.keyDown(with: event) }
+            keys.move(direction)
+        }
+
+        override func resignFirstResponder() -> Bool {
+            focusRingType = .default
+            return super.resignFirstResponder()
+        }
+
+        override var focusRingMaskBounds: NSRect { keys.map { $0.art.place($0.place) } ?? .zero }
+        override func drawFocusRingMask() { NSBezierPath(roundedRect: focusRingMaskBounds, xRadius: 14, yRadius: 14).fill() }
     }
 }
 

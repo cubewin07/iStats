@@ -240,6 +240,14 @@ struct GPUPicture: View {
         stage.moment == .live && reading != nil && reading?.percent == nil ? .missing(Self.missing) : stage.moment
     }
 
+    /// Nothing while waiting, turned off or without access, whatever was read before.
+    private var shown: GPUReading? {
+        switch stage.moment {
+        case .live, .paused: return reading
+        case .first, .missing: return nil
+        }
+    }
+
     /// The reading if it says how busy the GPU is.
     private var load: GPUReading? {
         switch moment {
@@ -251,11 +259,11 @@ struct GPUPicture: View {
     private var empty: String { moment == .first ? "" : "—" }
 
     var body: some View {
-        let art = GPUArt(screens: reading?.screens, stage: stage)
+        let art = GPUArt(screens: shown?.screens, stage: stage)
         LayeredPicture(art: art, size: stage.size, ground: colors.base, cache: cache) {
             ZStack(alignment: .topLeading) {
                 PictureHeadline(
-                    stage: headlineStage, number: load?.percent.map(ChipReading.whole), unit: "%", sentence: reading?.sentence,
+                    stage: headlineStage, number: load?.percent.map(ChipReading.whole), unit: "%", sentence: shown?.sentence,
                     spokenValue: load?.percent.map { "GPU, \(ChipReading.whole($0)) percent" })
                     .accessibilitySortPriority(10)
                 if stage.showsDrawing {
@@ -266,8 +274,8 @@ struct GPUPicture: View {
                     step(.renderer, "Renderer", "fills pixels", percent: load?.renderer, art)
                     display(art)
                     fact(0, "Power", load?.watts.map { String(format: "%.1f W", $0) }, art)
-                    fact(1, "Temperature", reading?.temperature, art)
-                    fact(2, "Memory", reading?.memory, art)
+                    fact(1, "Temperature", shown?.temperature, art)
+                    fact(2, "Memory", shown?.memory, art)
                 }
             }
             .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
@@ -300,7 +308,7 @@ struct GPUPicture: View {
     }
 
     private func display(_ art: GPUArt) -> some View {
-        let count = reading?.screens
+        let count = shown?.screens
         let note = count.map { $0 == 1 ? "1 screen" : "\($0) screens" } ?? empty
         return label("Display", note, indent: 0, art)
             .padding(.leading, 13)
