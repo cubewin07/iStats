@@ -136,7 +136,6 @@ struct StripView: View {
 
     private static func title(_ action: PanelStrip.Alert.Action) -> String {
         switch action {
-        case .show: return "Show"
         case .open(let quick): return quick.title
         }
     }

@@ -202,8 +202,9 @@ final class CutawayShellTests: XCTestCase {
         guard case .alert(let alert)? = state(.alert).strip else { return XCTFail("No strip for an alert") }
         XCTAssertTrue(alert.isProblem)
         XCTAssertEqual(alert.kinds, [.cpu])
-        guard case .alert(let several)? = state(.alerts, .overview).strip else { return XCTFail("No strip for three alerts") }
-        XCTAssertEqual(several.kinds.count, 3)
+        // The sentence of Overview tells about them, and the lamps say where.
+        XCTAssertNil(state(.alerts, .overview).strip)
+        guard case .paused? = state(.paused, .overview).strip else { return XCTFail("No strip while paused") }
         XCTAssertNil(state(.alert, .category(.network)).strip.flatMap { if case .alert(let a) = $0, a.kinds.contains(.cpu) { a } else { nil } })
 
         // An alert gives way while paused.
@@ -508,7 +509,7 @@ final class CutawayShellTests: XCTestCase {
                 let tabs = CutawayTabs.tabs(for: destination)
                 for tab in tabs.isEmpty ? [PopoverTab.overview] : tabs {
                     // Only these can have an alert.
-                    let hasAlerts = destination == .overview || AlertKind.allCases.contains { $0.category == destination.category }
+                    let hasAlerts = AlertKind.allCases.contains { $0.category == destination.category }
                     for strip in hasAlerts ? ["none", "paused", "alert"] : ["none", "paused"] {
                         let layout = try XCTUnwrap(StageLayout(for: destination, tab: tab, availableHeight: 788, hasStrip: strip != "none"))
                         let stripArea = CGRect(x: 14, y: layout.picture + 6, width: 392, height: 42)

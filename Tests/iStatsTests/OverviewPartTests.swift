@@ -87,7 +87,7 @@ final class OverviewPartTests: XCTestCase {
             "Disk, 334 GB free, needs attention",
             "Battery, 78 percent, using 14.2 W, 4 h 58 m left, until about 19:30",
         ])
-        XCTAssertEqual(content(.board(.iMac), .iMac).items.last?.spoken, "Power, 41.5 W, CPU 6.2 W, GPU 1.9 W, Screen and the rest 33.4 W")
+        XCTAssertEqual(content(.board(.iMac), .iMac).items.last?.spoken, "Power, 41.5 W, 24 to 86 W today, CPU 6.2 W, GPU 1.9 W, Screen and the rest 33.4 W")
     }
 
     func testVoiceOverReadsThePartsInOrder() async throws {
@@ -168,7 +168,7 @@ final class OverviewPartTests: XCTestCase {
         @ObservedObject var shown: Shown
         let cache: PictureCache
         var body: some View {
-            OverviewPicture(reading: shown.reading, family: .macBookPro, hasBattery: true, cache: cache) { shown.opened.append($0) }
+            OverviewPicture(reading: shown.reading, family: .macBookPro, hasBattery: true, cache: cache) { category, _ in shown.opened.append(category) }
         }
     }
 

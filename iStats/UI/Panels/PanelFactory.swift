@@ -98,6 +98,7 @@ public enum PanelFactory {
             destination: destination, initialTab: initialTab, rememberLastTab: rememberLastTab, coordinator: coordinator,
             preferences: preferences
         ) { stage in
+            if destination == .overview { OverviewPanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }
             if destination == .category(.cpu) { ChipPanelPicture(stage: stage, coordinator: coordinator) }
             if destination == .category(.memory) { MemoryPanelPicture(stage: stage, coordinator: coordinator) }
             if destination == .category(.gpu) { GPUPanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }
@@ -128,13 +129,7 @@ public enum PanelFactory {
             } else if destination == .category(.disk) {
                 DiskCards(tab: tab, moment: moment, coordinator: coordinator, preferences: preferences)
             } else {
-                PanelCard(
-                    destination: destination, title: destination.category.map { CutawayTabs.title(tab, for: $0) } ?? "Overview",
-                    term: destination.category.flatMap { MetricGlossary.entries(for: $0).first?.key }
-                ) {
-                    Text("Not built yet in the new interface.").cutaway(Cutaway.Typography.body)
-                        .foregroundStyle(Cutaway.colors(for: destination).secondTextOnCard)
-                }
+                OverviewCards(moment: moment, coordinator: coordinator, preferences: preferences)
             }
         }
         // The window keeps its content view, so another panel must not take over the tab of the one before.

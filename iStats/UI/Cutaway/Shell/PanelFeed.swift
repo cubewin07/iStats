@@ -11,7 +11,6 @@ enum PanelStrip: Equatable {
 
     struct Alert: Equatable {
         enum Action: Equatable {
-            case show(PanelDestination)
             case open(PanelQuickAction)
         }
 
@@ -39,27 +38,20 @@ enum PanelStrip: Equatable {
     /// Nil when there is nothing to say.
     static func resolve(isPaused: Bool, pausedText: String, alerts: [AlertRecord], destination: PanelDestination, now: Date, isChargerTooWeak: Bool = false, drive: Drive? = nil) -> PanelStrip? {
         if isPaused { return .paused(pausedText) }
-        let shown = destination.category.map { category in alerts.filter { $0.kind.category == category } } ?? alerts
+        // On Overview the sentence tells about alerts, and the lamps say where.
+        guard let category = destination.category else { return nil }
+        let shown = alerts.filter { $0.kind.category == category }
         guard let first = shown.first else {
             return isChargerTooWeak && destination == .category(.power) ? .weakCharger("Charger too weak. The battery is helping.") : nil
         }
         let isProblem = !first.kind.severity.isQuiet
-        guard destination == .overview else {
-            if first.kind == .disk, let drive {
-                return .alert(Alert(
-                    text: "\(drive.name) is \(drive.usedPercent)% full", kinds: [first.kind], action: .open(.showInFinder(drive.path)), isProblem: isProblem))
-            }
+        if first.kind == .disk, let drive {
             return .alert(Alert(
-                text: first.statusText(now: now), kinds: [first.kind],
-                action: .open(PanelQuickAction.ribbon(for: first.kind.category)), isProblem: isProblem))
-        }
-        if shown.count == 1 {
-            return .alert(Alert(
-                text: first.statusText(now: now), kinds: [first.kind], action: .show(.category(first.kind.category)), isProblem: isProblem))
+                text: "\(drive.name) is \(drive.usedPercent)% full", kinds: [first.kind], action: .open(.showInFinder(drive.path)), isProblem: isProblem))
         }
         return .alert(Alert(
-            text: "\(shown.count) alerts: " + shown.map(\.kind.title).joined(separator: ", "), kinds: shown.map(\.kind), action: nil,
-            isProblem: isProblem))
+            text: first.statusText(now: now), kinds: [first.kind],
+            action: .open(PanelQuickAction.ribbon(for: first.kind.category)), isProblem: isProblem))
     }
 }
 

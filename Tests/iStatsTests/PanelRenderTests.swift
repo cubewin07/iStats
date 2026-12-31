@@ -304,13 +304,13 @@ final class PanelRenderTests: XCTestCase {
                     ), timestamp: Date())))
                 }
                 #if DEBUG
-                if isCutaway, entry.destination == .category(.power) {
+                if isCutaway, entry.destination == .category(.power) || entry.destination == .overview {
                     // Every watt differs, on battery, on a charger and without a battery.
                     let watts = 14 + 3 * sin(step / 9), board: BatteryPanelTests.Board = entry.name == "power-desktop" ? .desktop : entry.isCharging ? .plugged : .battery
                     latest.removeAll { $0.category == .power }
                     latest.append(.power(Sample(value: BatteryPanelTests.sample(board, watts: watts), timestamp: Date())))
                 }
-                if isCutaway, entry.destination == .category(.network) || entry.destination == .category(.disk) {
+                if isCutaway, [.category(.network), .category(.disk), .overview].contains(entry.destination) {
                     // The whole five minutes the first time, and every reading differs.
                     let now = Date(), wave = 1 + 0.3 * sin(step / 9), check = now.addingTimeInterval(-now.timeIntervalSince1970.truncatingRemainder(dividingBy: 5))
                     if beat == 0 { for age in (1...300).reversed() { coordinator.handleReadings(NetworkDiskPanelTests.readings(age: Double(age), at: now)) } }
