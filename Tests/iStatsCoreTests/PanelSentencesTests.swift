@@ -25,10 +25,10 @@ final class PanelSentencesTests: XCTestCase {
         XCTAssertEqual(PanelSentences.overview(readings, watching: [.cpu, .memory]).text, "All running well.")
 
         let missing = PanelSentences.overview(readings, watching: [.cpu, .memory, .gpu])
-        XCTAssertEqual(missing.text, "No problems seen, but there is no reading for \(MetricCategory.gpu.displayName).")
+        XCTAssertEqual(missing.text, "No problems seen. No reading from the GPU.")
         XCTAssertNil(missing.category)
         XCTAssertEqual(PanelSentences.overview(readings, watching: [.cpu, .gpu, .disk]).text,
-                       "No problems seen, but 2 readings are missing.")
+                       "No problems seen. 2 readings are missing.")
     }
 
     func testTheWorstProblemComesFirstWithItsLink() {
@@ -41,25 +41,72 @@ final class PanelSentencesTests: XCTestCase {
 
         let other = PanelSentences.overview(readings, watching: [.cpu, .disk])
         XCTAssertEqual(other.text, "All running well. Your Samsung T7 is nearly full.")
-        XCTAssertEqual(other.link, "Your Samsung T7")
+        XCTAssertEqual(other.link, "Samsung T7")
+        XCTAssertEqual(other.pieces.filter(\.isLead).map(\.text), ["All running well."])
         XCTAssertEqual(other.category, .disk)
 
         let incomplete = PanelSentences.overview(readings, watching: [.cpu, .disk, .gpu])
-        XCTAssertEqual(incomplete.text, "Your Samsung T7 is nearly full.", "Not well while a reading is missing")
+        XCTAssertEqual(incomplete.text, "Your Samsung T7 is nearly full. No reading from the GPU.", "Not well while a reading is missing")
+        XCTAssertEqual(incomplete.pieces.filter(\.isLead).map(\.text).joined(), "Your Samsung T7 is nearly full.")
     }
 
     func testPausedAndStarting() {
         let readings = PanelSentences.Readings(memory: memory(.critical))
         XCTAssertEqual(PanelSentences.overview(readings, watching: [.memory], isPaused: true).text, "Paused. These are the last readings.")
-        XCTAssertEqual(PanelSentences.overview(.init(), watching: [.cpu, .memory]).text, "Taking the first reading.")
+        XCTAssertEqual(PanelSentences.overview(.init(), watching: [.cpu, .memory], waiting: [.cpu, .memory]).text, "Taking the first reading.")
+        XCTAssertEqual(PanelSentences.overview(.init(), watching: [.cpu, .memory]).text, "No readings right now.")
+        XCTAssertEqual(
+            PanelSentences.overview(.init(cpu: cpu(5)), watching: [.cpu, .memory], waiting: [.memory]).text,
+            "No problems seen. Some readings are still on their way.", "Not well before every reading is there")
         XCTAssertEqual(PanelSentences.overview(.init(), watching: []).text, "Nothing is being watched.")
     }
 
     func testMacsWithoutFansOrBatteryAreComplete() {
-        let readings = PanelSentences.Readings(fan: FanSample(), power: PowerSample(hasBattery: false))
+        let readings = PanelSentences.Readings(fan: FanSample(), power: PowerSample(hasBattery: false, powerDrawWatts: 12))
         XCTAssertEqual(PanelSentences.overview(readings, watching: [.fan, .power]).text, "All running well.")
         let low = PanelSentences.Readings(power: PowerSample(hasBattery: true, charge: 9, state: .discharging))
         XCTAssertEqual(PanelSentences.overview(low, watching: [.power]).text, "The battery is down to 9%.")
+    }
+
+    func testAChargerThatIsTooWeakLinksToBattery() {
+        let power = PowerSample(hasBattery: true, charge: 60, state: .discharging)
+        let weak = PanelSentences.overview(.init(cpu: cpu(20), power: power), watching: [.cpu, .power], isChargerTooWeak: true)
+        XCTAssertEqual(weak.text, "Your charger is too weak. The battery is helping.")
+        XCTAssertEqual(weak.link, "charger")
+        XCTAssertEqual(weak.category, .power)
+        let tight = PanelSentences.overview(.init(memory: memory(.critical), power: power), watching: [.memory, .power], isChargerTooWeak: true)
+        XCTAssertEqual(tight.text, "Memory is very tight. One more thing needs a look.")
+        XCTAssertEqual(PanelSentences.overview(.init(cpu: cpu(20)), watching: [.cpu], isChargerTooWeak: true).text, "All running well.", "Battery is off")
+    }
+
+    func testAnAlertIsNeverBesideAllWell() {
+        func alerts(_ kind: AlertKind, _ condition: String) -> [AlertRecord] {
+            var log = AlertLog()
+            log.activate(kind, since: start, isNewAlert: true, condition: condition, detail: "")
+            return log.active
+        }
+        let own = PanelSentences.overview(.init(cpu: cpu(60)), watching: [.cpu], alerts: alerts(.cpu, "CPU above 50%"))
+        XCTAssertEqual(own.text, "CPU above 50%.")
+        XCTAssertEqual(own.category, .cpu)
+        XCTAssertEqual(own.link, "CPU above 50%")
+        XCTAssertEqual(
+            PanelSentences.overview(.init(memory: memory(.critical)), watching: [.memory], alerts: alerts(.memory, "Memory above 80%")).text,
+            "Memory is very tight.", "Not told twice")
+        XCTAssertEqual(
+            PanelSentences.overview(.init(cpu: cpu(5)), watching: [.cpu], alerts: alerts(.batteryFull, "Battery full")).text, "All running well.")
+    }
+
+    func testVolumesOfTheSystemAndHotSpotsAreNoProblem() {
+        let hidden = DiskSample(volumes: [
+            VolumeCapacity(name: "Mac", mountPoint: "/", total: 100, used: 40, free: 60),
+            VolumeCapacity(name: "VM", mountPoint: "/System/Volumes/VM", total: 100, used: 99, free: 1, isHidden: true),
+        ])
+        XCTAssertEqual(PanelSentences.overview(.init(disk: hidden), watching: [.disk]).text, "All running well.")
+        let hot = ThermalSample(sensors: [SensorReading(name: "CPU Hot Spot", celsius: 104), SensorReading(name: "CPU Core 1", celsius: 60)], pressure: .nominal)
+        XCTAssertEqual(PanelSentences.overview(.init(thermal: hot), watching: [.thermal]).text, "All running well.")
+        XCTAssertEqual(
+            PanelSentences.overview(.init(cpu: cpu(5), thermal: ThermalSample(sensors: [], pressure: .nominal)), watching: [.cpu, .thermal]).text,
+            "No problems seen. No reading from the heat sensors.")
     }
 
     // MARK: - App card
