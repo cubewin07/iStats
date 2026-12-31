@@ -149,6 +149,9 @@ struct WaitingCard: View {
         case (.category(.gpu), .overview): (GPUNow.title, nil)
         case (.category(.power), .overview): (BatteryCards.title, .appEnergy)
         case (.category(.power), .health): ("Health", .maxCapacity)
+        case (.category(.thermal), .overview): (TemperatureNow.title, .thermalState)
+        case (.category(.fan), .overview): (FansNow.title, nil)
+        case (.category(.fan), .detail): (FanDetails.title, .fanRpmRange)
         default: nil
         }
         PanelCard(destination: destination, title: card?.title ?? "Waiting for the first reading", term: card?.term) {

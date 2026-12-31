@@ -243,7 +243,7 @@ struct ChartPointer: View {
     }
 }
 
-private struct ChartPointerSurface: NSViewRepresentable {
+struct ChartPointerSurface: NSViewRepresentable {
     let target: ChartPointerView.Target
 
     func makeNSView(context: Context) -> ChartPointerView { ChartPointerView() }
@@ -268,6 +268,8 @@ final class ChartPointerView: NSView {
         var dots: (TimeInterval) -> [ChartPointer.Dot] = { _ in [] }
         var summary = ""
         var spoken: (TimeInterval?) -> String = { _ in "" }
+        /// How many points VoiceOver moves at a time.
+        var spokenStep = 1
 
         /// The moment to show, if it is on this chart.
         func moment(_ model: ScrubModel) -> TimeInterval? { (model.moment ?? resting).flatMap { plot.contains($0) ? $0 : nil } }
@@ -354,8 +356,8 @@ final class ChartPointerView: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .slider }
     override func accessibilityLabel() -> String? { target?.summary }
     override func accessibilityValue() -> Any? { target.map { $0.spoken($0.moment($0.scrub.model)) } }
-    override func accessibilityPerformIncrement() -> Bool { speakAfterStep(1) }
-    override func accessibilityPerformDecrement() -> Bool { speakAfterStep(-1) }
+    override func accessibilityPerformIncrement() -> Bool { speakAfterStep(target?.spokenStep ?? 1) }
+    override func accessibilityPerformDecrement() -> Bool { speakAfterStep(-(target?.spokenStep ?? 1)) }
 
     private func speakAfterStep(_ count: Int) -> Bool {
         guard let target else { return false }
@@ -477,12 +479,14 @@ struct ChartNumbers: NSViewRepresentable {
     let scrub: ChartScrub
     /// At the right edge, like the values of rows.
     var isTrailing = false
+    /// On the light of the panel instead of a card.
+    var isOnLight = false
 
     func makeNSView(context: Context) -> ChartNumbersView { ChartNumbersView() }
     func updateNSView(_ view: ChartNumbersView, context: Context) {
         let skin = CutawayPalette.Skin(for: destination, dark: context.environment.colorScheme == .dark)
         view.isTrailing = isTrailing
-        view.follow(scrub, spacing: spacing, text: skin.text, quiet: skin.secondTextOnCard, parts: parts)
+        view.follow(scrub, spacing: spacing, text: skin.text, quiet: isOnLight ? skin.secondTextOnLight : skin.secondTextOnCard, parts: parts)
     }
 }
 

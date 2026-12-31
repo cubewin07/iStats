@@ -157,7 +157,7 @@ struct TemperatureReading: Equatable, Sendable {
         let celsius: Double
         let sensor: String
         let sensorCount: Int
-        /// The lowest and highest today, as far as iStats was running.
+        /// The lowest and highest in the time that `period` names.
         var range: ClosedRange<Double>?
         /// Where this part counts as warm and as hot (`StatusThresholds.temperature`).
         var limits: Limits
@@ -182,9 +182,12 @@ struct TemperatureReading: Equatable, Sendable {
     let sensorCount: Int
     /// The hottest sensor of all. It may belong to none of the parts.
     let peak: Part?
+    /// The time of the ranges: "today", or "since 09:12" if iStats has not been reading since midnight.
+    var period = "today"
 
     /// - Parameter ranges: The lowest and highest reading of each part today.
-    init(_ sample: ThermalSample, ranges: [MetricSource: ClosedRange<Double>] = [:]) {
+    init(_ sample: ThermalSample, ranges: [MetricSource: ClosedRange<Double>] = [:], period: String = "today") {
+        self.period = period
         let sensors = sample.sensors.filter { $0.celsius.isFinite }
         func part(_ sensors: [SensorReading], _ source: MetricSource) -> Part? {
             sensors.max { $0.celsius < $1.celsius }.map {
@@ -207,10 +210,13 @@ struct TemperatureReading: Equatable, Sendable {
         mac.parts.map(\.source).filter { parts[$0] != nil }.max { (parts[$0]?.celsius ?? 0) < (parts[$1]?.celsius ?? 0) }
     }
 
-    /// The part to show: the chosen one if it has a reading, else the hottest.
+    /// The part to show: the chosen one if it has a reading, else the hottest. Nil if a sensor outside all parts is
+    /// hotter still: then that sensor is on show, as in the bottom bar.
     func shown(_ selected: MetricSource?, on mac: MachineLayout) -> MetricSource? {
         if let selected, parts[selected] != nil, mac.part(selected) != nil { return selected }
-        return hottest(on: mac)
+        guard let hottest = hottest(on: mac) else { return nil }
+        if selected == nil, let peak, peak.celsius > (parts[hottest]?.celsius ?? 0) { return nil }
+        return hottest
     }
 
     /// Without a part, the hottest sensor.
@@ -242,7 +248,7 @@ struct TemperatureReading: Equatable, Sendable {
         // "GPU, 1 sensor" needs no second "GPU".
         let sensor = part.sensor == source?.displayName ? nil : "\(part.sensor)."
         guard let range = part.range else { return [sensor].compactMap { $0 } }
-        let day = "\(Self.degrees(range.lowerBound, unit)) to \(Self.degrees(range.upperBound, unit)) today."
+        let day = "\(Self.degrees(range.lowerBound, unit)) to \(Self.degrees(range.upperBound, unit)) \(period)."
         return [sensor.map { "\($0) \(day)" }, day].compactMap { $0 }
     }
 }
@@ -305,6 +311,8 @@ struct TemperaturePicture: View {
     private static let textColor = Cutaway.color(light: finish.light.text, dark: finish.dark.text)
     private static let labelColor = Cutaway.color(light: finish.light.label, dark: finish.dark.label)
     private static let selectedTextColor = Cutaway.color(light: finish.light.selectedText, dark: finish.dark.selectedText)
+
+    @State private var keys = PartKeys.Focus()
 
     private let colors = Cutaway.colors(for: TemperatureArt.destination)
     private var layout: TemperatureLayout { TemperatureLayout(stage, of: mac, fanCount: fanCount) }
@@ -376,8 +384,10 @@ struct TemperaturePicture: View {
             }
             ForEach(mac.labels, id: \.text) { label(content.place(of: $0), $0.text) }
         }
+        PartKeys(places: content.keyPlaces, selected: content.source, focus: keys) { selected = $0 }
+            .frame(width: stage.size.width, height: stage.size.height)
         ForEach(Array(content.items.enumerated()), id: \.element.source) { index, item in
-            Button { if item.words.number != nil { selected = item.source } } label: {
+            Button { select(item) } label: {
                 words(item)
                     .place(item.pane.frame.offsetBy(dx: -item.button.minX, dy: -item.button.minY))
                     .frame(width: item.button.width, height: item.button.height, alignment: .topLeading)
@@ -392,12 +402,19 @@ struct TemperaturePicture: View {
             .accessibilitySortPriority(Double(18 - index))
             if layout.isList {
                 // The place on the small Mac is a second way for the mouse only.
-                Button { if item.words.number != nil { selected = item.source } } label: {
+                Button { select(item) } label: {
                     Color.clear.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).focusable(false).place(item.place).accessibilityHidden(true)
             }
         }
+    }
+
+    /// With the mouse. The arrow keys go on from there.
+    private func select(_ item: TemperatureContent.Item) {
+        guard item.words.number != nil else { return }
+        selected = item.source
+        keys.take()
     }
 
     private func label(_ rect: CGRect, _ text: String) -> some View {
@@ -473,6 +490,96 @@ struct TemperaturePicture: View {
     }
 }
 
+/// After a click on a part, or with the Tab key, the arrow keys go from part to part, as from core to core in the CPU
+/// picture.
+struct PartKeys: NSViewRepresentable {
+    struct Place: Equatable {
+        let source: MetricSource
+        let frame: CGRect
+        let radius: CGFloat
+    }
+
+    enum Direction { case left, right, up, down }
+
+    @MainActor
+    final class Focus {
+        fileprivate weak var view: KeyView?
+        /// The selected part shows where the keys go, so there is no second ring around it.
+        func take() {
+            guard let view, view.window?.firstResponder !== view else { return }
+            view.focusRingType = .none
+            view.window?.makeFirstResponder(view)
+        }
+    }
+
+    /// The parts with a reading.
+    let places: [Place]
+    let selected: MetricSource?
+    let focus: Focus
+    let select: (MetricSource) -> Void
+
+    /// The nearest part on that side, preferring one straight ahead. From no part to the first one.
+    static func next(_ places: [Place], from selected: MetricSource?, toward direction: Direction) -> MetricSource? {
+        guard let from = places.first(where: { $0.source == selected })?.frame else { return places.first?.source }
+        func distance(_ frame: CGRect) -> CGFloat? {
+            let isLevel = direction == .left || direction == .right
+            let ahead: CGFloat = switch direction {
+            case .left: from.minX - frame.maxX
+            case .right: frame.minX - from.maxX
+            case .up: from.minY - frame.maxY
+            case .down: frame.minY - from.maxY
+            }
+            guard ahead >= -1 else { return nil }
+            let aside = isLevel ? max(0, max(frame.minY - from.maxY, from.minY - frame.maxY)) : max(0, max(frame.minX - from.maxX, from.minX - frame.maxX))
+            return ahead + 3 * aside + abs(isLevel ? frame.midY - from.midY : frame.midX - from.midX) / 100
+        }
+        return places.compactMap { place in distance(place.frame).map { (place.source, $0) } }.min { $0.1 < $1.1 }?.0
+    }
+
+    func makeNSView(context: Context) -> KeyView { KeyView() }
+    func updateNSView(_ view: KeyView, context: Context) {
+        focus.view = view
+        view.keys = self
+        view.noteFocusRingMaskChanged()
+    }
+
+    final class KeyView: NSView {
+        var keys: PartKeys?
+
+        override var isFlipped: Bool { true }
+        override var acceptsFirstResponder: Bool { keys?.places.isEmpty == false }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        // VoiceOver has the parts themselves.
+        override func isAccessibilityElement() -> Bool { false }
+
+        override func keyDown(with event: NSEvent) {
+            let direction: Direction
+            switch event.specialKey {
+            case .leftArrow: direction = .left
+            case .rightArrow: direction = .right
+            case .upArrow: direction = .up
+            case .downArrow: direction = .down
+            default: return super.keyDown(with: event)
+            }
+            guard let keys, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return super.keyDown(with: event) }
+            // At the edge the key does nothing, so that it never changes the tab by surprise.
+            if let next = PartKeys.next(keys.places, from: keys.selected, toward: direction) { keys.select(next) }
+        }
+
+        override func resignFirstResponder() -> Bool {
+            focusRingType = .default
+            return super.resignFirstResponder()
+        }
+
+        private var place: Place? { keys?.places.first { $0.source == keys?.selected } }
+        override var focusRingMaskBounds: NSRect { place?.frame ?? .zero }
+        override func drawFocusRingMask() {
+            guard let place else { return }
+            NSBezierPath(roundedRect: place.frame, xRadius: place.radius, yRadius: place.radius).fill()
+        }
+    }
+}
+
 /// Texts and places for one reading. The picture and the gallery both use it.
 struct TemperatureContent {
     enum Shape { case tall, two, line, battery }
@@ -537,6 +644,11 @@ struct TemperatureContent {
         self.tags = tags
     }
 
+    /// The panes that the arrow keys go to.
+    var keyPlaces: [PartKeys.Place] {
+        items.filter { $0.words.number != nil }.map { .init(source: $0.source, frame: $0.pane.frame, radius: $0.pane.radius) }
+    }
+
     /// Two lines of 12 pt, the first with its baseline 6 pt above the centre.
     func place(of label: MachineLayout.Label) -> CGRect {
         let center = layout.machine.rect(CGRect(origin: label.center, size: .zero)).origin
@@ -552,6 +664,13 @@ struct TemperatureContent {
     var scaleLabels: [(text: String, rect: CGRect)] {
         let style = Cutaway.Typography.small
         let start = TemperatureReading.degrees(TemperatureLayout.range.lowerBound, unit)
+        if isHotSpot {
+            let end = TemperatureReading.degrees(TemperatureLayout.range.upperBound, unit), width = style.width(of: end)
+            return [
+                (start, CGRect(x: layout.scale.minX, y: layout.scaleLabels, width: style.width(of: start), height: 16)),
+                (end, CGRect(x: layout.scale.maxX - width, y: layout.scaleLabels, width: width, height: 16)),
+            ]
+        }
         let warm = TemperatureReading.degrees(limits.warm, unit) + " warm", hot = TemperatureReading.degrees(limits.hot, unit) + " hot"
         let widths = (start: style.width(of: start), warm: style.width(of: warm), hot: style.width(of: hot))
         let centers = layout.limitCenters(warm: limits.warm, hot: limits.hot, widths: widths)
@@ -562,7 +681,13 @@ struct TemperatureContent {
         ]
     }
 
+    /// The limits are those of a part. A hot spot on the chip passes them on an ordinary day (`ThermalSensorClassifier`).
+    private var isHotSpot: Bool {
+        source == nil && reading?.peak.map { ThermalSensorClassifier.isHotSpot(SensorReading(name: $0.sensor, celsius: $0.celsius)) } == true
+    }
+
     var spokenLimits: String {
+        isHotSpot ? "A hot spot on the chip. It may go higher than the limits of a part." :
         "\(source.map { "\($0.displayName) is" } ?? "It is") warm from \(TemperatureReading.spoken(limits.warm, unit)) and hot from \(TemperatureReading.spoken(limits.hot, unit))"
     }
 }

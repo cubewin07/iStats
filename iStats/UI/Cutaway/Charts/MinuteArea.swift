@@ -41,6 +41,8 @@ struct MinuteArea: View {
     var ink = ChartInk.accent
     /// The value at the top. Left out, a little above the highest reading.
     var maximum: Double?
+    /// The value at the bottom.
+    var minimum = 0.0
     /// The time at the right edge. Left out, that of the last reading.
     var end: TimeInterval?
     var seconds: TimeInterval = 60
@@ -89,7 +91,7 @@ struct MinuteArea: View {
         let rect = CGRect(x: 0, y: 1, width: size.width, height: size.height - 1 - style.bottomSpace)
         return Shown(
             destination: destination, points: inside,
-            plot: ChartPlot(start: end - seconds, end: end, maximum: maximum ?? max(highest * 1.15, .leastNonzeroMagnitude), rect: rect),
+            plot: ChartPlot(start: end - seconds, end: end, maximum: maximum ?? max(highest * 1.15, .leastNonzeroMagnitude), minimum: minimum, rect: rect),
             longestGap: longestGap, style: style, ink: ink, marks: marks, isPaused: isPaused)
     }
 

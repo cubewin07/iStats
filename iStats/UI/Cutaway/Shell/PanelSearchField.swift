@@ -1,0 +1,35 @@
+import SwiftUI
+import iStatsCore
+
+/// The search field above a long list: apps, or sensors.
+struct PanelSearchField: View {
+    let destination: PanelDestination
+    let prompt: String
+    @Binding var query: String
+    let isSearching: FocusState<Bool>.Binding
+
+    var body: some View {
+        let colors = Cutaway.colors(for: destination)
+        HStack(spacing: 10) {
+            PartIcon.search.view(.search)
+            TextField("", text: $query)
+                // The field draws its own prompt in the colour of its text.
+                .background(alignment: .leading) {
+                    if query.isEmpty {
+                        Text(prompt).cutaway(Cutaway.Typography.body).foregroundStyle(colors.controlText).fixedSize()
+                            .accessibilityHidden(true)
+                    }
+                }
+                .textFieldStyle(.plain).font(Cutaway.Typography.body.font).foregroundStyle(colors.text).focused(isSearching)
+                // Esc clears the field first and then leaves it. The next one closes the panel.
+                .onExitCommand { if query.isEmpty { isSearching.wrappedValue = false } else { query = "" } }
+                .accessibilityLabel(prompt)
+        }
+        .foregroundStyle(colors.controlText)
+        .padding(.horizontal, 14)
+        .frame(height: 34)
+        .background(Capsule(style: .circular).fill(colors.controlFill))
+        .contentShape(Capsule())
+        .onTapGesture { isSearching.wrappedValue = true }
+    }
+}

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import iStatsCore
 
@@ -106,7 +107,8 @@ struct FanPictureReading: Equatable {
         self.celsius = celsius.flatMap { $0.isFinite ? $0 : nil }
         self.plot = plot
         if let sentence {
-            self.sentence = Sentence(first: sentence.first, second: [sentence.second], spoken: "\(sentence.first) \(sentence.second)")
+            // A long name of an app does not fit there.
+            self.sentence = Sentence(first: sentence.first, second: [sentence.second, "minutes of work."], spoken: "\(sentence.first) \(sentence.second)")
         } else {
             // With the zones of the picture. Two fans can have slightly different ranges, and then it could say "Quiet"
             // above a picture that says "You can hear them".
@@ -160,23 +162,24 @@ struct FanPictureReading: Equatable {
         let zone: String
     }
 
-    func words(pointedAt pointed: Double?, isPaused: Bool, unit: Units.TemperatureUnit, locale: Locale) -> Words? {
+    func words(pointedAt pointed: Double?, isPaused: Bool, unit: Units.TemperatureUnit) -> Words? {
         if let pointed, plot.isLearned {
             let lead = "If it reaches \(TemperatureReading.degrees(pointed, unit)):"
             guard let speed = plot.speed(at: pointed) else { return Words(lead: lead, speed: "not known yet", zone: "") }
             return Words(
-                lead: lead, speed: "about " + Self.rpm((speed.rpm / 50).rounded() * 50, locale) + " RPM", zone: plot.zone(rpm: speed.rpm).title)
+                lead: lead, speed: "about " + Self.rpm((speed.rpm / 50).rounded() * 50) + " RPM", zone: plot.zone(rpm: speed.rpm).title)
         }
         guard let fastest, let zone else { return nil }
         let now = isPaused ? "Last" : "Now"
         return Words(
             lead: celsius.map { "\(now), at \(TemperatureReading.degrees($0, unit)):" } ?? "\(now):",
-            speed: Self.rpm(Double(fastest.rpm), locale) + " RPM", zone: zone == .audible && fans.count == 1 ? "You can hear it" : zone.title)
+            speed: Self.rpm(Double(fastest.rpm)) + " RPM", zone: zone == .audible && fans.count == 1 ? "You can hear it" : zone.title)
     }
 
-    static func rpm(_ value: Double, _ locale: Locale) -> String { Int(value.rounded()).formatted(.number.locale(locale)) }
+    /// "2,490", as in the bottom bar and in History whatever the region: all of iStats is in English.
+    static func rpm(_ value: Double) -> String { Units.groupedCount(Int(value.rounded())) }
     /// Where a zone begins, without the odd last digits of a share.
-    static func limit(_ value: Double, _ locale: Locale) -> String { rpm((value / 50).rounded() * 50, locale) + " RPM" }
+    static func limit(_ value: Double) -> String { rpm((value / 50).rounded() * 50) + " RPM" }
 }
 
 extension FanPlot {
@@ -241,14 +244,15 @@ struct FanLine: Hashable {
 /// The marker, and the heat pointed at.
 struct FanMarker: Hashable {
     let marker: CGPoint?
-    let isHot: Bool
+    /// Orange only while the fans are loud. Heat alone is no reason: hot spots on the chip pass 90 degrees on a quiet day.
+    let isLoud: Bool
     let pointer: CGPoint?
     let bottom: CGFloat
     let isPaused: Bool
 
     init(_ reading: FanPictureReading?, _ layout: FanLayout, pointed: Double?, isPaused: Bool) {
         marker = reading?.marker(layout)
-        isHot = (reading?.celsius ?? 0) > 70
+        isLoud = reading.map { reading in reading.fastest.map { reading.plot.zone(rpm: Double($0.rpm)) == .loud } ?? false } ?? false
         pointer = pointed.flatMap { celsius in reading.flatMap { reading in reading.plot.speed(at: celsius).map { reading.point(celsius, $0.rpm, layout) } } }
         bottom = layout.bottom
         self.isPaused = isPaused
@@ -267,12 +271,92 @@ struct FanMarker: Hashable {
             painter.dot(at: marker, radius: 18, color: CutawayPalette.fanMarkerHalo(dark: painter.isDark))
             painter.dot(at: CGPoint(x: marker.x, y: marker.y + 2), radius: 10, color: CutawayPalette.fanMarkerShadow)
             painter.dot(at: marker, radius: 9.5, color: PaletteContrast.white)
-            painter.dot(at: marker, radius: 4, color: CutawayPalette.fanMarker(isHot: isHot))
+            painter.dot(at: marker, radius: 4, color: CutawayPalette.fanMarker(isHot: isLoud))
         }
         if let pointer {
             painter.dot(at: pointer, radius: 8.5, color: skin.text)
             painter.dot(at: pointer, radius: 5.5, color: skin.solidCard)
         }
+    }
+}
+
+/// The heat pointed at, in whole degrees Celsius. It is the pointer of a chart whose axis is heat instead of time.
+@MainActor
+enum FanPointer {
+    static let chart = "fans"
+    private static let degrees = stride(from: FanPlot.axis.lowerBound, through: FanPlot.axis.upperBound, by: 1).map { ChartPoint(timestamp: $0, value: 0) }
+    private static let longestGap = 2.0
+
+    static func at(_ celsius: Double?) -> ChartScrub {
+        let scrub = ChartScrub()
+        if let celsius { scrub.change { $0.point(at: celsius, on: chart, points: degrees, longestGap: longestGap) } }
+        return scrub
+    }
+
+    /// Takes the pointer, the arrow keys and VoiceOver, and shows nothing itself. Before a curve is learned there is
+    /// nothing to point at.
+    static func target(
+        _ scrub: ChartScrub, isLearned: Bool, resting: Double?, size: CGSize, spoken: @escaping (Double?) -> String
+    ) -> ChartPointerView.Target {
+        let plot = ChartPlot(start: FanPlot.axis.lowerBound, end: FanPlot.axis.upperBound, maximum: 1, rect: CGRect(origin: .zero, size: size))
+        // The arrow keys go on from the heat of now.
+        let resting = resting.map { min(FanPlot.axis.upperBound, max(FanPlot.axis.lowerBound, $0.rounded())) }
+        return .init(
+            chart: chart, plot: plot, points: isLearned ? degrees : [], longestGap: longestGap, resting: isLearned ? resting : nil, scrub: scrub,
+            destination: FanArt.destination, lineStrength: 0, summary: "Fan speed against heat",
+            spoken: { [weak scrub] _ in spoken(scrub?.model.moment) }, spokenStep: 5)
+    }
+}
+
+/// The marker follows the pointer without SwiftUI, which would update the whole panel at every move.
+private struct FanMarkerLayer: NSViewRepresentable {
+    let reading: FanPictureReading?
+    let layout: FanLayout
+    let isPaused: Bool
+    let pointer: ChartScrub
+
+    func makeNSView(context: Context) -> FanMarkerView { FanMarkerView() }
+    func updateNSView(_ view: FanMarkerView, context: Context) {
+        let isDark = context.environment.colorScheme == .dark, scale = context.environment.displayScale, area = layout.live
+        view.follow(pointer) { [reading, layout, isPaused] image, pointed in
+            let marker = FanMarker(reading, layout, pointed: pointed, isPaused: isPaused)
+            image.show(.init(reading: AnyHashable(marker), area: area, isDark: isDark, scale: scale)) { painter in
+                painter.context.translateBy(x: -area.minX, y: -area.minY)
+                FanMarker.draw(marker, with: painter)
+            }
+        }
+    }
+}
+
+final class FanMarkerView: NSView {
+    private let image = PictureLiveView()
+    private weak var pointer: ChartScrub?
+    private var following: AnyCancellable?
+    private var show: (PictureLiveView, Double?) -> Void = { _, _ in }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        image.autoresizingMask = [.width, .height]
+        addSubview(image)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func follow(_ pointer: ChartScrub, show: @escaping (PictureLiveView, Double?) -> Void) {
+        self.show = show
+        if pointer !== self.pointer {
+            self.pointer = pointer
+            following = pointer.$model.dropFirst().sink { [weak self] model in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.show(self.image, model.moment)
+                }
+            }
+        }
+        show(image, pointer.model.moment)
     }
 }
 
@@ -283,16 +367,14 @@ struct FanPicture: View {
     let reading: FanPictureReading?
     var unit = Units.TemperatureUnit.celsius
     var stage = PictureStage.full(FanArt.destination)
-    /// The heat pointed at.
-    @Binding var pointed: Double?
+    /// The heat pointed at (`FanPointer`). Not watched.
+    let pointer: ChartScrub
     var cache: PictureCache = .shared
 
     private let colors = Cutaway.colors(for: FanArt.destination)
-    @Environment(\.locale) private var locale
 
     var body: some View {
         let reading = stage.showsReading ? reading : nil, layout = FanLayout(stage, reading?.plot), isPaused = stage.moment == .paused
-        let marker = FanMarker(reading, layout, pointed: pointed, isPaused: isPaused)
         LayeredPicture(art: FanArt(layout: layout), size: stage.size, ground: colors.base, cache: cache) {
             ZStack(alignment: .topLeading) {
                 headline(reading).accessibilitySortPriority(9)
@@ -302,10 +384,8 @@ struct FanPicture: View {
                     }
                     zones(layout, reading)
                     if !layout.isCompact { axis(layout) }
-                    PictureLiveLayer(reading: marker, area: layout.live, draw: FanMarker.draw).place(layout.live).accessibilityHidden(true)
-                    if let words = reading?.words(pointedAt: pointed, isPaused: isPaused, unit: unit, locale: locale) {
-                        line(words).place(layout.words)
-                    }
+                    FanMarkerLayer(reading: reading, layout: layout, isPaused: isPaused, pointer: pointer).place(layout.live).accessibilityHidden(true)
+                    if let reading { line(reading, isPaused: isPaused).place(layout.words) }
                     if let reading { surface(reading, layout, isPaused: isPaused) }
                 }
             }
@@ -316,7 +396,7 @@ struct FanPicture: View {
 
     @ViewBuilder
     private func headline(_ reading: FanPictureReading?) -> some View {
-        let number = reading?.fastest.map { FanPictureReading.rpm(Double($0.rpm), locale) }
+        let number = reading?.fastest.map { FanPictureReading.rpm(Double($0.rpm)) }
         let spoken = number.map { "\(reading?.fans.count == 1 ? "Fan" : "Fastest fan"), \($0) RPM" }
         let picture = PictureHeadline(
             stage: stage, number: number, unit: "RPM", sentence: reading?.sentence.first, spokenValue: spoken, details: reading?.sentence.second)
@@ -333,7 +413,7 @@ struct FanPicture: View {
                 Spacer(minLength: 0)
                 // Without a reading nobody knows what these fans can do.
                 if let limit = reading.flatMap({ zone == .quiet ? $0.plot.audible : zone == .audible ? $0.plot.loud : nil }) {
-                    Text(FanPictureReading.limit(limit, locale)).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.text)
+                    Text(FanPictureReading.limit(limit)).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.text)
                 }
             }
             .lineLimit(1)
@@ -343,13 +423,15 @@ struct FanPicture: View {
     }
 
     static let ticks = [40.0, 55, 70, 85]
+    /// The end of the axis says which heat it is: that of the hottest sensor, whatever part it belongs to.
+    static func axisEnd(_ unit: Units.TemperatureUnit) -> String { TemperatureReading.degrees(FanPlot.axis.upperBound, unit) + " peak" }
 
     private func axis(_ layout: FanLayout) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(Self.ticks, id: \.self) { celsius in
                 Text(TemperatureReading.degrees(celsius, unit)).place(CGRect(x: FanLayout.x(celsius) - 30, y: 0, width: 60, height: 16), alignment: .center)
             }
-            Text(TemperatureReading.degrees(FanPlot.axis.upperBound, unit) + " CPU").place(CGRect(x: 298, y: 0, width: 100, height: 16), alignment: .trailing)
+            Text(Self.axisEnd(unit)).place(CGRect(x: 298, y: 0, width: 100, height: 16), alignment: .trailing)
         }
         .font(Cutaway.Typography.small.font)
         .foregroundStyle(colors.secondTextOnLight)
@@ -358,39 +440,38 @@ struct FanPicture: View {
         .accessibilityHidden(true)
     }
 
-    private func line(_ words: FanPictureReading.Words) -> some View {
-        HStack(spacing: 6) {
-            Text(words.lead).cutaway(Cutaway.Typography.body).foregroundStyle(colors.secondTextOnLight)
-            Text(words.speed).cutaway(Cutaway.Typography.appValue).foregroundStyle(colors.text)
-            Spacer(minLength: 0)
-            Text(words.zone).cutaway(Cutaway.Typography.bodyStrong).foregroundStyle(colors.text)
+    private func line(_ reading: FanPictureReading, isPaused: Bool) -> some View {
+        let unit = unit
+        func words(_ pointed: Double?) -> FanPictureReading.Words? { reading.words(pointedAt: pointed, isPaused: isPaused, unit: unit) }
+        return HStack(spacing: 6) {
+            ChartNumbers(
+                destination: FanArt.destination, spacing: 6,
+                parts: { pointed in
+                    words(pointed).map {
+                        [.init(text: $0.lead, style: Cutaway.Typography.body, isQuiet: true), .init(text: $0.speed, style: Cutaway.Typography.appValue, isQuiet: false)]
+                    } ?? []
+                }, scrub: pointer, isOnLight: true)
+            ChartNumbers(
+                destination: FanArt.destination, spacing: 0,
+                parts: { pointed in words(pointed).map { [.init(text: $0.zone, style: Cutaway.Typography.bodyStrong, isQuiet: false)] } ?? [] },
+                scrub: pointer, isTrailing: true, isOnLight: true)
+                .frame(width: 130)
         }
-        .lineLimit(1)
         .frame(height: 24)
         .accessibilityHidden(true)
     }
 
     /// Takes the pointer. For VoiceOver it is one element that can be moved up and down the scale.
     private func surface(_ reading: FanPictureReading, _ layout: FanLayout, isPaused: Bool) -> some View {
-        let words = reading.words(pointedAt: pointed, isPaused: isPaused, unit: unit, locale: locale)
-        let value = words.map { [$0.lead.replacingOccurrences(of: "°:", with: " degrees,"), $0.speed + ".", $0.zone].joined(separator: " ") } ?? "No reading"
-        return Color.clear.contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point): pointed = reading.plot.isLearned ? FanLayout.celsius(atX: point.x).rounded() : nil
-                case .ended: pointed = nil
-                }
-            }
-            .place(layout.pointing)
-            .accessibilityElement()
-            .accessibilityLabel("Fan speed against heat")
-            .accessibilityValue(value)
-            .accessibilityAdjustableAction { direction in
-                guard reading.plot.isLearned else { return }
-                let from = pointed ?? ((reading.celsius ?? 60) / 5).rounded() * 5, step = direction == .increment ? 5.0 : -5
-                pointed = min(FanPlot.axis.upperBound, max(FanPlot.axis.lowerBound, from + step))
-            }
-            .accessibilitySortPriority(8)
+        let unit = unit
+        return ChartPointerSurface(target: FanPointer.target(
+            pointer, isLearned: reading.plot.isLearned, resting: reading.celsius, size: layout.pointing.size
+        ) { pointed in
+            reading.words(pointedAt: pointed, isPaused: isPaused, unit: unit)
+                .map { [$0.lead.replacingOccurrences(of: "°:", with: " degrees,"), $0.speed + ".", $0.zone].joined(separator: " ") } ?? "No reading"
+        })
+        .place(layout.pointing)
+        .accessibilitySortPriority(8)
     }
 }
 
@@ -402,7 +483,6 @@ struct FanCards: View {
     var isPaused = false
 
     private let colors = Cutaway.colors(for: FanArt.destination)
-    @Environment(\.locale) private var locale
 
     static let gap: CGFloat = 8
     static let cardHeight: CGFloat = 82
@@ -425,7 +505,7 @@ struct FanCards: View {
     }
 
     private func card(_ fan: FanReading) -> some View {
-        let share = FanGauge.share(fan), speed = FanPictureReading.rpm(Double(fan.rpm), locale)
+        let share = FanGauge.share(fan), speed = FanPictureReading.rpm(Double(fan.rpm))
         return ZStack(alignment: .topLeading) {
             CardGround(destination: FanArt.destination, radius: Cutaway.Radius.card)
             PictureLiveLayer(reading: FanGauge(fan, isPaused: isPaused), area: FanGauge.area, draw: FanGauge.draw).place(CGRect(x: 13, y: 11, width: 60, height: 60))
@@ -490,7 +570,6 @@ struct FanGauge: Hashable {
 
 #if DEBUG
 extension FanPictureReading {
-    static let locale = Locale(identifier: "en_US")
 
     /// The curve of the boards (`cv` in `part3.js`).
     private static func boardSpeed(_ celsius: Double) -> Double { 1350 + 4550 / (1 + exp(-(celsius - 70) / 10)) }
@@ -565,8 +644,8 @@ extension GalleryPart {
         return GalleryCase(
             name: name, board: board,
             picture: {
-                AnyView(FanPicture(reading: reading, unit: unit, stage: stage, pointed: .constant(pointed), cache: $0)
-                    .environment(\.locale, FanPictureReading.locale).onPanelLight(stage, $0))
+                AnyView(FanPicture(reading: reading, unit: unit, stage: stage, pointer: FanPointer.at(pointed), cache: $0)
+                    .onPanelLight(stage, $0))
             },
             ground: { painter in
                 art.drawBack(painter)
@@ -590,15 +669,15 @@ extension GalleryPart {
         for zone in FanNoiseZone.allCases {
             add(.written("zone \(zone.title)", zone.title, Style.smallMedium, in: layout.zone(zone), color: \.secondTextOnLight))
             guard let plot = reading?.plot, zone != .loud else { continue }
-            add(.written("limit of \(zone.title)", FanPictureReading.limit(zone == .quiet ? plot.audible : plot.loud, FanPictureReading.locale), Style.smallNumber, in: layout.zone(zone), .trailing))
+            add(.written("limit of \(zone.title)", FanPictureReading.limit(zone == .quiet ? plot.audible : plot.loud), Style.smallNumber, in: layout.zone(zone), .trailing))
         }
         if !layout.isCompact {
             for celsius in FanPicture.ticks {
                 add(.written("axis", TemperatureReading.degrees(celsius, unit), Style.small, in: CGRect(x: FanLayout.x(celsius) - 30, y: layout.axis.minY, width: 60, height: 16), .center, color: \.secondTextOnLight))
             }
-            add(.written("axis end", TemperatureReading.degrees(100, unit) + " CPU", Style.small, in: CGRect(x: 298, y: layout.axis.minY, width: 100, height: 16), .trailing, color: \.secondTextOnLight))
+            add(.written("axis end", FanPicture.axisEnd(unit), Style.small, in: CGRect(x: 298, y: layout.axis.minY, width: 100, height: 16), .trailing, color: \.secondTextOnLight))
         }
-        if let words = reading?.words(pointedAt: pointed, isPaused: stage.moment == .paused, unit: unit, locale: FanPictureReading.locale) {
+        if let words = reading?.words(pointedAt: pointed, isPaused: stage.moment == .paused, unit: unit) {
             let lead = Style.body.width(of: words.lead), line = layout.words
             add(.written("lead", words.lead, Style.body, in: line, color: \.secondTextOnLight))
             add(.written("speed", words.speed, Style.appValue, in: CGRect(x: line.minX + lead + 5, y: line.minY, width: 180, height: line.height)))
@@ -625,7 +704,7 @@ extension GalleryPart {
     private static func cardsCase(_ name: String, _ fans: [FanReading], isPaused: Bool = false, board: String = "A-Fans") -> GalleryCase {
         let stage = PictureStage.full(FanArt.destination).with(fans.isEmpty ? .missing("No fan reading. macOS is not reporting it right now.") : isPaused ? .paused : .live)
         let light = PanelLightArt(destination: FanArt.destination), origin = CGPoint(x: 14, y: 432)
-        let number = fans.map(\.rpm).max().map { FanPictureReading.rpm(Double($0), FanPictureReading.locale) }
+        let number = fans.map(\.rpm).max().map { FanPictureReading.rpm(Double($0)) }
         let frames = fans.indices.map { FanCards.frame($0, of: fans.count).offsetBy(dx: origin.x, dy: origin.y) }
         func cards(_ painter: Painter) {
             light.drawBack(painter)
@@ -639,7 +718,7 @@ extension GalleryPart {
             func line(_ y: CGFloat, _ height: CGFloat) -> CGRect { CGRect(x: frame.minX + 85, y: frame.minY + y, width: 104, height: height) }
             texts += [
                 .written("name of a fan", fan.name, Style.small, in: line(13.5, 16), color: \.secondTextOnCard),
-                .written("speed of a fan", FanPictureReading.rpm(Double(fan.rpm), FanPictureReading.locale), Style.cardNumber, in: line(29.5, 23), color: isPaused ? \.secondTextOnCard : \.text),
+                .written("speed of a fan", FanPictureReading.rpm(Double(fan.rpm)), Style.cardNumber, in: line(29.5, 23), color: isPaused ? \.secondTextOnCard : \.text),
                 .written("share of a fan", FanGauge.words(fan), Style.smallNumber, in: line(52.5, 16), color: \.secondTextOnCard),
             ].compactMap { $0 }
         }
@@ -652,7 +731,7 @@ extension GalleryPart {
                         FanCards(fans: fans, isPaused: isPaused).offset(x: origin.x, y: origin.y)
                     }
                     .frame(width: PanelLightArt.size.width, height: PanelLightArt.size.height, alignment: .topLeading)
-                }.environment(\.locale, FanPictureReading.locale))
+                })
             },
             ground: { painter in
                 cards(painter)

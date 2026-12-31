@@ -220,6 +220,8 @@ final class PanelRenderTests: XCTestCase {
             ("network", .category(.network), .overview, false),
             ("network-history", .category(.network), .history, false),
             ("fan", .category(.fan), .overview, false),
+            ("fan-details", .category(.fan), .detail, false),
+            ("fan-history", .category(.fan), .history, false),
             ("power-charging", .category(.power), .overview, true),
             ("power", .category(.power), .overview, false),
             ("power-charger", .category(.power), .charger, true),
@@ -237,6 +239,10 @@ final class PanelRenderTests: XCTestCase {
             ("gpu-history", .category(.gpu), .history, false),
             ("disk", .category(.disk), .overview, false),
             ("thermal", .category(.thermal), .overview, false),
+            ("thermal-sensors", .category(.thermal), .detail, false),
+            ("thermal-history", .category(.thermal), .history, false),
+            ("thermal-33", .category(.thermal), .overview, false),
+            ("thermal-sensors-33", .category(.thermal), .detail, false),
         ]
         print("BENCH low power mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled), screen: \(NSScreen.main?.frame.size ?? .zero)")
         // A still background: over a playing video wallpaper the glass is blended again for every video frame.
@@ -275,6 +281,16 @@ final class PanelRenderTests: XCTestCase {
                 // Every reading differs, as it does in use: a changed number or bar animates the panel.
                 step += 7
                 var latest = readings(battery, tick: step, date: Date())
+                if entry.name.hasSuffix("-33") {
+                    // As many sensors as a MacBook Pro has, and every one of them changes.
+                    latest = latest.map { reading in
+                        guard case .thermal(let sample) = reading else { return reading }
+                        let more = (1...28).map { index in
+                            SensorReading(name: index < 15 ? "CPU Core \(index)" : "Sensor \(index)", celsius: 48 + 6 * sin(step / 9 + Double(index)))
+                        }
+                        return .thermal(Sample(value: ThermalSample(sensors: sample.value.sensors + more, pressure: sample.value.pressure), timestamp: sample.timestamp))
+                    }
+                }
                 if entry.isCharging {
                     latest.removeLast()
                     latest.append(.power(Sample(value: PowerSample(
@@ -305,7 +321,7 @@ final class PanelRenderTests: XCTestCase {
                                 .init(
                                     pid: $0.pid, name: $0.name, startDate: $0.startDate, cpuPercent: $0.cpuPercent * busy,
                                     memoryBytes: UInt64(Double($0.memoryBytes) * (1 + (busy - 1) / 8)),
-                                    energyWatts: entry.destination == .category(.power) ? $0.energyWatts * busy : 0, gpuPercent: $0.gpuPercent * busy)
+                                    energyWatts: $0.energyWatts * busy, gpuPercent: $0.gpuPercent * busy)
                             })
                     }
                     coordinator.recordAppsForTesting([(now, apps)], seconds: 2)

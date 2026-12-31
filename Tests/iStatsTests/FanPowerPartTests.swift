@@ -8,7 +8,6 @@ import XCTest
 @MainActor
 final class FanPowerPartTests: XCTestCase {
     private typealias Reading = FanPictureReading
-    private let english = Locale(identifier: "en_US")
     private let full = PictureStage.full(FanArt.destination)
     private let power = PictureStage.full(PowerArt.destination, hasBattery: false)
 
@@ -16,19 +15,19 @@ final class FanPowerPartTests: XCTestCase {
 
     func testTheWordsBelowThePicture() {
         let board = Reading.board(isLoud: false)
-        XCTAssertEqual(board.words(pointedAt: nil, isPaused: false, unit: .celsius, locale: english), .init(lead: "Now, at 58°:", speed: "2,490 RPM", zone: "Quiet"))
-        XCTAssertEqual(board.words(pointedAt: 75, isPaused: false, unit: .celsius, locale: english), .init(lead: "If it reaches 75°:", speed: "about 4,200 RPM", zone: "You can hear them"))
-        XCTAssertEqual(board.words(pointedAt: nil, isPaused: true, unit: .fahrenheit, locale: english)?.lead, "Last, at 136°:")
-        XCTAssertEqual(Reading.board(isLoud: true).words(pointedAt: nil, isPaused: false, unit: .celsius, locale: english)?.zone, "Loud")
-        XCTAssertNil(Reading.learned([], at: 50, seen: nil).words(pointedAt: nil, isPaused: false, unit: .celsius, locale: english))
+        XCTAssertEqual(board.words(pointedAt: nil, isPaused: false, unit: .celsius), .init(lead: "Now, at 58°:", speed: "2,490 RPM", zone: "Quiet"))
+        XCTAssertEqual(board.words(pointedAt: 75, isPaused: false, unit: .celsius), .init(lead: "If it reaches 75°:", speed: "about 4,200 RPM", zone: "You can hear them"))
+        XCTAssertEqual(board.words(pointedAt: nil, isPaused: true, unit: .fahrenheit)?.lead, "Last, at 136°:")
+        XCTAssertEqual(Reading.board(isLoud: true).words(pointedAt: nil, isPaused: false, unit: .celsius)?.zone, "Loud")
+        XCTAssertNil(Reading.learned([], at: 50, seen: nil).words(pointedAt: nil, isPaused: false, unit: .celsius))
     }
 
     /// Without a range nothing is promised for a heat that was never seen, and while learning not at all.
     func testPointingWhereNothingIsKnown() {
         let few = Reading.learned([Reading.fan("Fan", 2400, nil)], at: 61, seen: 42...78)
-        XCTAssertEqual(few.words(pointedAt: 90, isPaused: false, unit: .celsius, locale: english)?.speed, "not known yet")
+        XCTAssertEqual(few.words(pointedAt: 90, isPaused: false, unit: .celsius)?.speed, "not known yet")
         let learning = Reading.learned([Reading.fan("Fan", 2400)], at: 61, seen: nil)
-        XCTAssertEqual(learning.words(pointedAt: 90, isPaused: false, unit: .celsius, locale: english)?.lead, "Now, at 61°:")
+        XCTAssertEqual(learning.words(pointedAt: 90, isPaused: false, unit: .celsius)?.lead, "Now, at 61°:")
     }
 
     func testTheSentenceIsBrokenInTwo() {
@@ -45,7 +44,7 @@ final class FanPowerPartTests: XCTestCase {
     func testTheSentenceAndThePictureAgreeOnTheZone() {
         for rpm in stride(from: 1200, through: 6000, by: 50) {
             let reading = Reading.learned([Reading.fan("Left Fan", rpm, 1200...5600), Reading.fan("Right Fan", rpm - 100, 1200...6100)], at: 60, seen: nil)
-            let zone = reading.words(pointedAt: nil, isPaused: false, unit: .celsius, locale: english)?.zone ?? "?"
+            let zone = reading.words(pointedAt: nil, isPaused: false, unit: .celsius)?.zone ?? "?"
             XCTAssertTrue(reading.sentence.spoken.hasPrefix(zone + "."), "\(rpm): \(zone), \(reading.sentence.spoken)")
         }
     }
@@ -55,7 +54,7 @@ final class FanPowerPartTests: XCTestCase {
         let marker = try XCTUnwrap(reading.marker(layout)), usual = try XCTUnwrap(reading.plot.speed(at: 60)).rpm
         XCTAssertEqual(marker.y, layout.y(share: reading.plot.height(rpm: usual)), accuracy: 0.01)
         XCTAssertNotEqual(marker.y, layout.y(share: reading.plot.height(rpm: 6000)), accuracy: 20)
-        XCTAssertEqual(reading.words(pointedAt: nil, isPaused: false, unit: .celsius, locale: english)?.speed, "6,000 RPM")
+        XCTAssertEqual(reading.words(pointedAt: nil, isPaused: false, unit: .celsius)?.speed, "6,000 RPM")
         XCTAssertNil(Reading.learned([Reading.fan("Fan", 6000)], at: nil, seen: 40...90).marker(layout))
         // Hotter than the scale: at its end.
         XCTAssertEqual(try XCTUnwrap(Reading.learned([Reading.fan("Fan", 6000)], at: 112, seen: 40...90).marker(layout)).x, 400, accuracy: 0.01)
@@ -174,8 +173,8 @@ final class FanPowerPartTests: XCTestCase {
             try await CutawayPartTests.spoken(XCTUnwrap(part.cases.first { $0.name == name }), of: part)
         }
         let fans = try await spoken(.fans, "board")
-        // What the second one says besides is its value description, which `spoken` does not read.
-        XCTAssertEqual(fans, ["Fastest fan, 2,490 RPM. Quiet, and normal at this heat.", "Fan speed against heat"])
+        // The last one is the value of the chart.
+        XCTAssertEqual(fans, ["Fastest fan, 2,490 RPM. Quiet, and normal at this heat.", "Fan speed against heat", "Now, at 58 degrees, 2,490 RPM. Quiet"])
         let cards = try await spoken(.fanCards, "board")
         XCTAssertEqual(cards.suffix(2), ["Left fan, 2,310 RPM, 21% of range", "Right fan, 2,490 RPM, 25% of range"])
         let none = try await spoken(.fanless, "board")

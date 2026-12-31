@@ -8,14 +8,25 @@ struct Lanes: View {
         let name: String
         /// One per minute. Nil where nothing was read, 0 if the app was not running.
         let values: [Double?]
+        /// The latest reading, which the row says without a pointer. Left out, that is the last minute.
+        var now: Double?
+        /// Left out, the row has an empty place for the icon.
+        var icon: Icon?
 
-        init(id: String, name: String, values: [Double?]) {
+        struct Icon: Hashable {
+            let path: String?
+            let isSystem: Bool
+        }
+
+        init(id: String, name: String, values: [Double?], now: Double? = nil, icon: Icon? = nil) {
             self.id = id
             self.name = name
             self.values = values
+            self.now = now
+            self.icon = icon
         }
 
-        init(_ lane: HeatTimeline.Lane) { self.init(id: lane.id, name: lane.name, values: lane.values) }
+        var latest: Double? { now ?? values.last.flatMap { $0 } }
     }
 
     /// A stretch in which an app was about equally busy.
@@ -38,7 +49,6 @@ struct Lanes: View {
     let lanes: [Lane]
     /// Index of the minute in which the heat began to rise.
     var riseMinute: Int?
-    var icons: [String: CGImage] = [:]
     let formatHeat: (Double) -> String
     let formatActivity: (Double) -> String
     var select: ((String) -> Void)?
@@ -74,7 +84,7 @@ struct Lanes: View {
                     }
                     .frame(width: Self.width, height: Self.heatSize.height)
                 Spacer(minLength: 0)
-                LaneValue(destination: destination, minutes: minutes, values: celsius, format: formatHeat, scrub: scrub)
+                number(celsius, now: nil, formatHeat, scrub)
             }
             .frame(height: 50)
             .accessibilityElement(children: .contain)
@@ -83,18 +93,23 @@ struct Lanes: View {
                 ChartRow(id: lane.id, select: select) {
                     HStack(spacing: 0) {
                         HStack(spacing: 8) {
-                            ChartIcon(image: icons[lane.id], size: 20, destination: destination)
+                            if let icon = lane.icon {
+                                AppIcon(path: icon.path, isSystem: icon.isSystem, side: 20)
+                                    .saturation(isPaused ? CutawayPalette.pausedCardSaturation : 1)
+                            } else {
+                                ChartIcon(image: nil, size: 20, destination: destination)
+                            }
                             Text(lane.name).cutaway(Cutaway.Typography.body).foregroundStyle(colors.text).lineLimit(1)
                         }
                         .frame(width: Self.labels - 6, alignment: .leading).padding(.trailing, 6)
                         LaneTrack(destination: destination, count: minutes.count, spans: Self.spans(lane.values, busiest: busiest), isPaused: isPaused)
                         Spacer(minLength: 0)
-                        LaneValue(destination: destination, minutes: minutes, values: lane.values, format: formatActivity, scrub: scrub)
+                        number(lane.values, now: lane.now, formatActivity, scrub)
                     }
                     .frame(height: 30)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(lane.name), \(lane.values.last.flatMap { $0 }.map(formatActivity) ?? "not known") now")
+                .accessibilityLabel("\(lane.name), \(lane.latest.map(formatActivity) ?? "not known") now")
                 .accessibilityAddTraits(select == nil ? [] : .isButton)
                 .accessibilityAction { select?(lane.id) }
             }
@@ -112,16 +127,35 @@ struct Lanes: View {
         }
     }
 
+    /// The value of a row at the moment on show.
+    private func number(_ values: [Double?], now: Double?, _ format: @escaping (Double) -> String, _ scrub: ChartScrub) -> some View {
+        let starts = minutes.map(\.timeIntervalSince1970)
+        return ChartNumbers(
+            destination: destination, spacing: 0,
+            parts: { [.init(text: Self.value(values, now: now, starts: starts, at: $0).map(format) ?? "—", style: Cutaway.Typography.rowValue, isQuiet: false)] },
+            scrub: scrub, isTrailing: true)
+            .frame(width: 44)
+    }
+
+    static func value(_ values: [Double?], now: Double?, starts: [TimeInterval], at moment: TimeInterval?) -> Double? {
+        guard let moment else { return now ?? values.last.flatMap { $0 } }
+        return starts.lastIndex { $0 <= moment }.flatMap { values.indices.contains($0) ? values[$0] : nil }
+    }
+
+    /// The scale of a line of heat: the coolest moment stays above the bottom, and small changes stay small.
+    static func scale(_ celsius: [Double]) -> (minimum: Double, maximum: Double) {
+        let low = celsius.min() ?? 0, high = celsius.max() ?? 0
+        return (low - 5, low - 5 + max(18, (high - low + 5) * 18 / 16))
+    }
+
     var shown: Shown {
         let points = zip(minutes, celsius).compactMap { minute, value in value.map { ChartPoint(timestamp: minute.timeIntervalSince1970, value: $0) } }
-        let values = points.map(\.value), low = values.min() ?? 0, high = values.max() ?? 0
-        // The coolest minute stays above the bottom, and small changes stay small.
-        let range = max(18, (high - low + 5) * 18 / 16)
+        let scale = Self.scale(points.map(\.value))
         return Shown(
             destination: destination, points: points,
             plot: ChartPlot(
-                start: minutes.first?.timeIntervalSince1970 ?? 0, end: minutes.last?.timeIntervalSince1970 ?? 0, maximum: low - 5 + range,
-                minimum: low - 5, rect: CGRect(x: 0, y: 2, width: Self.width, height: 42)),
+                start: minutes.first?.timeIntervalSince1970 ?? 0, end: minutes.last?.timeIntervalSince1970 ?? 0, maximum: scale.maximum,
+                minimum: scale.minimum, rect: CGRect(x: 0, y: 2, width: Self.width, height: 42)),
             isPaused: isPaused)
     }
 
@@ -181,22 +215,5 @@ private struct LaneTrack: View {
             }
         }
         .frame(width: Lanes.width, height: 6)
-    }
-}
-
-/// The value of a row at the moment on show.
-private struct LaneValue: View {
-    let destination: PanelDestination
-    let minutes: [Date]
-    let values: [Double?]
-    let format: (Double) -> String
-    @ObservedObject var scrub: ChartScrub
-
-    var body: some View {
-        let index = scrub.model.moment.map { moment in minutes.lastIndex { $0.timeIntervalSince1970 <= moment } } ?? values.indices.last
-        Text(index.flatMap { values.indices.contains($0) ? values[$0] : nil }.map(format) ?? "—")
-            .cutaway(Cutaway.Typography.rowValue).foregroundStyle(Cutaway.colors(for: destination).text)
-            .lineLimit(1).fixedSize().frame(width: 44, alignment: .trailing)
-            .accessibilityHidden(true)
     }
 }
