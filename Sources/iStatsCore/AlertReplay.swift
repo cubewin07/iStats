@@ -74,18 +74,37 @@ public struct AlertReplay: Sendable, Equatable {
     public static func readings(
         for rule: AlertRule, store: MetricsStore, criticalMemoryOnly: Bool = false, at date: Date
     ) -> [Reading]? {
+        // As in `AlertCoordinator`: pressure counts as past the limit, whatever the share in use.
+        guard let series = series(for: rule, store: store, at: date, memory: { used, pressure in
+            let rank = Int(pressure.rounded())
+            if criticalMemoryOnly { return rank >= MemoryPressure.critical.severityRank ? 100 : 0 }
+            return rank >= MemoryPressure.warning.severityRank ? max(used, rule.threshold) : used
+        }) else { return nil }
+        // A minute counts as two readings, at its start and end, so that a minute past the limit lasts a minute.
+        let older = series.averages.flatMap { point -> [Reading] in
+            let start = (point.timestamp / 60).rounded(.down) * 60
+            return [start, start + 59].map { Reading(date: Date(timeIntervalSince1970: $0), value: point.value, isAverage: true) }
+        }
+        return older + series.raw.map { Reading(date: Date(timeIntervalSince1970: $0.timestamp), value: $0.value) }
+    }
+
+    /// The same hour as a line: what was measured, oldest first. For memory that is the share in use, without the pressure.
+    /// - Returns: Nil for battery and disk.
+    public static func line(for rule: AlertRule, store: MetricsStore, at date: Date) -> [ChartPoint]? {
+        series(for: rule, store: store, at: date, memory: { used, _ in used }).map { $0.averages + $0.raw }
+    }
+
+    /// Readings where they are kept, and the averages of the whole minutes before that.
+    private static func series(
+        for rule: AlertRule, store: MetricsStore, at date: Date, memory: (Double, Double) -> Double
+    ) -> (averages: [ChartPoint], raw: [ChartPoint])? {
         let raw: [ChartPoint]
         let averages: [ChartPoint]
         switch rule.kind {
         case .cpu:
             (raw, averages) = pair(.cpuUser, .cpuSystem, store, date) { min(100, $0 + $1) }
         case .memory:
-            // As in `AlertCoordinator`: pressure counts as past the limit, whatever the share in use.
-            (raw, averages) = pair(.memoryUsedPercent, .memoryPressure, store, date) { used, pressure in
-                let rank = Int(pressure.rounded())
-                if criticalMemoryOnly { return rank >= MemoryPressure.critical.severityRank ? 100 : 0 }
-                return rank >= MemoryPressure.warning.severityRank ? max(used, rule.threshold) : used
-            }
+            (raw, averages) = pair(.memoryUsedPercent, .memoryPressure, store, date, memory)
         case .temperature:
             let key = seriesKey(for: rule.target.flatMap(MetricSource.init(rawValue:)) ?? .peak)
             raw = store.timedScalarHistory(for: key, duration: seconds, referenceDate: date)
@@ -94,17 +113,11 @@ public struct AlertReplay: Sendable, Equatable {
         case .batteryLow, .batteryFull, .disk:
             return nil
         }
-
         let rawStart = raw.first?.timestamp ?? date.timeIntervalSince1970
-        // A minute counts as two readings, at its start and end, so that a minute past the limit lasts a minute.
-        let older = averages.flatMap { point -> [Reading] in
+        return (averages.filter { point in
             let start = (point.timestamp / 60).rounded(.down) * 60
-            guard start + 60 <= rawStart, start >= date.timeIntervalSince1970 - seconds else { return [] }
-            return [start, start + 59].map {
-                Reading(date: Date(timeIntervalSince1970: $0), value: point.value, isAverage: true)
-            }
-        }
-        return older + raw.map { Reading(date: Date(timeIntervalSince1970: $0.timestamp), value: $0.value) }
+            return start + 60 <= rawStart && start >= date.timeIntervalSince1970 - seconds
+        }, raw)
     }
 
     private static func pair(

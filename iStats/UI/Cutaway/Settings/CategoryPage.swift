@@ -9,6 +9,7 @@ struct CategoryPage: View {
     let coordinator: MetricsCoordinator
     let state: SettingsFeed.State
     @ObservedObject var navigation: SettingsNavigationModel
+    let banners: AlertBanners
     var cache: PictureCache = .shared
 
     @StateObject private var sight = PreviewSight()
@@ -42,7 +43,7 @@ struct CategoryPage: View {
                     store: store, coordinator: coordinator, sight: sight, category: category, hasBattery: state.hasBattery, sensor: sensor, lines: lines)
                 widgetOptions.padding(.top, 10)
                 panelOptions
-                CategoryAlerts(category: category, store: store, coordinator: coordinator, hasBattery: state.hasBattery)
+                CategoryAlerts(category: category, store: store, coordinator: coordinator, sight: sight, hasBattery: state.hasBattery, banners: banners)
             }
             Color.clear.frame(height: 10)
         }
@@ -312,39 +313,32 @@ private struct NetworkToWatch: View {
 
 // MARK: - Alerts
 
-/// The place of the alert sentences. Task 10.20 replaces the older rows in here by its own; the headings, the row about alerts
-/// being off and the options that search leads to can stay.
+/// The alerts of the category, with the same sentences as on the Alerts page.
 struct CategoryAlerts: View {
     let category: MetricCategory
     @ObservedObject var store: PreferencesStore
     let coordinator: MetricsCoordinator
+    let sight: PreviewSight
     let hasBattery: Bool
-
-    static func kinds(_ category: MetricCategory, hasBattery: Bool) -> [AlertKind] {
-        AlertKind.allCases.filter { $0.category == category && (hasBattery || category != .power) }
-    }
+    let banners: AlertBanners
 
     var body: some View {
-        let kinds = Self.kinds(category, hasBattery: hasBattery)
+        let kinds = AlertsPage.kinds(hasBattery: hasBattery).filter { $0.category == category }
         if !kinds.isEmpty {
             GroupTitle(kinds.count > 1 ? "Alerts" : "Alert")
-            SettingsCard {
+            VStack(spacing: 10) {
                 if !store.notificationsEnabled {
-                    SentenceRow("Alerts are off", option: .showAlerts, button: "Turn on", spoken: "Turn alerts on") {
-                        store.notificationsEnabled = true
-                        NotificationManager.shared.requestAuthorizationIfNeeded()
+                    SettingsCard {
+                        SentenceRow("Alerts are off", option: .showAlerts, button: "Turn on", spoken: "Turn alerts on") {
+                            AlertsPage.showAlerts(store, banners).wrappedValue = true
+                        }
                     }
                 }
                 ForEach(kinds) { kind in
-                    AlertRuleEditorRow(kind: kind, store: store, coordinator: coordinator, hasBattery: hasBattery, showTargetPicker: true)
-                        .padding(.vertical, 12)
-                        .background { OptionLight(options: Self.target(kind)) }
-                        .padding(.top, 1)
-                        .overlay(alignment: .top) { settingsColors.hairline.frame(height: 1) }
+                    AlertSentence(
+                        kind: kind, store: store, coordinator: coordinator, sight: sight, hasBattery: hasBattery, banners: banners, options: Self.target(kind))
                 }
             }
-            SettingsNote("An alert appears only after the value stays past the limit for the time you choose.")
-                .padding(EdgeInsets(top: 10, leading: 4, bottom: 0, trailing: 4))
         }
     }
 

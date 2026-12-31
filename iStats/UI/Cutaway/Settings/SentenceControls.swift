@@ -217,21 +217,27 @@ struct PillMenu<Value: Hashable>: View {
         }
     }
 
+    /// In the sentence itself, or smaller, beside the quiet words below it.
+    enum Look { case sentence, quiet }
+
     /// What VoiceOver calls it.
     let label: String
     @Binding var selection: Value
     let options: [Option]
+    var look = Look.sentence
 
     @Environment(\.settingsTint) private var tint
     @Environment(\.isEnabled) private var isEnabled
 
-    init(_ label: String, selection: Binding<Value>, options: [Option]) {
+    init(_ label: String, selection: Binding<Value>, options: [Option], look: Look = .sentence) {
         self.label = label
         _selection = selection
         self.options = options
+        self.look = look
     }
 
     private var title: String { options.first { $0.value == selection }?.title ?? "—" }
+    private var style: Cutaway.Typography.Style { look == .sentence ? Cutaway.Typography.sentence : Cutaway.Typography.quietPill }
 
     var body: some View {
         Menu {
@@ -242,16 +248,16 @@ struct PillMenu<Value: Hashable>: View {
             .labelsHidden()
         } label: {
             ZStack(alignment: .leading) {
-                ForEach(options) { Text($0.title).cutaway(Cutaway.Typography.sentence).hidden() }
-                Text(title).cutaway(Cutaway.Typography.sentence)
+                ForEach(options) { Text($0.title).cutaway(style).hidden() }
+                Text(title).cutaway(style)
             }
             .lineLimit(1)
-            .padding(.leading, 12)
-            .padding(.trailing, 30)
-            .frame(height: Cutaway.SettingsSize.pill)
-            .overlay(alignment: .trailing) { PartIcon.unfold.view(.pill).padding(.trailing, 9) }
-            .foregroundStyle(tint.text)
-            .modifier(PillGround())
+            .padding(.leading, look == .sentence ? 12 : 11)
+            .padding(.trailing, look == .sentence ? 30 : 29)
+            .frame(height: look == .sentence ? Cutaway.SettingsSize.pill : Cutaway.SettingsSize.quietPill)
+            .overlay(alignment: .trailing) { PartIcon.unfold.view(look == .sentence ? .pill : .quietPill).padding(.trailing, 9) }
+            .foregroundStyle(look == .sentence ? tint.text : settingsColors.text)
+            .modifier(PillGround(isQuiet: look == .quiet))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(label), \(title)")
         }
@@ -355,13 +361,15 @@ struct WithoutFocusEffect: ViewModifier {
 }
 
 private struct PillGround: ViewModifier {
+    var isQuiet = false
     @Environment(\.settingsTint) private var tint
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var isHovered = false
 
     func body(content: Content) -> some View {
         content
-            .background(Capsule(style: .circular).fill(tint.pill))
+            .background(Capsule(style: .circular).fill(
+                isQuiet ? Cutaway.color(light: CutawayPalette.quietPill(dark: false), dark: CutawayPalette.quietPill(dark: true)) : tint.pill))
             .background(Capsule(style: .circular).fill(isHovered ? tint.text.opacity(0.35) : .clear).padding(-1))
             .overlay { if contrast == .increased { Capsule(style: .circular).strokeBorder(tint.text, lineWidth: 1) } }
             .contentShape(Capsule())
@@ -427,7 +435,7 @@ struct PillToggleStyle: ToggleStyle {
 
 /// The round button of Settings: quiet at the end of a sentence, red where it takes something away.
 struct SettingsButton: View {
-    enum Look { case quiet, destructive, onUpdateCard, secondOnUpdateCard }
+    enum Look { case quiet, destructive, onUpdateCard, secondOnUpdateCard, onBanner }
 
     let title: String
     var spoken: String?
@@ -467,6 +475,7 @@ struct SettingsButton: View {
             return Cutaway.color(light: CutawayPalette.destructiveButton(dark: false), dark: CutawayPalette.destructiveButton(dark: true))
         case .onUpdateCard: return Color(PaletteContrast.white)
         case .secondOnUpdateCard: return Color(CutawayPalette.updateSecondButton)
+        case .onBanner: return Cutaway.color(light: CutawayPalette.bannerButton(dark: false), dark: CutawayPalette.bannerButton(dark: true))
         }
     }
 
@@ -477,6 +486,7 @@ struct SettingsButton: View {
             return Cutaway.color(light: CutawayPalette.destructiveText(dark: false), dark: CutawayPalette.destructiveText(dark: true))
         case .onUpdateCard: return Color(CutawayPalette.updateButtonText)
         case .secondOnUpdateCard: return Color(PaletteContrast.white)
+        case .onBanner: return Cutaway.color(light: CutawayPalette.bannerButtonText(dark: false), dark: CutawayPalette.bannerButtonText(dark: true))
         }
     }
 }

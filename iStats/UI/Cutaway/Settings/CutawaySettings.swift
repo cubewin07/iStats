@@ -9,6 +9,7 @@ struct CutawaySettings: View {
     let coordinator: MetricsCoordinator
     @ObservedObject var navigation: SettingsNavigationModel
     let actions: SettingsActions
+    let banners: AlertBanners
     let updates: UpdateManager
     let version: AppVersion
     let cache: PictureCache
@@ -16,12 +17,13 @@ struct CutawaySettings: View {
 
     init(
         store: PreferencesStore, coordinator: MetricsCoordinator, navigation: SettingsNavigationModel, actions: SettingsActions = .live,
-        updates: UpdateManager = .shared, version: AppVersion = UpdateManager.bundleAppVersion(), cache: PictureCache = .shared
+        banners: AlertBanners = .live, updates: UpdateManager = .shared, version: AppVersion = UpdateManager.bundleAppVersion(), cache: PictureCache = .shared
     ) {
         self.store = store
         self.coordinator = coordinator
         self.navigation = navigation
         self.actions = actions
+        self.banners = banners
         self.updates = updates
         self.version = version
         self.cache = cache
@@ -58,25 +60,11 @@ struct CutawaySettings: View {
         case .about: AboutPage(store: store, coordinator: coordinator, navigation: navigation, actions: actions, updates: updates, version: version)
         case .menuBar: MenuBarPage(store: store, coordinator: coordinator, state: feed.state, navigation: navigation)
         case .category(let category):
-            CategoryPage(category: category, store: store, coordinator: coordinator, state: feed.state, navigation: navigation, cache: cache)
-        // The page of the older window, until 10.20 replaces it.
-        case .notifications: OlderPage(title: "When to speak up") { NotificationsSettingsPage(store: store, coordinator: coordinator) }
+            CategoryPage(
+                category: category, store: store, coordinator: coordinator, state: feed.state, navigation: navigation, banners: banners, cache: cache)
+        case .notifications:
+            AlertsPage(store: store, coordinator: coordinator, state: feed.state, navigation: navigation, actions: actions, banners: banners)
         }
-    }
-}
-
-/// A page of the older window below the new heading, on the new light.
-private struct OlderPage<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            PageTitle(title).foregroundStyle(settingsColors.text)
-                .padding(EdgeInsets(top: 28, leading: 32, bottom: 0, trailing: 32))
-            content.scrollContentBackground(.hidden)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

@@ -451,3 +451,39 @@ extension Cutaway.Icon {
     static let categoryTile = Cutaway.Icon(size: 21, lineWidth: 1.7)
     static let addWidget = Cutaway.Icon(size: 14, lineWidth: 2.6)
 }
+
+// MARK: - Alerts page (task 10.20)
+
+/// Sizes of `nset.js`.
+extension Cutaway.Typography {
+    /// The limit in the sentence of an alert.
+    static let limit = Style(18, .bold, tabular: true, tightness: 0.015)
+    /// The words of a menu beside quiet words.
+    static let quietPill = Style(13, .medium)
+    /// What happened lately.
+    static let happened = Style(15, .semibold)
+
+    static let ofAlertsPage = [limit, quietPill, happened]
+}
+
+extension Cutaway.Radius {
+    static let banner: CGFloat = 24
+    static let alertChart: CGFloat = 10
+    static let diskBar: CGFloat = 8
+    static let happenedTile: CGFloat = 12
+}
+
+extension Cutaway.SettingsSize {
+    static let alertChart: CGFloat = 64
+    static let diskBar: CGFloat = 26
+    static let limitSlider: CGFloat = 220
+    static let sliderKnob: CGFloat = 16
+    static let sliderTrack: CGFloat = 8
+    static let quietPill: CGFloat = 30
+    static let happenedTile: CGFloat = 38
+}
+
+extension Cutaway.Icon {
+    static let quietPill = Cutaway.Icon(size: 12, lineWidth: 2.2)
+    static let happened = Cutaway.Icon(size: 20, lineWidth: 1.7)
+}

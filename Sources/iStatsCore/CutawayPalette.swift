@@ -965,3 +965,30 @@ extension CutawayPalette {
     public static func heroRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.12 : 0.7) }
     public static func heroPiece(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.16 : 0.7) }
 }
+
+// MARK: - Alerts page (task 10.20)
+
+/// Exact copies from `nset.js`, unless a comment says otherwise.
+extension CutawayPalette {
+    /// The card about banners that macOS does not show, at 95 degrees, its ring, words and button.
+    public static func bannerCard(dark: Bool) -> [RGBColor] {
+        let amber = RGBColor(rgb: 0xFFC85A)
+        return dark ? [amber.withAlpha(0.32), amber.withAlpha(0.16)] : [RGBColor(rgb: 0xFFE3A1), RGBColor(rgb: 0xFFF0CD)]
+    }
+    public static func bannerRing(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.1 : 0.7) }
+    public static func bannerText(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFEBC2 : 0x3A2A02) }
+    public static func bannerButton(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFE3A1 : 0x3A2A02) }
+    public static func bannerButtonText(dark: Bool) -> RGBColor { dark ? RGBColor(rgb: 0x3A2A02) : PaletteContrast.white }
+
+    /// Behind the last hour.
+    public static func alertChart(dark: Bool) -> RGBColor { dark ? PaletteContrast.black.withAlpha(0.16) : PaletteContrast.white.withAlpha(0.6) }
+    /// "Still going on".
+    public static func goingOnText(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFF9E73 : 0xA8330F) }
+    /// What is left of the fill of a disk that the alert is not about. The board has 0.85, where white words are too faint.
+    public static let otherDisk = 0.95
+    /// A menu beside quiet words (`at.sel`).
+    public static func quietPill(dark: Bool) -> RGBColor { PaletteContrast.white.withAlpha(dark ? 0.12 : 0.75) }
+    /// The empty part of a slider and its edge, as the browser draws them on the board.
+    public static func sliderTrack(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x3B3B3B : 0xEFEFEF) }
+    public static func sliderEdge(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x858585 : 0xB2B2B2) }
+}
