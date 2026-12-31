@@ -35,6 +35,7 @@ final class CutawayWidgetPagesTests: XCTestCase {
         navigation.select(section)
         let view = CutawaySettings(
             store: store, coordinator: coordinator, navigation: navigation, actions: CutawaySettingsTests.Asked().actions,
+            banners: CutawayAlertsPageTests.StandIn().banners,
             version: CutawaySettingsTests.version)
             .modifier(WithoutActivation())
         return (SettingsWindowProbe.window(view, size: CGSize(width: 1_000, height: height)), navigation)
@@ -345,8 +346,9 @@ final class CutawayWidgetPagesTests: XCTestCase {
         let expected: [(MetricCategory, [String])] = [
             (.network, ["Watch Network", "Up and down", "Two-way history", "Activity arrows", "Put both speeds on, two lines",
                         "Open history on the last, hour", "Network connection to watch, en9 (not connected)"]),
-            (.thermal, ["Sensor, hottest sensor", "High Temperature alert"]), (.disk, ["Put both speeds on", "Low Disk Space alert"]),
-            (.power, ["Watch Battery", "Low Battery alert", "Battery Fully Charged alert"]), (.fan, ["Watch Fans", "Fan symbol"]),
+            (.thermal, ["Sensor, hottest sensor", "Tell me if the hottest sensor stays above", "High Temperature sensor"]),
+            (.disk, ["Put both speeds on", "Tell me if the startup disk is more than", "Low Disk Space disk"]),
+            (.power, ["Watch Battery", "Tell me if the battery drops to", "Tell me when the battery is full"]), (.fan, ["Watch Fans", "Fan symbol"]),
             (.memory, ["Memory cells"]), (.gpu, ["Load bar"]),
         ]
         for (category, names) in expected {
@@ -412,7 +414,7 @@ final class CutawayWidgetPagesTests: XCTestCase {
 }
 
 /// The tests run in the background, where the first click only brings a window to the front.
-private struct WithoutActivation: ViewModifier {
+struct WithoutActivation: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15, *) { content.allowsWindowActivationEvents(true) } else { content }
     }

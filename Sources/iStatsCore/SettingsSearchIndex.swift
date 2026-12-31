@@ -32,8 +32,11 @@ public enum SettingsSearchIndex {
         public let section: SettingsSection
         /// Other words people use for it.
         let words: String
+        /// The usual name of an alert, whose title is the beginning of its sentence. It counts as much as the title.
+        let name: String?
 
-        init(_ option: Option, _ title: String, _ section: SettingsSection, _ words: String) {
+        init(_ option: Option, _ title: String, _ section: SettingsSection, _ words: String, name: String? = nil) {
+            self.name = name
             self.option = option
             self.title = title
             self.section = section
@@ -59,10 +62,10 @@ public enum SettingsSearchIndex {
             query.allSatisfy { part in words.contains { $0.hasPrefix(part) } }
         }
         return entries(hasBattery: hasBattery, hasFans: hasFans).enumerated().compactMap { index, entry -> (Int, Int, Entry)? in
-            let title = tokens(entry.title)
-            if title == query { return (0, index, entry) }
-            if title.joined(separator: " ").hasPrefix(query.joined(separator: " ")) { return (1, index, entry) }
-            if matches(title) { return (2, index, entry) }
+            let title = tokens(entry.title), names = [title] + [entry.name].compactMap { $0.map(tokens) }
+            if names.contains(query) { return (0, index, entry) }
+            if names.contains(where: { $0.joined(separator: " ").hasPrefix(query.joined(separator: " ")) }) { return (1, index, entry) }
+            if names.contains(where: matches) { return (2, index, entry) }
             // The page counts too, so "disk history" finds the right one of eight.
             let page = tokens(entry.section.pageTitle(hasBattery: hasBattery))
             return matches(title + tokens(entry.words) + page) ? (3, index, entry) : nil
@@ -145,23 +148,23 @@ public enum SettingsSearchIndex {
                 entries.append(Entry(.networkInterface, "Network connection to watch", section, "active interface adapter ethernet wifi vpn"))
             }
             if category == .thermal {
-                entries.append(Entry(.temperatureAlertSensor, "Sensor source", section, "alert notification part which"))
+                entries.append(Entry(.temperatureAlertSensor, "Sensor of the alert", section, "source notification part which"))
             }
             if category == .disk {
-                entries.append(Entry(.diskAlertVolume, "Target volume", section, "alert notification drive external which"))
+                entries.append(Entry(.diskAlertVolume, "Disk of the alert", section, "target volume notification drive external which"))
             }
             return entries
         case .notifications:
             return [
                 Entry(.showAlerts, "Show alerts", section, "notifications turn on off enable disable banners"),
-                Entry(.alertRepeat, "Repeat no sooner than", section, "alerts again cooldown wait delay often"),
-                Entry(.testAlert, "Send Test Alert", section, "try notification banner")
+                Entry(.alertRepeat, "Repeat an alert after", section, "no sooner than again cooldown wait delay often"),
+                Entry(.testAlert, "Send a test", section, "try alert notification banner")
             ] + AlertKind.allCases.filter { hasBattery || $0.category != .power }.flatMap { kind -> [Entry] in
-                let rule = Entry(.alert(kind), kind.title, section, alertWords(kind) + " limit threshold lasting repeat tell me")
+                let rule = Entry(.alert(kind), alertTitle(kind), section, "alert \(alertWords(kind)) limit threshold lasting repeat", name: kind.title)
                 guard kind == .memory else { return [rule] }
-                return [rule, Entry(.criticalMemoryOnly, "Critical memory pressure only", section, "alert RAM serious")]
+                return [rule, Entry(.criticalMemoryOnly, "Only if macOS says critical", section, "alert memory pressure RAM serious")]
             } + [
-                Entry(.recentAlerts, "Recent alerts", section, "past clear log history")
+                Entry(.recentAlerts, "Lately", section, "recent alerts past clear finished log history")
             ]
         case .about:
             return [
@@ -173,6 +176,18 @@ public enum SettingsSearchIndex {
                 Entry(.diagnostics, "Copy diagnostics", section, "support report bug problem model"),
                 Entry(.welcome, "Show the welcome tour again", section, "walkthrough introduction onboarding first setup")
             ]
+        }
+    }
+
+    /// How the sentence of the alert begins.
+    private static func alertTitle(_ kind: AlertKind) -> String {
+        switch kind {
+        case .cpu: return "Tell me if CPU stays above"
+        case .memory: return "Tell me if memory stays above"
+        case .temperature: return "Tell me if a sensor stays above"
+        case .disk: return "Tell me if a disk is nearly full"
+        case .batteryLow: return "Tell me if the battery drops to"
+        case .batteryFull: return "Tell me when the battery is full"
         }
     }
 

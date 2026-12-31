@@ -511,7 +511,7 @@ public enum PanelSentences {
     private static func gigabytes(_ bytes: Double) -> String { String(format: "%.1f GB", bytes / gigabyte) }
 
     /// "In the last hour" only if it was close to an hour.
-    private static func during(_ seconds: TimeInterval) -> String {
+    static func during(_ seconds: TimeInterval) -> String {
         let minutes = Int((seconds / 60).rounded())
         return minutes >= 55 ? "in the last hour" : "in the last \(minutes) minutes"
     }

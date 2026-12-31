@@ -64,7 +64,8 @@ final class CutawaySettingsTests: XCTestCase {
 
     private func view(_ navigation: SettingsNavigationModel, _ asked: Asked, updates: UpdateManager? = nil) -> CutawaySettings {
         CutawaySettings(
-            store: store, coordinator: coordinator, navigation: navigation, actions: asked.actions, updates: updates ?? self.updates(), version: Self.version)
+            store: store, coordinator: coordinator, navigation: navigation, actions: asked.actions,
+            banners: CutawayAlertsPageTests.StandIn().banners, updates: updates ?? self.updates(), version: Self.version)
     }
 
     // MARK: - Window
@@ -176,7 +177,7 @@ final class CutawaySettingsTests: XCTestCase {
     func testEveryPageHasARowForEveryOption() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { root.deleteLastPathComponent() }
-        let pages = [(SettingsSection.general, "BasicsPage"), (.about, "AboutPage"), (.menuBar, "MenuBarPage")]
+        let pages = [(SettingsSection.general, "BasicsPage"), (.about, "AboutPage"), (.menuBar, "MenuBarPage"), (.notifications, "AlertsPage")]
             + MetricCategory.allCases.map { (.category($0), "CategoryPage") }
         for (section, file) in pages {
             let source = try String(contentsOf: root.appendingPathComponent("iStats/UI/Cutaway/Settings/\(file).swift"), encoding: .utf8)
@@ -378,6 +379,17 @@ final class CutawaySettingsTests: XCTestCase {
             .init(category: .network, style: .throughput), .init(category: .power, style: .glyph),
         ]
         for category in MetricCategory.allCases { store.setHistoryRange(.fifteenMinutes, for: category) }
+        // The alerts of the board.
+        store.notificationsEnabled = true
+        store.memoryAlertCriticalPressureOnly = false
+        for (kind, limit, wait) in [(AlertKind.cpu, 90.0, 30.0), (.memory, 85, 30), (.temperature, 90, 15), (.disk, 90, 0), (.batteryLow, 20, 0)] {
+            store.updateAlertRule(kind) {
+                $0.enabled = true
+                $0.threshold = limit
+                $0.sustainSeconds = wait
+                if kind == .disk { $0.target = "/Volumes/Samsung T7" }
+            }
+        }
         let updates = updates(Self.release)
         // Not an async test: the drawn pictures would arrive only after it.
         Task { await updates.checkForUpdates(isAutomatic: false) }
@@ -397,14 +409,22 @@ final class CutawaySettingsTests: XCTestCase {
                     .power(Sample(value: PowerSample(hasBattery: hasBattery, charge: hasBattery ? 78 : nil))),
                     .fan(Sample(value: FanSample(fans: (0..<fans).map { FanReading(name: "Fan \($0 + 1)", rpm: 2_000) }))),
                 ])
-                coordinator.activateAlert(.disk, since: Date(), isNewAlert: true, condition: "", detail: "")
+                if ["-Alerts", "-Temperature", ""].contains(name) {
+                    CutawayAlertsPageTests.addHour(to: coordinator)
+                    CutawayAlertsPageTests.addDisksAndBattery(to: coordinator)
+                    CutawayAlertsPageTests.addLately(to: coordinator)
+                } else {
+                    coordinator.activateAlert(.disk, since: Date(), isNewAlert: true, condition: "", detail: "")
+                }
                 Self.addBoardReadings(to: coordinator)
+                let standIn = CutawayAlertsPageTests.StandIn(name == "-Alerts" ? .notAsked : .allowed)
                 func write(_ name: String, _ size: CGSize, _ point: String? = nil, _ section: SettingsSection = section) throws {
                     let navigation = SettingsNavigationModel(store: store)
                     navigation.select(section)
                     if let point, let entry = SettingsSearchIndex.search(point).first { navigation.open(entry) }
                     let bitmap = try CutawayShellTests.bitmap(
-                        CutawaySettings(store: store, coordinator: coordinator, navigation: navigation, actions: Asked().actions, updates: updates, version: Self.version),
+                        CutawaySettings(store: store, coordinator: coordinator, navigation: navigation, actions: Asked().actions, banners: standIn.banners, updates: updates,
+                            version: Self.version),
                         size: size, isDark: isDark, waitsForPictures: true)
                     try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
                         .write(to: URL(fileURLWithPath: folder).appendingPathComponent("A-Settings\(name)\(isDark ? "-Dark" : "").png"))
@@ -416,8 +436,10 @@ final class CutawaySettingsTests: XCTestCase {
                     for category in MetricCategory.allCases { try write("-\(category.rawValue)Tall", CGSize(width: 1_000, height: 1_500), nil, .category(category)) }
                 }
                 if name == "-Basics" { try write("-BasicsTall", CGSize(width: 1_000, height: 1_240)) }
+                if name == "-Alerts" { try write("-AlertsTall", CGSize(width: 1_000, height: 1_640)) }
+                if name == "-Alerts" { try write("-AlertsTall-Small", CGSize(width: smallest.width, height: 1_760)) }
                 if name == "-Basics" { try write("-Found", full, "storage") }
-                if ["-Basics", "-About", "-Air", "-Temperature"].contains(name) { try write("\(name)-Small", smallest) }
+                if ["-Basics", "-About", "-Air", "-Temperature", "-Alerts"].contains(name) { try write("\(name)-Small", smallest) }
             }
         }
     }
