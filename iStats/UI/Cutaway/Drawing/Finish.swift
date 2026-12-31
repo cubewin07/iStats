@@ -546,3 +546,29 @@ extension Painter {
         cell(CGRect(x: sidebarWidth - 1, y: 0, width: 1, height: size.height), radius: 0, color: CutawayPalette.sidebarEdge(dark: isDark))
     }
 }
+
+// MARK: - Settings window (task 10.18)
+
+/// A gradient at an angle as in the boards (0 points up, 90 to the right), whatever the size of the shape.
+struct SlantedFill: View {
+    let colors: [iStatsCore.RGBColor]
+    let degrees: CGFloat
+    let radius: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size, x = sin(degrees * .pi / 180), y = -cos(degrees * .pi / 180)
+            let half = (abs(size.width * x) + abs(size.height * y)) / 2
+            let step = CGPoint(x: x * half / max(1, size.width), y: y * half / max(1, size.height))
+            RoundedRectangle(cornerRadius: radius, style: .circular).fill(LinearGradient(
+                colors: colors.map { Color($0) }, startPoint: UnitPoint(x: 0.5 - step.x, y: 0.5 - step.y),
+                endPoint: UnitPoint(x: 0.5 + step.x, y: 0.5 + step.y)))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Below the knob of a switch.
+    func knobShadow() -> some View { shadow(color: Color(CutawayPalette.switchKnobShadow), radius: 1.5, y: 1) }
+}

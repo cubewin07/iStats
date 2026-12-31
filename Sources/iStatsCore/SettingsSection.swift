@@ -70,6 +70,15 @@ public enum SettingsSection: Hashable, Sendable, Identifiable {
         }
     }
 
+    /// The name in the Cutaway window and in the search. `title` is that of the older window.
+    public func pageTitle(hasBattery: Bool = true) -> String {
+        switch self {
+        case .general: return "The basics"
+        case .menuBar: return "Menu bar"
+        default: return title(hasBattery: hasBattery)
+        }
+    }
+
     public func symbolName(hasBattery: Bool = true) -> String {
         switch self {
         case .general: return "gearshape"

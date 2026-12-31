@@ -351,3 +351,54 @@ extension Cutaway.Typography {
 
     static let ofBatteryPanel = [gain, batteryCardNumber]
 }
+
+// MARK: - Settings window (task 10.18)
+
+/// Sizes of `nset.js`.
+extension Cutaway.Typography {
+    /// The heading of a page (`big`).
+    static let pageTitle = Style(42, .semibold, tightness: 0.03)
+    /// The sentences and the values in them (`say`).
+    static let sentence = Style(18, .semibold, tightness: 0.015)
+    /// Above a group of cards (`h2`).
+    static let groupTitle = Style(14, .semibold)
+    /// A page in the sidebar (`nav`).
+    static let sidebarItem = Style(15, .semibold, tightness: 0.01)
+    static let settingsSearch = Style(14)
+    /// Longer text, such as what stays private.
+    static let paragraph = Style(15)
+
+    static let ofSettings = [pageTitle, sentence, groupTitle, sidebarItem, settingsSearch, paragraph]
+}
+
+extension Cutaway.Radius {
+    static let settingsCard: CGFloat = 26
+    /// The large card at the top of a page.
+    static let settingsHero: CGFloat = 30
+}
+
+extension Cutaway {
+    enum SettingsSize {
+        static let window = CGSize(width: 1_000, height: 740)
+        /// Low enough for small screens, and high enough for the whole map.
+        static let smallestWindow = CGSize(width: 900, height: 620)
+        static let sidebar: CGFloat = 308
+        static let sidebarInset: CGFloat = 16
+        static let sidebarItem: CGFloat = 42
+        static let search: CGFloat = 38
+        /// The room of the three window buttons above the search field.
+        static let windowButtons: CGFloat = 42
+        static let page = EdgeInsets(top: 28, leading: 32, bottom: 14, trailing: 32)
+        /// Sentences are hard to follow when a wide window tears them apart from their switch.
+        static let widestPage: CGFloat = 860
+        static let cardInset: CGFloat = 22
+        static let pill: CGFloat = 34
+        static let button: CGFloat = 36
+        static let toggle = CGSize(width: 40, height: 24)
+    }
+}
+
+extension Cutaway.Icon {
+    static let sidebar = Cutaway.Icon(size: 17, lineWidth: 1.7)
+    static let pill = Cutaway.Icon(size: 14, lineWidth: 2.8)
+}

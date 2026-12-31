@@ -191,7 +191,7 @@ struct SettingsMapContent {
         }
     }
 
-    private static func icon(_ category: MetricCategory, _ hasBattery: Bool) -> PartIcon {
+    static func icon(_ category: MetricCategory, _ hasBattery: Bool) -> PartIcon {
         switch category {
         case .cpu: return .cpu
         case .gpu: return .gpu

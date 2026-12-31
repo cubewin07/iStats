@@ -76,7 +76,7 @@ final class CutawaySwitchTests: XCTestCase {
             defer { controller.close() }
             controller.showPreferences()
             let content = try XCTUnwrap(controller.window?.contentViewController)
-            XCTAssertEqual(content is NSHostingController<CutawayPlaceholder>, usesCutaway)
+            XCTAssertEqual(content is NSHostingController<CutawaySettings>, usesCutaway)
             XCTAssertEqual(content is NSHostingController<SettingsView>, !usesCutaway)
         }
     }

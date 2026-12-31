@@ -27,7 +27,7 @@ final class SettingsSearchIndexTests: XCTestCase {
             let entries = SettingsSearchIndex.entries(hasBattery: hasBattery)
             XCTAssertTrue(entries.allSatisfy { sections.contains($0.section) })
             for section in sections {
-                XCTAssertEqual(found(section.title(hasBattery: hasBattery), hasBattery: hasBattery).first, .page(section))
+                XCTAssertEqual(found(section.pageTitle(hasBattery: hasBattery), hasBattery: hasBattery).first, .page(section))
             }
             XCTAssertEqual(Set(entries.map(\.option)).count, entries.count, "Each option once")
         }
@@ -98,6 +98,22 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertEqual(found("power", hasBattery: false).first, .page(.category(.power)))
         XCTAssertFalse(found("battery", hasBattery: false).contains(.alert(.batteryLow)))
         XCTAssertTrue(found("battery").contains(.alert(.batteryLow)))
+    }
+
+    func testAMacWithoutFansHasNoPageForThem() {
+        XCTAssertFalse(SettingsSearchIndex.entries(hasFans: false).contains { $0.section == .category(.fan) })
+        XCTAssertEqual(SettingsSearchIndex.search("rpm", hasFans: false), [])
+        XCTAssertEqual(found("rpm").first, .page(.category(.fan)))
+    }
+
+    /// People who knew the older window look for its words.
+    func testTheOldNamesStillLeadThere() {
+        XCTAssertEqual(found("general").first, .page(.general))
+        XCTAssertTrue(found("pause monitoring").contains(.pauseMonitoring))
+        XCTAssertEqual(found("storage sizes"), [.storageUnit])
+        XCTAssertEqual(found("check for updates automatically"), [.automaticUpdates])
+        XCTAssertTrue(found("links").contains(.reportProblem))
+        XCTAssertEqual(found("welcome again"), [.welcome])
     }
 
     func testNothingToLookFor() {

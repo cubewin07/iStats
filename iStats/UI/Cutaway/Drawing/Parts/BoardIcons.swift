@@ -107,6 +107,9 @@ extension PartIcon {
         case .unfold: return [.init(.path("M6 9l6 6 6-6"))]
         case .macOS: return [.init(.path("M6 6h12v9H6zM4 18h16"))]
         case .copy: return [.init(.rect(8.5, 8.5, 11, 11, 2)), .init(.path("M15 5.500H6.500A2 2 0 0 0 4.500 7.500V15"))]
+        case .bell:
+            return [.init(.path("M6 16.500h12l-1.500-2.500v-3.500a4.500 4.500 0 0 0-9 0V14zM10.300 19.500a2 2 0 0 0 3.400 0"))]
+        case .menubar: return [.init(.rect(3, 5, 18, 14, 2)), .init(.path("M3 9h18M14 7h.01M17 7h.01"))]
         case .everythingElse: return [.init(.path("M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"))]
         }
     }
