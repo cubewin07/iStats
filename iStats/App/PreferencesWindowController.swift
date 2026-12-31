@@ -34,7 +34,8 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
     ) {
         self.store = store
         self.coordinator = coordinator
-        self.frameAutosaveName = frameAutosaveName
+        // The two windows have different sizes, so each remembers its own.
+        self.frameAutosaveName = usesCutaway ? frameAutosaveName.map { $0 + "Cutaway" } : frameAutosaveName
         self.usesCutaway = usesCutaway
         self.navigation = SettingsNavigationModel(store: store)
         super.init()
@@ -67,13 +68,14 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
         let hostingController = makeContentController()
 
         let newWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 920, height: 620),
+            contentRect: NSRect(origin: .zero, size: usesCutaway ? Self.cutawaySize() : NSSize(width: 920, height: 620)),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        newWindow.minSize = NSSize(width: 900, height: 560)
+        newWindow.minSize = usesCutaway ? Cutaway.SettingsSize.smallestWindow : NSSize(width: 900, height: 560)
         newWindow.toolbarStyle = .unified
+        if usesCutaway { Self.letTheLightThrough(newWindow) }
         newWindow.title = "iStats Settings"
         newWindow.center()
         if let frameAutosaveName {
@@ -91,13 +93,30 @@ public final class PreferencesWindowController: NSObject, NSWindowDelegate {
 
     private func makeContentController() -> NSViewController {
         if usesCutaway {
-            return NSHostingController(rootView: CutawayPlaceholder(title: "Settings", destination: .overview))
+            return NSHostingController(rootView: CutawaySettings(store: store, coordinator: coordinator, navigation: navigation))
         }
         return NSHostingController(rootView: SettingsView(
             store: store,
             coordinator: coordinator,
             navigation: navigation
         ))
+    }
+
+    /// 1000 × 740 pt, or what a low screen has room for.
+    private static func cutawaySize() -> NSSize {
+        let wanted = Cutaway.SettingsSize.window, smallest = Cutaway.SettingsSize.smallestWindow
+        guard let room = NSScreen.main?.visibleFrame.size else { return wanted }
+        return NSSize(width: max(smallest.width, min(wanted.width, room.width)), height: max(smallest.height, min(wanted.height, room.height)))
+    }
+
+    /// The light of the page fills the whole window, and the three buttons lie on it. The empty toolbar moves them down to
+    /// where the drawing has them.
+    private static func letTheLightThrough(_ window: NSWindow) {
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.toolbarStyle = .unifiedCompact
+        window.toolbar = NSToolbar(identifier: "iStatsSettings")
+        window.titlebarSeparatorStyle = .none
     }
 
     /// Closes the Settings window if open.

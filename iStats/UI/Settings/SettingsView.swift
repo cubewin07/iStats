@@ -5,7 +5,16 @@ import iStatsCore
 /// Owned by `PreferencesWindowController` so deep links can switch pages while the window is open.
 @MainActor
 public final class SettingsNavigationModel: ObservableObject {
+    /// An option somebody searched for. Its page scrolls there and lights it up.
+    struct Pointed: Equatable {
+        let option: SettingsSearchIndex.Option
+        /// Different each time, so that the same option can be pointed at again.
+        let id: Int
+    }
+
     @Published public private(set) var selection: SettingsSection
+    @Published private(set) var pointed: Pointed?
+    private var pointedCount = 0
     private let store: PreferencesStore
 
     /// Restores the saved page; a missing or stale key opens General.
@@ -15,8 +24,17 @@ public final class SettingsNavigationModel: ObservableObject {
     }
 
     public func select(_ section: SettingsSection) {
+        pointed = nil
         selection = section
         store.lastSettingsSection = section.storageKey
+    }
+
+    /// Opens the page of a search result and points at the option.
+    func open(_ entry: SettingsSearchIndex.Entry) {
+        select(entry.section)
+        if case .page = entry.option { return }
+        pointedCount += 1
+        pointed = Pointed(option: entry.option, id: pointedCount)
     }
 
     /// Selects the page for a storage key; unknown keys open General.

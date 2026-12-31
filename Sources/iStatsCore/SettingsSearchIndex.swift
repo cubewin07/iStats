@@ -20,7 +20,7 @@ public enum SettingsSearchIndex {
         case showAlerts, alertRepeat, testAlert, recentAlerts
         case alert(AlertKind), criticalMemoryOnly
         // About
-        case checkForUpdates, privacy, links, acknowledgements, diagnostics, welcome
+        case checkForUpdates, privacy, sourceCode, reportProblem, acknowledgements, diagnostics, welcome
     }
 
     public struct Entry: Sendable, Equatable, Identifiable {
@@ -39,30 +39,30 @@ public enum SettingsSearchIndex {
         }
     }
 
-    /// Everything that can be found, in the order of the sidebar.
-    public static func entries(hasBattery: Bool = true) -> [Entry] {
-        SettingsSection.allSections(hasBattery: hasBattery).flatMap { section -> [Entry] in
-            [Entry(.page(section), section.title(hasBattery: hasBattery), section, pageWords(section))]
+    /// Everything that can be found, in the order of the sidebar. A Mac without fans has no page for them.
+    public static func entries(hasBattery: Bool = true, hasFans: Bool = true) -> [Entry] {
+        SettingsSection.allSections(hasBattery: hasBattery).filter { hasFans || $0 != .category(.fan) }.flatMap { section -> [Entry] in
+            [Entry(.page(section), section.pageTitle(hasBattery: hasBattery), section, pageWords(section))]
                 + options(on: section, hasBattery: hasBattery)
         }
     }
 
     /// The options that match every word of `query`, best first. Words may be unfinished, and case and accents do not
     /// matter. Empty without a word to look for.
-    public static func search(_ query: String, hasBattery: Bool = true) -> [Entry] {
+    public static func search(_ query: String, hasBattery: Bool = true, hasFans: Bool = true) -> [Entry] {
         let query = tokens(query)
         guard !query.isEmpty else { return [] }
 
         func matches(_ words: [String]) -> Bool {
             query.allSatisfy { part in words.contains { $0.hasPrefix(part) } }
         }
-        return entries(hasBattery: hasBattery).enumerated().compactMap { index, entry -> (Int, Int, Entry)? in
+        return entries(hasBattery: hasBattery, hasFans: hasFans).enumerated().compactMap { index, entry -> (Int, Int, Entry)? in
             let title = tokens(entry.title)
             if title == query { return (0, index, entry) }
             if title.joined(separator: " ").hasPrefix(query.joined(separator: " ")) { return (1, index, entry) }
             if matches(title) { return (2, index, entry) }
             // The page counts too, so "disk history" finds the right one of eight.
-            let page = tokens(entry.section.title(hasBattery: hasBattery))
+            let page = tokens(entry.section.pageTitle(hasBattery: hasBattery))
             return matches(title + tokens(entry.words) + page) ? (3, index, entry) : nil
         }
         .sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map(\.2)
@@ -77,7 +77,7 @@ public enum SettingsSearchIndex {
 
     private static func pageWords(_ section: SettingsSection) -> String {
         switch section {
-        case .general: return "basics preferences options startup units energy"
+        case .general: return "general preferences options startup units energy"
         case .menuBar: return "widgets icons status appearance top"
         case .notifications: return "notifications warnings limits banners"
         case .about: return "version help support information"
@@ -102,17 +102,17 @@ public enum SettingsSearchIndex {
         switch section {
         case .general:
             return [
-                Entry(.launchAtLogin, "Open at login", section, "start startup launch boot automatically"),
-                Entry(.showDockIcon, "Show icon in the Dock", section, "hide app"),
-                Entry(.automaticUpdates, "Check for updates automatically", section, "upgrade new version"),
-                Entry(.pauseMonitoring, "Pause monitoring", section, "stop resume sampling turn off"),
+                Entry(.launchAtLogin, "Open iStats when I log in", section, "login start startup launch boot automatically"),
+                Entry(.showDockIcon, "Show an icon in the Dock", section, "hide app"),
+                Entry(.automaticUpdates, "Check for updates by itself", section, "automatically automatic upgrade new version"),
+                Entry(.pauseMonitoring, "Pause everything now", section, "monitoring stop resume sampling turn off"),
                 Entry(.pauseInLowPowerMode, "Pause in Low Power Mode", section, "battery saver energy save"),
                 Entry(.refreshInterval, "Refresh every", section, "interval seconds speed rate sampling update often"),
                 Entry(.temperatureUnit, "Temperature unit", section, "units celsius fahrenheit degrees °C °F"),
-                Entry(.networkUnit, "Network rate", section, "unit units speed bits bytes MB/s Mbps megabits"),
-                Entry(.storageUnit, "Storage sizes", section, "unit units binary decimal 1024 1000 GB GiB gigabytes"),
+                Entry(.networkUnit, "Network speed unit", section, "units rate bits bytes MB/s Mbps megabits"),
+                Entry(.storageUnit, "Storage unit", section, "units sizes disk memory binary decimal 1024 1000 GB GiB gigabytes"),
                 Entry(.motion, "Motion and transparency", section, "animation reduce contrast accessibility"),
-                Entry(.reset, "Reset All Settings", section, "default defaults restore factory erase")
+                Entry(.reset, "Reset all settings", section, "default defaults restore factory erase")
             ]
         case .menuBar:
             return [
@@ -151,12 +151,13 @@ public enum SettingsSearchIndex {
             ]
         case .about:
             return [
-                Entry(.checkForUpdates, "Check for Updates", section, "upgrade new version software release notes"),
-                Entry(.privacy, "Privacy", section, "data internet online tracking"),
-                Entry(.links, "Links", section, "source code GitHub report issue bug feedback website"),
+                Entry(.checkForUpdates, "Check for updates", section, "upgrade new version software release notes"),
+                Entry(.privacy, "What stays private", section, "privacy data internet online tracking"),
+                Entry(.reportProblem, "Report a problem", section, "links issues bug feedback GitHub help"),
+                Entry(.sourceCode, "Source on GitHub", section, "links code website"),
                 Entry(.acknowledgements, "Acknowledgements", section, "licences licenses credits thanks"),
-                Entry(.diagnostics, "Copy Diagnostics", section, "support report bug problem model"),
-                Entry(.welcome, "Show Welcome Again", section, "tour introduction onboarding first setup")
+                Entry(.diagnostics, "Copy diagnostics", section, "support report bug problem model"),
+                Entry(.welcome, "Show the welcome tour again", section, "walkthrough introduction onboarding first setup")
             ]
         }
     }

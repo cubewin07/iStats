@@ -850,3 +850,48 @@ extension CutawayPalette.AlertStrip {
         buttonText = alert.buttonText
     }
 }
+
+// MARK: - Settings window (task 10.18)
+
+/// Exact copies from `nset.js`, unless a comment says otherwise.
+extension CutawayPalette {
+    /// The colour of the values in the sentences: blue, or that of a category on its own page (`BL`, `FL`, `pick`).
+    public struct SettingsTint: Equatable, Sendable {
+        public let text: RGBColor
+        public let pill: RGBColor
+        /// A switch that is on, with a white knob. The same in both modes.
+        public let fill: RGBColor
+
+        /// - Parameter category: Nil for the pages that belong to no category.
+        public init(_ category: MetricCategory?, dark: Bool) {
+            fill = category.map { CutawayPalette.light(for: .category($0), dark: false).accent } ?? RGBColor(rgb: 0x3556D8)
+            let accent = category.map { CutawayPalette.light(for: .category($0), dark: dark).accent } ?? RGBColor(rgb: dark ? 0xA3B7FF : 0x3556D8)
+            let pill = Skin(for: .overview, dark: dark).solidCard.mixed(with: accent, by: dark ? 0.2 : 0.13)
+            // On the board some accents have only 3.9 to 1 on their pill. They get a little darker, or lighter in dark mode.
+            let end = dark ? PaletteContrast.white : PaletteContrast.black
+            text = stride(from: 0, through: 0.5, by: 0.02).lazy.map { accent.mixed(with: end, by: $0) }
+                .first { $0.contrastRatio(with: pill) >= 4.5 } ?? end
+            self.pill = pill
+        }
+    }
+
+    public static func switchOff(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x4A5168 : 0xA9AFC4) }
+    public static let switchKnob = PaletteContrast.white
+    public static let switchKnobShadow = PaletteContrast.black.withAlpha(0.35)
+
+    /// The circles behind the icons of the sidebar, and that of Alerts.
+    public static func sidebarIcon(dark: Bool) -> RGBColor { dark ? RGBColor(rgb: 0xC9D2EC) : PaletteContrast.white.withAlpha(0.85) }
+    public static let sidebarAlertIcon = RGBColor(rgb: 0xF2D48A)
+    public static let sidebarIconInk = RGBColor(rgb: 0x14181C)
+
+    /// "Reset all settings…".
+    public static func destructiveButton(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0x4A211A : 0xF7DDD7) }
+    public static func destructiveText(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFB4A2 : 0x9A2A12) }
+
+    /// The card about updates on the About page, from the left to the right. The same in both modes.
+    public static let updateCard = [RGBColor(rgb: 0x3556D8), RGBColor(rgb: 0x6B4BE0)]
+    public static let updateButtonText = RGBColor(rgb: 0x2B3FA8)
+    /// 20% on the board, where white text on it has only 3.9 to 1.
+    public static let updateSecondButton = PaletteContrast.white.withAlpha(0.1)
+    public static let updateTrack = PaletteContrast.white.withAlpha(0.25)
+}
