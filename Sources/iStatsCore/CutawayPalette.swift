@@ -900,3 +900,29 @@ extension CutawayPalette {
     public static let updateSecondButton = PaletteContrast.white.withAlpha(0.1)
     public static let updateTrack = PaletteContrast.white.withAlpha(0.25)
 }
+
+// MARK: - Overview panel (task 10.17)
+
+extension CutawayPalette {
+    /// The words in the sentence that open a panel.
+    public static func sentenceLink(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFB083 : 0xA3440C) }
+
+    /// A cell of "Who is using what" (`matrix` in `part0.js`): stronger for a larger share.
+    public struct AppUse: Equatable, Sendable {
+        public let fill: RGBColor
+        /// Its number is a little bolder.
+        public let isLarge: Bool
+
+        /// - Parameter share: Of the largest cell in the column, 0 to 1. Nil without use.
+        public init(_ category: MetricCategory, share: Double?, dark: Bool) {
+            guard let share else {
+                fill = PaletteContrast.white.withAlpha(dark ? 0.04 : 0.4)
+                isLarge = false
+                return
+            }
+            let strength = pow(min(1, max(0, share)), 0.8)
+            fill = Skin(for: .category(category), dark: dark).tile.withAlpha(0.12 + (dark ? 0.18 : 0.46) * strength)
+            isLarge = strength > 0.5
+        }
+    }
+}

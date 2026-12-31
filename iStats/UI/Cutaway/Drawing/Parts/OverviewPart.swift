@@ -496,7 +496,8 @@ struct OverviewPicture: View {
     var fanCount: Int?
     var stage = PictureStage.full(OverviewArt.destination)
     var cache: PictureCache = .shared
-    var open: (MetricCategory) -> Void = { _ in }
+    /// The part that was clicked, with its place.
+    var openFrom: (MetricCategory, PanelMove.Part) -> Void = { _, _ in }
 
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
@@ -508,7 +509,7 @@ struct OverviewPicture: View {
             ZStack(alignment: .topLeading) {
                 if stage.showsDrawing {
                     ForEach(Array(content.items.enumerated()), id: \.element.id) { index, item in
-                        OverviewPartButton(item: item) { open(item.category) }
+                        OverviewPartButton(item: item) { openFrom(item.category, .init(rect: item.pane.rect, radius: item.pane.radius)) }
                             .equatable()
                             .place(item.pane.rect)
                             .accessibilitySortPriority(Double(content.items.count - index))

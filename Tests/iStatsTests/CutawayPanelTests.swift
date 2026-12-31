@@ -18,7 +18,8 @@ final class CutawayPanelTests: XCTestCase {
         var hasBattery = true
         let driver: @MainActor (Readings) -> InstrumentGalleryTelemetryDriver
 
-        var tabs: [PopoverTab] { CutawayTabs.tabs(for: destination, hasBattery: hasBattery) }
+        /// Overview has only one page.
+        var tabs: [PopoverTab] { destination == .overview ? [.overview] : CutawayTabs.tabs(for: destination, hasBattery: hasBattery) }
 
         static let all = [Panel(destination: .category(.cpu)) { readings in
             switch readings {
@@ -44,7 +45,8 @@ final class CutawayPanelTests: XCTestCase {
         }, Panel(destination: .category(.thermal)) { CutawayHeatPanelTests.driver($0, for: .category(.thermal)) },
            Panel(destination: .category(.fan)) { CutawayHeatPanelTests.driver($0, for: .category(.fan)) },
            Panel(destination: .category(.network)) { NetworkDiskPanelTests.driver($0, for: .category(.network)) },
-           Panel(destination: .category(.disk)) { NetworkDiskPanelTests.driver($0, for: .category(.disk)) }] + battery
+           Panel(destination: .category(.disk)) { NetworkDiskPanelTests.driver($0, for: .category(.disk)) },
+           Panel(destination: .overview) { OverviewPanelTests.driver($0) }] + battery
 
         /// With and without a battery. Partial: no apps, no graphics, and a charger that says only how much arrives.
         static let battery = [Panel(destination: .category(.power)) { readings in

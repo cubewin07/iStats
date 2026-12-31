@@ -58,7 +58,10 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
         .background(WindowSight { feed.setSeen($0) })
         .background(PanelLink(
             closeOverlay: isShowingHelp || explained != nil || card.openedKey != nil ? { closeOverlay() } : nil,
-            reading: { [weak feed] in feed?.readingToCopy() }, command: handle))
+            reading: { [weak feed] in feed?.readingToCopy() }, command: handle,
+            overviewPart: { [weak coordinator] category, height in
+                coordinator.flatMap { OverviewPanelPicture.part(category, panelHeight: height, coordinator: $0) }
+            }))
         .environment(\.explain) { term in explained = explained == term ? nil : term }
         .environment(\.openApp) { app in
             explained = nil
@@ -156,6 +159,8 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
                     EmptyStateCard(
                         destination: destination, state: empty, isUnavailable: state.moment != .paused, openSettings: actions.openSettings,
                         tryAgain: { destination.category.map(coordinator.triggerImmediateSample) }, copyDiagnostics: coordinator.copyDiagnostics)
+                } else if state.moment == .first, destination == .overview {
+                    OverviewWaiting()
                 } else if state.moment == .first {
                     WaitingCard(destination: destination, tab: tab)
                 } else {
@@ -189,7 +194,6 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
 
     private func act(_ action: PanelStrip.Alert.Action) {
         switch action {
-        case .show(let target): actions.go(target)
         case .open(let quick): actions.perform(quick)
         }
     }
@@ -257,6 +261,7 @@ private struct PanelLink: NSViewRepresentable {
     let closeOverlay: (() -> Void)?
     let reading: () -> String?
     let command: (PanelCommand) -> Void
+    let overviewPart: (MetricCategory, CGFloat) -> PanelMove.Part?
 
     func makeNSView(context: Context) -> LinkView { LinkView() }
     func updateNSView(_ view: LinkView, context: Context) {
@@ -274,6 +279,7 @@ private struct PanelLink: NSViewRepresentable {
                 panel.closeOverlay = nil
                 panel.readingToCopy = nil
                 panel.contentCommand = nil
+                panel.overviewPart = nil
             }
             super.viewWillMove(toWindow: newWindow)
         }
@@ -284,6 +290,7 @@ private struct PanelLink: NSViewRepresentable {
             panel.closeOverlay = link.closeOverlay
             panel.readingToCopy = link.reading
             panel.contentCommand = link.command
+            panel.overviewPart = link.overviewPart
         }
     }
 }

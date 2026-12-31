@@ -37,69 +37,127 @@ public enum PanelSentences {
             switch category {
             case .cpu: return cpu != nil
             case .memory: return memory != nil
-            case .thermal: return thermal.map { !$0.sensors.isEmpty || $0.pressure != nil } ?? false
+            case .thermal: return thermal?.peakTemperatureCelsius != nil
             case .fan: return fan != nil
             case .gpu: return gpu?.utilization != nil
             case .network: return network != nil
             case .disk: return disk.map { !$0.volumes.isEmpty } ?? false
-            case .power: return power.map { !$0.hasBattery || $0.charge != nil } ?? false
+            // The part of a Mac without a battery shows what the Mac uses.
+            case .power: return power.map { ($0.hasBattery ? $0.charge : $0.powerDrawWatts ?? $0.systemWatts) != nil } ?? false
             }
         }
     }
 
     public struct Overview: Sendable, Equatable {
-        public let text: String
-        /// The panel that explains the problem, and the words in `text` that link to it.
+        public struct Piece: Sendable, Equatable {
+            public let text: String
+            /// Part of the first sentence, which stands out.
+            public let isLead: Bool
+            /// These words open the panel of `category`.
+            public let isLink: Bool
+
+            init(_ text: String, isLead: Bool = false, isLink: Bool = false) {
+                self.text = text
+                self.isLead = isLead
+                self.isLink = isLink
+            }
+        }
+
+        public let pieces: [Piece]
+        /// The panel that explains the problem.
         public let category: MetricCategory?
-        public let link: String?
         public let level: StatusLevel
+
+        public var text: String { pieces.map(\.text).joined() }
+        public var link: String? { pieces.first(where: \.isLink)?.text }
     }
 
     private struct Problem {
         let category: MetricCategory
         let level: StatusLevel
-        /// The words that link to the panel. They begin the sentence.
+        /// Before the words that link to the panel.
+        var before = ""
         let subject: String
         let rest: String
         /// A nearly full drive slows nothing down, so everything else can still run well.
         var isAboutSpace = false
+        /// A second sentence, if there is room for it.
+        var more: String?
     }
 
-    /// The most serious problem, or that all is well. Never "well" while a reading is missing.
-    public static func overview(_ readings: Readings, watching: Set<MetricCategory>, isPaused: Bool = false) -> Overview {
-        func plain(_ text: String) -> Overview { Overview(text: text, category: nil, link: nil, level: .fine) }
-        if isPaused { return plain("Paused. These are the last readings.") }
+    /// The most serious problem, or that all is well. Never "well" while a reading is missing or an alert goes on.
+    /// - Parameters:
+    ///   - waiting: Watched parts whose first reading has not arrived yet.
+    ///   - alerts: Alerts that go on now. One that says the same as a problem found here is not told twice.
+    ///   - isChargerTooWeak: The battery has been helping for a while (`ChargerVerdict.tooWeak`).
+    public static func overview(
+        _ readings: Readings, watching: Set<MetricCategory>, waiting: Set<MetricCategory> = [], alerts: [AlertRecord] = [],
+        isChargerTooWeak: Bool = false, isPaused: Bool = false
+    ) -> Overview {
+        func plain(_ lead: String, _ rest: String = "") -> Overview {
+            Overview(pieces: [.init(lead, isLead: true)] + (rest.isEmpty ? [] : [.init(" " + rest)]), category: nil, level: .fine)
+        }
+        if isPaused { return plain("Paused.", "These are the last readings.") }
         guard !watching.isEmpty else { return plain("Nothing is being watched.") }
 
         let watched = MetricCategory.allCases.filter(watching.contains)
-        let missing = watched.filter { !readings.has($0) }
-        guard missing.count < watched.count else { return plain("Taking the first reading.") }
+        let missing = watched.filter { !readings.has($0) }, late = missing.filter(waiting.contains), failed = missing.filter { !waiting.contains($0) }
+        guard missing.count < watched.count else { return plain(late.isEmpty ? "No readings right now." : "Taking the first reading.") }
 
+        var found = watched.flatMap { Self.problems(in: $0, readings) }
+        if isChargerTooWeak, watching.contains(.power) {
+            found.append(Problem(category: .power, level: .warning, before: "Your ", subject: "charger", rest: " is too weak.", more: "The battery is helping."))
+        }
+        // Your own limits can be lower than those of iStats.
+        for alert in alerts where alert.isActive && !alert.kind.severity.isQuiet && watching.contains(alert.kind.category) {
+            guard !found.contains(where: { $0.category == alert.kind.category }) else { continue }
+            found.append(Problem(category: alert.kind.category, level: alert.kind.severity, subject: alert.condition, rest: "."))
+        }
         // Swift's sort does not promise to keep the order of equals, so the place decides.
-        let problems = watched.flatMap { Self.problems(in: $0, readings) }.enumerated()
-            .sorted { ($1.element.level, $0.offset) < ($0.element.level, $1.offset) }.map(\.element)
+        let problems = found.enumerated().sorted { ($1.element.level, $0.offset) < ($0.element.level, $1.offset) }.map(\.element)
+        let noReading = failed.count > 1 ? "\(failed.count) readings are missing." : failed.first.map {
+            "No reading from \(source(of: $0, hasBattery: readings.power?.hasBattery ?? true))."
+        }
         guard let worst = problems.first else {
-            guard let first = missing.first else { return plain("All running well.") }
-            return plain(missing.count == 1
-                ? "No problems seen, but there is no reading for \(first.displayName)."
-                : "No problems seen, but \(missing.count) readings are missing.")
+            if let noReading { return plain("No problems seen.", noReading) }
+            return late.isEmpty ? plain("All running well.") : plain("No problems seen.", "Some readings are still on their way.")
         }
 
-        var text = "\(worst.subject) \(worst.rest)."
-        if worst.isAboutSpace, worst.level < .critical, missing.isEmpty, problems.count == 1 {
-            text = "All running well. " + text
-        } else if problems.count > 1 {
-            text += problems.count == 2 ? " One more thing needs a look." : " \(problems.count - 1) more things need a look."
+        var pieces: [Overview.Piece] = [], more: String?
+        let isWell = worst.isAboutSpace && worst.level < .critical && missing.isEmpty && problems.count == 1
+        if isWell { pieces.append(.init("All running well.", isLead: true)) }
+        let before = (isWell ? " " : "") + worst.before
+        if !before.isEmpty { pieces.append(.init(before, isLead: !isWell)) }
+        pieces += [.init(worst.subject, isLead: !isWell, isLink: true), .init(worst.rest, isLead: !isWell)]
+        if problems.count > 1 {
+            more = problems.count == 2 ? "One more thing needs a look." : "\(problems.count - 1) more things need a look."
+        } else {
+            more = noReading ?? worst.more
         }
-        return Overview(text: text, category: worst.category, link: worst.subject, level: worst.level)
+        if let more { pieces.append(.init(" " + more)) }
+        return Overview(pieces: pieces, category: worst.category, level: worst.level)
+    }
+
+    /// Where a reading comes from.
+    private static func source(of category: MetricCategory, hasBattery: Bool) -> String {
+        switch category {
+        case .cpu: return "the CPU"
+        case .gpu: return "the GPU"
+        case .memory: return "the memory"
+        case .thermal: return "the heat sensors"
+        case .fan: return "the fans"
+        case .network: return "the network"
+        case .disk: return "the disk"
+        case .power: return hasBattery ? "the battery" : "the power sensor"
+        }
     }
 
     /// Only what deserves attention: warm, busy or half full is normal.
     private static func problems(in category: MetricCategory, _ readings: Readings) -> [Problem] {
         var found: [Problem] = []
-        func add(_ level: StatusLevel, _ subject: String, _ rest: String, isAboutSpace: Bool = false) {
+        func add(_ level: StatusLevel, before: String = "", _ subject: String, _ rest: String, isAboutSpace: Bool = false) {
             guard level >= .warning else { return }
-            found.append(Problem(category: category, level: level, subject: subject, rest: rest, isAboutSpace: isAboutSpace))
+            found.append(Problem(category: category, level: level, before: before, subject: subject, rest: " \(rest).", isAboutSpace: isAboutSpace))
         }
         switch category {
         case .cpu:
@@ -131,11 +189,11 @@ public enum PanelSentences {
                 add(.critical, "The internet", "is not reachable")
             }
         case .disk:
-            for volume in readings.disk?.volumes ?? [] where volume.total > 0 {
+            for volume in readings.disk?.volumes ?? [] where volume.total > 0 && !volume.isHidden {
                 let level = StatusThresholds.disk(usedPercent: Double(volume.used) / Double(volume.total) * 100)
-                add(level, "Your \(volume.name)", level == .critical ? "is almost full" : "is nearly full", isAboutSpace: true)
+                add(level, before: "Your ", volume.name, level == .critical ? "is almost full" : "is nearly full", isAboutSpace: true)
             }
-            if readings.disk?.health?.needsAttention == true { add(.critical, "Your drive", "reports a problem") }
+            if readings.disk?.health?.needsAttention == true { add(.critical, before: "Your ", "drive", "reports a problem") }
         case .power:
             if let power = readings.power, power.hasBattery, power.state == .discharging, let charge = power.charge {
                 let level = StatusThresholds.battery(chargePercent: charge, isCharging: false)

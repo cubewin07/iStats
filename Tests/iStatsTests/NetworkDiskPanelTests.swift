@@ -485,10 +485,10 @@ final class NetworkDiskPanelTests: XCTestCase {
     }
 
     static func board(
-        network state: NetworkState = .board, disk: DiskSample = disk(), hasApps: Bool = true, seconds: Int = 310
+        network state: NetworkState = .board, disk: DiskSample = disk(), hasApps: Bool = true, seconds: Int = 310, seedAge: TimeInterval = 3_700
     ) -> InstrumentGalleryTelemetryDriver {
         let now = Date()
-        let driver = InstrumentGalleryTelemetryDriver(referenceDate: now.addingTimeInterval(-3_700), seedSampleCount: 3)
+        let driver = InstrumentGalleryTelemetryDriver(referenceDate: now.addingTimeInterval(-seedAge), seedSampleCount: 3)
         driver.preferences.byteUnitStandard = .si
         let coordinator = driver.coordinator
         // A panel asks for readings, and those must not be of this Mac.

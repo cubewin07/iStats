@@ -43,6 +43,8 @@ public final class PanelController: NSObject, ObservableObject {
 
     private var preferencesStore: PreferencesStore?
     private var transitionGeneration: UInt64 = 0
+    /// The part that grew into the panel on show, so that the way back ends in the same fan.
+    private var origin: (category: MetricCategory, part: PanelMove.Part, height: CGFloat)?
     internal var animateInTests: Bool = false
     /// Tests give the size of the other interface.
     internal var metrics = PanelMetrics.current
@@ -118,6 +120,7 @@ public final class PanelController: NSObject, ObservableObject {
         itemID: String?,
         relativeTo button: NSStatusBarButton?,
         anchorFrame: NSRect?,
+        growingFrom part: PanelMove.Part? = nil,
         content: () -> V
     ) {
         // B6: Never create a transient panel for a destination that already has a visible pinned HUD.
@@ -130,6 +133,7 @@ public final class PanelController: NSObject, ObservableObject {
         transitionGeneration &+= 1
         let wasVisible = transientPanel?.isVisible ?? false
         let isSwitching = wasVisible && (currentDestination != destination)
+        let previous = currentDestination
 
         let panel: MetricPanel
         if let existing = transientPanel {
@@ -169,7 +173,11 @@ public final class PanelController: NSObject, ObservableObject {
         }
 
         // Inject content into persistent host (A11)
-        if metrics.isSolid && isSwitching { panel.fadeContent() }
+        if metrics.isSolid, isSwitching {
+            // Also ends a move that is still going on, so that never more than one panel leaves.
+            panel.move.end()
+            if !(way(from: previous, to: destination, part: part, in: panel).map { movesPanels && panel.move.begin($0) } ?? false) { panel.fadeContent() }
+        }
         panel.setSwiftUIContent(builtView)
 
         if !wasVisible {
@@ -198,6 +206,22 @@ public final class PanelController: NSObject, ObservableObject {
         syncNetworkForegroundProbing()
 
         installDismissalMonitorsIfNeeded()
+    }
+
+    /// Only between Overview and a panel. All other changes are a fade.
+    private func way(from previous: PanelDestination?, to destination: PanelDestination, part: PanelMove.Part?, in panel: MetricPanel) -> PanelMove.Way? {
+        if previous == .overview {
+            origin = destination.category.flatMap { category in part.map { (category, $0, panel.frame.height) } }
+            return part.map { .into($0) }
+        }
+        guard destination == .overview, let category = previous?.category else { return nil }
+        if let origin, origin.category == category, origin.height == panel.frame.height { return .backTo(origin.part) }
+        return panel.overviewPart?(category, panel.frame.height).map { .backTo($0) }
+    }
+
+    /// With Reduce Motion and in Low Power Mode the change is plain.
+    private var movesPanels: Bool {
+        shouldAnimateTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 
     /// Ties the open panel to another status item without moving it. Resuming replaces the items.
@@ -302,6 +326,11 @@ public final class PanelController: NSObject, ObservableObject {
 
     /// Swaps the active open panel to a different destination (Overview or any category).
     public func swap(to destination: PanelDestination, from sourceDestination: PanelDestination? = nil) {
+        swap(to: destination, from: sourceDestination, growingFrom: nil)
+    }
+
+    /// - Parameter part: The part of Overview that was clicked, which grows into the panel.
+    func swap(to destination: PanelDestination, from sourceDestination: PanelDestination?, growingFrom part: PanelMove.Part?) {
         if let pinned = pinnedPanels[destination], pinned.isVisible {
             close()
             pinned.makeKeyAndOrderFront(nil)
@@ -310,7 +339,7 @@ public final class PanelController: NSObject, ObservableObject {
         }
 
         if case .category(let category) = destination, let target = statusButtonProvider?(category) {
-            show(destination: destination, itemID: target.itemID, relativeTo: target.button) {
+            presentTransient(destination: destination, itemID: target.itemID, relativeTo: target.button, anchorFrame: nil, growingFrom: part) {
                 self.makeView(for: destination)
             }
             if isTransientPanelOpen(for: destination) {
@@ -320,7 +349,7 @@ public final class PanelController: NSObject, ObservableObject {
         }
 
         if let button = currentButton {
-            show(destination: destination, itemID: nil, relativeTo: button) {
+            presentTransient(destination: destination, itemID: nil, relativeTo: button, anchorFrame: nil, growingFrom: part) {
                 self.makeView(for: destination)
             }
             return

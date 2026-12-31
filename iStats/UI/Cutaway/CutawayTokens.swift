@@ -402,3 +402,24 @@ extension Cutaway.Icon {
     static let sidebar = Cutaway.Icon(size: 17, lineWidth: 1.7)
     static let pill = Cutaway.Icon(size: 14, lineWidth: 2.8)
 }
+
+// MARK: - Overview panel (task 10.17)
+
+extension Cutaway.Typography {
+    /// The sentence below the opened Mac, and its first part.
+    static let overviewSentence = Style(14)
+    static let overviewLead = Style(14, .bold)
+    /// The larger numbers of "Who is using what".
+    static let overviewCellStrong = Style(11, .semibold, tabular: true)
+
+    static let ofOverview = [overviewSentence, overviewLead, overviewCellStrong]
+}
+
+extension Cutaway {
+    /// "Who is using what" (`matrix` in `part0.js`).
+    enum OverviewTable {
+        static let column: CGFloat = 46
+        static let gap: CGFloat = 3
+        static let row: CGFloat = 29
+    }
+}

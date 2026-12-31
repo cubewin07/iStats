@@ -66,8 +66,8 @@ struct OverviewReading: Equatable {
 
     enum Power: Equatable {
         case battery(BatteryReading)
-        /// A Mac without a battery: what all of it uses, and its lowest and highest use today.
-        case watts(PowerShares, today: ClosedRange<Double>?)
+        /// A Mac without a battery: what all of it uses, and its lowest and highest use of the day.
+        case watts(PowerShares, day: PowerDay?)
     }
 
     var cpu = Part<Load>.waiting
@@ -478,7 +478,7 @@ private struct Words {
         let x: CGFloat = places.hasBattery ? 17 : isShort ? 20 : pane.rect.height > 110 ? 26 : 24
         switch part {
         case .reading(.battery(let battery)): words.battery(battery, lamp, clock)
-        case .reading(.watts(let shares, let today)): words.watts(shares, today, x: x, lamp: lamp, radius: pane.radius, isFront: places.map.stand != nil)
+        case .reading(.watts(let shares, let day)): words.watts(shares, day, x: x, lamp: lamp, radius: pane.radius, isFront: places.map.stand != nil, clock)
         case .waiting, .off, .missing:
             words.add("name", name, Style.partName, x: x, y: isShort ? 7 : 13, height: 15, right: x)
             words.spoken = "\(name), " + (part == .off ? "turned off" : part == .missing ? "no reading" : "waiting for the first reading")
@@ -524,16 +524,25 @@ private struct Words {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
-    private mutating func watts(_ shares: PowerShares, _ today: ClosedRange<Double>?, x: CGFloat, lamp: CGFloat, radius: CGFloat, isFront: Bool) {
+    private mutating func watts(_ shares: PowerShares, _ day: PowerDay?, x: CGFloat, lamp: CGFloat, radius: CGFloat, isFront: Bool, _ clock: (Date) -> String) {
         let isTall = pane.height > 110, isShort = pane.height < 80
         let style = isTall ? Style.openedCharge : isShort ? Style.openedWattsLow : Style.openedWatts
         let top: CGFloat = isTall ? 14 : isShort ? 4 : 9, line = top + style.size * (0.5 + Self.baseline)
         let total = BatteryReading.watts(shares.totalWatts), end = x + style.width(of: total) + 10
         add("number", total, style, x: x, y: top, height: style.size)
         add("name", "Power", Style.partName, x: end, baseline: line)
-        if let today {
+        if let day {
             func round(_ watts: Double) -> String { String(Int(watts.rounded())) }
-            add("today", "\(round(today.lowerBound)) to \(round(today.upperBound)) W today", Style.smallNumber, x: end + 44, baseline: line, right: max(x, 11 + lamp), .trailing)
+            let range = "\(round(day.range.lowerBound)) to \(round(day.range.upperBound)) W", right = max(x, 11 + lamp)
+            let text = "\(range) \(day.words(clock: clock))", name = end + Style.partName.width(of: "Power") + 6
+            // Without room for the time, the range would claim to be that of the whole day.
+            if Style.smallNumber.width(of: text) <= pane.width - name - right {
+                add("today", text, Style.smallNumber, x: name, baseline: line, right: right, .trailing)
+            } else if isTall {
+                // The time gets a line of its own beside the large number.
+                add("range", range, Style.smallNumber, x: name, baseline: line - 15, right: right, .trailing)
+                add("today", day.words(clock: clock), Style.smallNumber, x: name, baseline: line, right: right, .trailing)
+            }
         }
 
         let parts = [(PowerShares.Segment.Kind.cpu, "CPU", shares.cpuWatts), (.gpu, "GPU", shares.gpuWatts), (.rest, isFront ? "Screen and the rest" : "The rest", shares.restWatts)]
@@ -566,6 +575,7 @@ private struct Words {
             left += widths[index] + 3
         }
         drawing = .watts(bars)
-        spoken = (["Power, \(total)"] + parts.map { "\($0.name) \($0.text)" }).joined(separator: ", ")
+        let range = day.map { ["\(Int($0.range.lowerBound.rounded())) to \(Int($0.range.upperBound.rounded())) W \($0.words(clock: clock))"] } ?? []
+        spoken = (["Power, \(total)"] + range + parts.map { "\($0.name) \($0.text)" }).joined(separator: ", ")
     }
 }

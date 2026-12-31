@@ -65,6 +65,10 @@ public final class MetricPanel: NSPanel {
     var closeOverlay: (() -> Void)?
     /// The panel's main reading as text, for ⌘C while the pointer is over nothing to copy.
     var readingToCopy: (() -> String?)?
+    /// Where a category lies in the opened Mac of Overview, at a height of the panel. Nil in the old interface.
+    var overviewPart: ((MetricCategory, CGFloat) -> PanelMove.Part?)?
+    /// The growing move between Overview and the other panels.
+    private(set) lazy var move = PanelMove(content: hostingView)
 
     public convenience init(contentRect: NSRect? = nil) {
         self.init(contentRect: contentRect, metrics: .current)
@@ -224,6 +228,7 @@ public final class MetricPanel: NSPanel {
     /// Tears down hosted SwiftUI content so timelines stop and `onDisappear` fires cleanly.
     public func clearContent() {
         hostingView.layer?.removeAnimation(forKey: "openTransform")
+        move.end()
         hostingView.rootView = AnyView(EmptyView())
         targetHeight = nil
     }
