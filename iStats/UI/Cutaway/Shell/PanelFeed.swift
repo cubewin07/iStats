@@ -22,8 +22,22 @@ enum PanelStrip: Equatable {
         let isProblem: Bool
     }
 
+    /// The drive that the disk alert watches.
+    struct Drive: Equatable {
+        let name: String
+        let path: String
+        let usedPercent: Int
+
+        init?(_ sample: DiskSample?, target: String?) {
+            guard let volume = sample.flatMap({ AlertMessageBuilder.volume(in: $0, target: target) }), volume.total > 0 else { return nil }
+            name = volume.name
+            path = volume.mountPoint
+            usedPercent = Int((Double(volume.used) / Double(volume.total) * 100).rounded())
+        }
+    }
+
     /// Nil when there is nothing to say.
-    static func resolve(isPaused: Bool, pausedText: String, alerts: [AlertRecord], destination: PanelDestination, now: Date, isChargerTooWeak: Bool = false) -> PanelStrip? {
+    static func resolve(isPaused: Bool, pausedText: String, alerts: [AlertRecord], destination: PanelDestination, now: Date, isChargerTooWeak: Bool = false, drive: Drive? = nil) -> PanelStrip? {
         if isPaused { return .paused(pausedText) }
         let shown = destination.category.map { category in alerts.filter { $0.kind.category == category } } ?? alerts
         guard let first = shown.first else {
@@ -31,6 +45,10 @@ enum PanelStrip: Equatable {
         }
         let isProblem = !first.kind.severity.isQuiet
         guard destination == .overview else {
+            if first.kind == .disk, let drive {
+                return .alert(Alert(
+                    text: "\(drive.name) is \(drive.usedPercent)% full", kinds: [first.kind], action: .open(.showInFinder(drive.path)), isProblem: isProblem))
+            }
             return .alert(Alert(
                 text: first.statusText(now: now), kinds: [first.kind],
                 action: .open(PanelQuickAction.ribbon(for: first.kind.category)), isProblem: isProblem))
@@ -166,7 +184,8 @@ final class PanelFeed: ObservableObject {
 
         let strip = PanelStrip.resolve(
             isPaused: isPaused, pausedText: pausedText(coordinator), alerts: coordinator.alertLog.visible, destination: destination, now: Date(),
-            isChargerTooWeak: coordinator.chargerVerdict.verdict == .tooWeak)
+            isChargerTooWeak: coordinator.chargerVerdict.verdict == .tooWeak,
+            drive: PanelStrip.Drive(coordinator.latestDisk?.value, target: preferences.alertRule(for: .disk).target))
         return PanelFrameState(
             name: name, moment: moment, empty: empty, strip: strip, isPaused: isPaused, hasBattery: hasBattery,
             hasFans: coordinator.latestFan.map { !$0.value.fans.isEmpty } ?? true, isLowPower: coordinator.isLowPowerModeActive,

@@ -55,6 +55,8 @@ public struct RawNetworkConnectivity: Sendable, Equatable {
     public let isPathSatisfied: Bool?
     public let isConstrained: Bool
     public let probeSnapshot: NetworkProbeSnapshot?
+    /// Only looked up without a network. Nil otherwise, and on a Mac without Wi-Fi.
+    public let isWiFiOff: Bool?
 
     public init(
         primaryInterface: String? = nil,
@@ -64,7 +66,8 @@ public struct RawNetworkConnectivity: Sendable, Equatable {
         wifiTelemetry: WiFiLinkTelemetry? = nil,
         isPathSatisfied: Bool? = nil,
         isConstrained: Bool = false,
-        probeSnapshot: NetworkProbeSnapshot? = nil
+        probeSnapshot: NetworkProbeSnapshot? = nil,
+        isWiFiOff: Bool? = nil
     ) {
         self.primaryInterface = primaryInterface
         self.routerIPv4 = routerIPv4
@@ -74,6 +77,7 @@ public struct RawNetworkConnectivity: Sendable, Equatable {
         self.isPathSatisfied = isPathSatisfied
         self.isConstrained = isConstrained
         self.probeSnapshot = probeSnapshot
+        self.isWiFiOff = isWiFiOff
     }
 }
 
@@ -287,11 +291,13 @@ public struct HostNetworkInfoProvider: NetworkInfoProvider {
         }
 
         // Invalidate Wi-Fi telemetry cache immediately if path became unsatisfied or primary interface disappeared.
-        let wifiTelemetry: WiFiLinkTelemetry?
+        let wifiTelemetry: WiFiLinkTelemetry?, isWiFiOff: Bool?
         if monitorSnapshot.isPathSatisfied == false {
             Self.invalidateWiFiCache()
             wifiTelemetry = nil
+            isWiFiOff = Self.queryIsWiFiOffThrottled()
         } else {
+            isWiFiOff = nil
             wifiTelemetry = Self.queryWiFiTelemetryThrottled(primaryInterface: primaryInterface)
         }
 
@@ -303,7 +309,8 @@ public struct HostNetworkInfoProvider: NetworkInfoProvider {
             wifiTelemetry: wifiTelemetry,
             isPathSatisfied: monitorSnapshot.isPathSatisfied,
             isConstrained: monitorSnapshot.isConstrained,
-            probeSnapshot: monitorSnapshot.probe
+            probeSnapshot: monitorSnapshot.probe,
+            isWiFiOff: isWiFiOff
         )
     }
 
@@ -353,6 +360,18 @@ public struct HostNetworkInfoProvider: NetworkInfoProvider {
         lastWiFiPrimaryInterface = primaryInterface
         lastWiFiQuery = now
         return telemetry
+    }
+
+    nonisolated(unsafe) private static var wifiSwitch: (isOff: Bool?, readAt: Date)?
+
+    /// Whether somebody turned Wi-Fi off, which explains a missing network. Every three seconds at most.
+    private static func queryIsWiFiOffThrottled() -> Bool? {
+        wifiCacheLock.lock()
+        defer { wifiCacheLock.unlock() }
+        if let known = wifiSwitch, abs(known.readAt.timeIntervalSinceNow) < 3 { return known.isOff }
+        let isOff = CWWiFiClient.shared().interface().map { !$0.powerOn() }
+        wifiSwitch = (isOff, Date())
+        return isOff
     }
 
     private static func queryWiFiTelemetryDirect() -> WiFiLinkTelemetry? {
@@ -595,7 +614,8 @@ public final class NetworkSampler: Sampler, @unchecked Sendable {
                     totalBytesIn: currentSessionIn,
                     totalBytesOut: currentSessionOut,
                     ipv4Address: ip,
-                    type: NetworkConnectionType.infer(from: name)
+                    type: NetworkConnectionType.infer(from: name),
+                    isConnected: counter.isUp && counter.isRunning
                 )
             )
         }
@@ -628,7 +648,9 @@ public final class NetworkSampler: Sampler, @unchecked Sendable {
             gatewayIPv4: connectivity.routerIPv4,
             primaryDNS: connectivity.primaryDNS,
             wifiDetails: connectivity.wifiTelemetry,
-            connectionHealth: connectionHealth
+            connectionHealth: connectionHealth,
+            probe: connectivity.probeSnapshot,
+            isWiFiOff: connectivity.isWiFiOff
         )
         return (sample: sample, newPrevious: newPrevious, newSessionTotals: newSessionTotals)
     }

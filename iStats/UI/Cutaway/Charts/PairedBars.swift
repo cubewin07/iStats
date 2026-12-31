@@ -6,9 +6,15 @@ struct PairedBars: View {
     struct Row: Identifiable {
         let id: String
         let name: String
-        var icon: CGImage?
+        /// Nil in a chart without real apps, which keeps the place of the icon.
+        var app: App?
         let first: Double
         let second: Double
+    }
+
+    struct App {
+        let path: String?
+        let isSystem: Bool
     }
 
     /// "Read" and "Write".
@@ -31,9 +37,14 @@ struct PairedBars: View {
         let most = rows.flatMap { [$0.first, $0.second] }.filter(\.isFinite).max() ?? 0
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                ChartRow(id: row.id, select: select) {
+                // A row without an identifier is several together, and has no card.
+                ChartRow(id: row.id, select: row.id.isEmpty ? nil : select) {
                     HStack(spacing: 9) {
-                        ChartIcon(image: row.icon, size: 22, destination: destination)
+                        if let app = row.app {
+                            AppIcon(path: app.path, isSystem: app.isSystem, side: 22).saturation(isPaused ? CutawayPalette.pausedCardSaturation : 1)
+                        } else {
+                            ChartIcon(image: nil, size: 22, destination: destination)
+                        }
                         Text(row.name).cutaway(Cutaway.Typography.bodyMedium).foregroundStyle(Cutaway.colors(for: destination).text)
                             .lineLimit(1).frame(width: 82, alignment: .leading)
                         VStack(alignment: .leading, spacing: 1) {
@@ -47,8 +58,8 @@ struct PairedBars: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     "\(row.name), \(names.first.lowercased()) \(spoken(row.first)), \(names.second.lowercased()) \(spoken(row.second))")
-                .accessibilityAddTraits(select == nil ? [] : .isButton)
-                .accessibilityAction { select?(row.id) }
+                .accessibilityAddTraits(select == nil || row.id.isEmpty ? [] : .isButton)
+                .accessibilityAction { if !row.id.isEmpty { select?(row.id) } }
             }
         }
     }

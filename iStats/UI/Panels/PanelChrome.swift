@@ -43,6 +43,8 @@ public enum PanelChromeActions {
             if let url = URL(string: urlString) {
                 NSWorkspace.shared.open(url)
             }
+        case .finder(let path):
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         }
     }
 

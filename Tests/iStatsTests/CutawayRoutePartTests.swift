@@ -25,7 +25,7 @@ final class CutawayRoutePartTests: XCTestCase {
 
     func testTheRouteFollowsTheConnection() {
         func route(_ health: NetworkConnectionHealth?, isWiFiOff: Bool? = nil) -> NetworkReading.Route {
-            NetworkReading(sample: Sample(value: NetworkSample(connectionHealth: health), timestamp: BoardMoment.now), history: [], isWiFiOff: isWiFiOff).route
+            NetworkReading(sample: Sample(value: NetworkSample(connectionHealth: health, isWiFiOff: isWiFiOff), timestamp: BoardMoment.now), history: []).route
         }
         XCTAssertEqual(route(NetworkConnectionHealth(status: .connected, reason: "", isPathSatisfied: true, latencyMs: 14)), .online(delayMs: 14))
         XCTAssertEqual(route(NetworkConnectionHealth(status: .disconnected, reason: "", isPathSatisfied: true)), .noInternet)

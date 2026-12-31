@@ -1,12 +1,14 @@
 import SwiftUI
 import iStatsCore
 
-/// A card in the area below the tabs. Charts and app lists fill it in 10.10 and 10.11.
+/// A card in the area below the tabs. Without a title it is only its content.
 struct PanelCard<Content: View>: View {
     let destination: PanelDestination
-    let title: String
+    var title: String?
     var term: MetricTerm?
     var note: String?
+    /// In place of the note, such as a legend.
+    var trailing: AnyView?
     @ViewBuilder let content: Content
 
     @Environment(\.colorSchemeContrast) private var contrast
@@ -14,17 +16,21 @@ struct PanelCard<Content: View>: View {
     var body: some View {
         let colors = Cutaway.colors(for: destination)
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Text(title).cutaway(Cutaway.Typography.cardTitle).foregroundStyle(colors.text).accessibilityAddTraits(.isHeader)
-                if let term { ExplainButton(term: term, color: colors.text) }
-                Spacer(minLength: 8)
-                if let note {
-                    Text(note).cutaway(Cutaway.Typography.small)
-                        .foregroundStyle(contrast == .increased ? colors.text : colors.secondTextOnCard)
+            if let title {
+                HStack(spacing: 4) {
+                    Text(title).cutaway(Cutaway.Typography.cardTitle).foregroundStyle(colors.text).accessibilityAddTraits(.isHeader)
+                    if let term { ExplainButton(term: term, color: colors.text) }
+                    Spacer(minLength: 8)
+                    if let trailing {
+                        trailing
+                    } else if let note {
+                        Text(note).cutaway(Cutaway.Typography.small)
+                            .foregroundStyle(contrast == .increased ? colors.text : colors.secondTextOnCard)
+                    }
                 }
+                .lineLimit(1)
+                .frame(minHeight: 22)
             }
-            .lineLimit(1)
-            .frame(minHeight: 22)
             content
         }
         .padding(12)
@@ -151,6 +157,10 @@ struct WaitingCard: View {
         case (.category(.power), .health): ("Health", .maxCapacity)
         case (.category(.thermal), .overview): (TemperatureNow.title, .thermalState)
         case (.category(.fan), .overview): (FansNow.title, nil)
+        case (.category(.network), .overview): (NetworkNow.title, .latency)
+        case (.category(.network), .detail): (NetworkConnectionCards.title, nil)
+        case (.category(.disk), .overview): (DiskNow.title(.si), nil)
+        case (.category(.disk), .health): (DriveHealthCards.title, .ssdWear)
         case (.category(.fan), .detail): (FanDetails.title, .fanRpmRange)
         default: nil
         }

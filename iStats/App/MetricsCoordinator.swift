@@ -87,6 +87,10 @@ public final class MetricsCoordinator: ObservableObject {
     /// The highest download speed since iStats started, for `ConnectionFitness` (in-memory only; ADR 0006).
     /// Not published: it changes only together with `latestNetwork`.
     public private(set) var fastestDownload = FastestDownload()
+    /// The answers of the internet in the last minutes (in-memory only; ADR 0006). Not published, as above.
+    public private(set) var responses = ResponseLog()
+    /// Since when the totals of the network readings count: the time of the first one. Not published, as above.
+    public private(set) var networkTotalsSince: Date?
 
     /// Which Mac this is. Read once at launch; nil until then.
     /// Not published: it is there long before a panel opens, and closed panels publish nothing extra.
@@ -532,6 +536,8 @@ public final class MetricsCoordinator: ObservableObject {
             let network = store.latestNetwork()
             if let network, network.availability.isAvailable {
                 fastestDownload.record(network.value, at: network.timestamp)
+                responses.record(network.value)
+                if networkTotalsSince == nil { networkTotalsSince = network.timestamp }
             }
             self.latestNetwork = network
         case .disk:

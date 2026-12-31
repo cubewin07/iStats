@@ -395,6 +395,11 @@ extension CutawayPalette {
     /// Amber (`AM`), for a charger that is too weak and a link that is broken.
     public static func attention(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFFB35C : 0xB4560A) }
 
+    // MARK: Volumes of the Disk panel (`part3.js`)
+
+    /// The bar of a drive that is nearly full.
+    public static func nearlyFullBar(dark: Bool) -> RGBColor { RGBColor(rgb: dark ? 0xFF9A5C : 0xD8621C) }
+
     // MARK: Network (`part3.js`)
 
     /// The word "Down" (accent in dark mode) and "Up" (`UPT`).

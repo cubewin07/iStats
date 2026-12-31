@@ -155,30 +155,30 @@ struct NetworkReading: Equatable {
 
 extension NetworkReading {
     /// - Parameters:
-    ///   - interface: The connection chosen in Settings. Left out, all of them together.
-    ///   - isWiFiOff: Nil if nobody knows. The network readings do not say it yet.
+    ///   - history: Downloads and uploads of the last five minutes, oldest first.
+    ///   - interface: The connection chosen in Settings. Left out, or no longer there, all of them together.
     init(
-        sample: Sample<NetworkSample>, history: [Sample<NetworkSample>], interface: String? = nil, isWiFiOff: Bool? = nil,
+        sample: Sample<NetworkSample>, history: [DualChartPoint], interface: String? = nil,
         interval: TimeInterval = 1, unit: Units.NetworkUnit = .bytesPerSecond, standard: Units.ByteUnitStandard = .si
     ) {
-        let end = sample.timestamp
-        let all = history.filter { $0.timestamp < end && end.timeIntervalSince($0.timestamp) <= Self.seconds + 10 } + [sample]
-        func series(_ total: KeyPath<NetworkSample, Double>, _ one: KeyPath<InterfaceThroughput, Double>) -> [ChartPoint] {
-            all.compactMap { entry in
-                let value = interface.map { name in entry.value.interfaces.first { $0.interfaceName == name }?[keyPath: one] } ?? entry.value[keyPath: total]
-                return value.flatMap { $0.isFinite && $0 >= 0 ? ChartPoint(timestamp: entry.timestamp.timeIntervalSince1970, value: $0) : nil }
-            }
+        let end = sample.timestamp, time = end.timeIntervalSince1970
+        let chosen = sample.value.chosen(interface), before = history.filter { $0.timestamp < time }
+        // The number at the top is the reading itself, not what was stored of it.
+        func series(_ past: KeyPath<DualChartPoint, Double>, _ now: Double) -> [ChartPoint] {
+            (before.map { ChartPoint(timestamp: $0.timestamp, value: $0[keyPath: past]) } + [ChartPoint(timestamp: time, value: now)])
+                .filter { $0.value.isFinite && $0.value >= 0 }
         }
         let health = NetworkConnectionEvaluator.fallbackHealth(for: sample.value)
         let route: Route
-        if !health.isPathSatisfied { route = isWiFiOff == true ? .wifiOff : .notConnected }
+        if !health.isPathSatisfied { route = sample.value.isWiFiOff == true ? .wifiOff : .notConnected }
         else if health.isProbing { route = .checking }
         else if health.status == .disconnected { route = .noInternet }
         else { route = .online(delayMs: health.latencyMs) }
-        let kind = sample.value.primaryType ?? (sample.value.wifiDetails != nil ? .wifi : .other)
+        let kind = chosen?.type ?? sample.value.primaryType ?? (sample.value.wifiDetails != nil ? .wifi : .other)
         let signal = kind == .wifi ? sample.value.wifiDetails?.signalPercent.map { " \($0)%" } ?? "" : ""
         self.init(
-            now: end, down: series(\.totalBytesInPerSec, \.bytesInPerSec), up: series(\.totalBytesOutPerSec, \.bytesOutPerSec),
+            now: end, down: series(\.primary, chosen?.bytesInPerSec ?? sample.value.totalBytesInPerSec),
+            up: series(\.secondary, chosen?.bytesOutPerSec ?? sample.value.totalBytesOutPerSec),
             longestGap: SmoothCurve.longestGap(interval: interval), route: route, link: kind.displayName + signal,
             networkName: kind == .wifi ? sample.value.wifiDetails?.ssid : nil, unit: unit, standard: standard)
     }
@@ -204,11 +204,13 @@ extension NetworkReading {
         return (String(format: isLarge && parts.value < 99.95 ? "%.1f" : "%.0f", parts.value), parts.unit)
     }
 
-    func read(_ points: [ChartPoint], at scrub: ScrubModel) -> ChartPoint? {
-        guard let moment = scrub.moment, moment < now.timeIntervalSince1970 else {
+    /// The stored reading at a moment, or the current one.
+    func read(_ points: [ChartPoint], at moment: TimeInterval?) -> ChartPoint? {
+        guard let moment, moment < now.timeIntervalSince1970 else {
             return points.last.flatMap { $0.timestamp == now.timeIntervalSince1970 ? $0 : nil }
         }
-        return scrub.reading(in: points, longestGap: longestGap)
+        return HistorySeries.near(moment, in: points).filter { abs($0.timestamp - moment) <= longestGap / 2 }
+            .min { abs($0.timestamp - moment) < abs($1.timestamp - moment) }
     }
 }
 
@@ -386,8 +388,8 @@ struct NetworkPicture: View {
     /// Nil until the first reading.
     let reading: NetworkReading?
     var stage = PictureStage.full(NetworkArt.destination)
-    /// The moment pointed at, which the whole panel shows.
-    @Binding var scrub: ScrubModel
+    /// The moment pointed at. Not watched: only AppKit numbers and the line of the chart follow it.
+    let pointer: ChartScrub
     var cache: PictureCache = .shared
 
     static let chart = "traffic"
@@ -402,6 +404,7 @@ struct NetworkPicture: View {
                         .place(CGRect(x: 22, y: 52, width: 207, height: 64)).accessibilitySortPriority(9)
                     speed("Up", .up, reading.up, reading, Self.color(CutawayPalette.uploadText))
                         .place(CGRect(x: 241, y: 52, width: 173, height: 64)).accessibilitySortPriority(8)
+                    numbers(reading, layout)
                 } else {
                     // Says why there is nothing to see, on every tab.
                     PictureHeadline(stage: stage, number: nil, unit: "MB/s", sentence: nil, spokenValue: nil).accessibilitySortPriority(9)
@@ -425,26 +428,41 @@ struct NetworkPicture: View {
 
     // MARK: Speeds
 
+    /// The number at the top of one direction. The numbers themselves follow the pointer in `numbers`.
     private func speed(_ name: String, _ icon: PartIcon, _ points: [ChartPoint], _ reading: NetworkReading, _ color: Color) -> some View {
-        let value = reading.read(points, at: scrub).map { reading.rate($0.value) }
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                icon.view(size: 15, lineWidth: 2.2)
-                Text(name).cutaway(Cutaway.Typography.bodyStrong)
-            }
-            .foregroundStyle(color)
-            .frame(height: 16)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value?.number ?? "—").cutaway(Cutaway.Typography.trafficNumber)
-                    .foregroundStyle(stage.moment == .paused ? colors.secondTextOnLight : colors.text)
-                Text(value?.unit ?? "").cutaway(Cutaway.Typography.trafficUnit).foregroundStyle(colors.secondTextOnLight)
-            }
-            .fixedSize()
-            .frame(height: 48)
-            .padding(.leading, -2)
+        let value = reading.read(points, at: nil).map { reading.rate($0.value) }
+        return HStack(spacing: 4) {
+            icon.view(size: 15, lineWidth: 2.2)
+            Text(name).cutaway(Cutaway.Typography.bodyStrong)
         }
+        .foregroundStyle(color)
+        .frame(height: 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(value.map { "\($0.number) \($0.unit)" } ?? "no reading")\(stage.moment == .paused ? ", paused" : "")")
+    }
+
+    /// Both speeds, and the time they belong to.
+    private func numbers(_ reading: NetworkReading, _ layout: NetworkLayout) -> some View {
+        let isPaused = stage.moment == .paused, showsTime = stage.showsDrawing
+        return PointedText(destination: NetworkArt.destination, items: { moment in
+            var items = [(reading.down, 20.0), (reading.up, 239)].flatMap { points, x -> [PointedText.Item] in
+                let rate = reading.read(points, at: moment).map { reading.rate($0.value) }, number = rate?.number ?? "—"
+                let style = Cutaway.Typography.trafficNumber, place = CGRect(x: x, y: 68, width: 170, height: 48)
+                return [
+                    .init(text: number, style: style, isQuiet: isPaused, place: place),
+                    .init(text: rate?.unit ?? "", style: Cutaway.Typography.trafficUnit, isQuiet: true,
+                          place: place.offsetBy(dx: PointedText.width(number, style) + 4, dy: 0), baseline: PointedText.baseline(of: style, in: place)),
+                ]
+            }
+            if showsTime {
+                let ago = moment.map { Self.age(reading.now.timeIntervalSince1970 - $0) }
+                items.append(.init(text: ago ?? (isPaused ? "paused" : "now"), style: Cutaway.Typography.smallStrong, place: layout.times, side: .right))
+            }
+            return items
+        }, scrub: pointer)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     // MARK: Traffic
@@ -452,46 +470,41 @@ struct NetworkPicture: View {
     @ViewBuilder
     private func traffic(_ reading: NetworkReading, _ shown: Traffic.Shown) -> some View {
         let area = shown.layout.chart
-        let moment = scrub.moment.flatMap { $0 >= reading.start.timeIntervalSince1970 && $0 < reading.now.timeIntervalSince1970 ? $0 : nil }
         quiet(reading.label(shown), Cutaway.Typography.smallest, weight: .regular)
             .place(CGRect(x: 20, y: shown.top - 15, width: 120, height: 14), alignment: .leading)
             .accessibilityHidden(true)
-        if let moment {
-            let x = (moment - reading.start.timeIntervalSince1970) / NetworkReading.seconds
-            Rectangle().fill(colors.text).place(CGRect(x: x * area.width - 0.75, y: area.minY, width: 1.5, height: area.height))
-            if let y = shown.down.height(at: x) {
-                ScrubDot(color: colors.accent, edge: colors.solidCard, radius: 4.5).position(x: x * area.width, y: shown.y(down: y))
-            }
-            if let y = shown.up.height(at: x) {
-                ScrubDot(color: Self.color(CutawayPalette.uploadLine), edge: colors.solidCard, radius: 4.5).position(x: x * area.width, y: shown.y(up: y))
-            }
-        }
-        HStack(spacing: 0) {
-            quiet("5 min ago", Cutaway.Typography.small)
-            Spacer()
-            Text(moment.map { Self.age(reading.now.timeIntervalSince1970 - $0) } ?? (stage.moment == .paused ? "paused" : "now"))
-                .cutaway(Cutaway.Typography.smallStrong).foregroundStyle(colors.text)
-        }
-        .place(shown.layout.times, alignment: .center)
-        .accessibilityHidden(true)
-        Color.clear.contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point):
-                    let moment = reading.start.timeIntervalSince1970 + point.x / area.width * NetworkReading.seconds
-                    scrub.point(at: moment, on: Self.chart, points: reading.down, longestGap: reading.longestGap)
-                case .ended: scrub.leave(Self.chart)
-                }
-            }
+        quiet("5 min ago", Cutaway.Typography.small)
+            .place(shown.layout.times, alignment: .leading)
+            .accessibilityHidden(true)
+        ChartPointerSurface(target: Self.target(reading, shown, pointer))
             .place(area)
-            .accessibilityElement()
-            .accessibilityLabel("Traffic over the last 5 minutes. Downloads reached \(most(reading.down, reading)), uploads \(most(reading.up, reading))")
             .accessibilitySortPriority(7)
     }
 
-    private func most(_ points: [ChartPoint], _ reading: NetworkReading) -> String {
-        let rate = reading.rate(points.map(\.value).max() ?? 0)
-        return "\(rate.number) \(rate.unit)"
+    static func target(_ reading: NetworkReading, _ shown: Traffic.Shown, _ pointer: ChartScrub) -> ChartPointerView.Target {
+        let area = shown.layout.chart, start = reading.start.timeIntervalSince1970, end = reading.now.timeIntervalSince1970
+        func rate(_ points: [ChartPoint], _ moment: TimeInterval?) -> String {
+            reading.read(points, at: moment).map { reading.rate($0.value) }.map { "\($0.number) \($0.unit)" } ?? "no reading"
+        }
+        func most(_ points: [ChartPoint]) -> String {
+            let rate = reading.rate(points.map(\.value).max() ?? 0)
+            return "\(rate.number) \(rate.unit)"
+        }
+        return .init(
+            chart: chart, plot: ChartPlot(start: start, end: end, maximum: 1, rect: CGRect(origin: .zero, size: area.size)),
+            points: reading.down.filter { $0.timestamp >= start }, longestGap: reading.longestGap, scrub: pointer, destination: NetworkArt.destination,
+            lineStrength: 1, lineWidth: 1.5,
+            dots: { moment in
+                let x = (moment - start) / NetworkReading.seconds
+                return [
+                    shown.down.height(at: x).map { ChartPointer.Dot(y: shown.y(down: $0) - area.minY, ink: .accent) },
+                    shown.up.height(at: x).map { ChartPointer.Dot(y: shown.y(up: $0) - area.minY, ink: .upload) },
+                ].compactMap { $0 }
+            },
+            summary: "Traffic over the last 5 minutes. Downloads reached \(most(reading.down)), uploads \(most(reading.up))",
+            spoken: { moment in
+                "\(moment.map { age(end - $0) } ?? "now"), down \(rate(reading.down, moment)), up \(rate(reading.up, moment))"
+            })
     }
 
     static func age(_ seconds: Double) -> String {
@@ -613,7 +626,7 @@ extension GalleryPart {
         let art = NetworkArt(stage: stage), shown = Traffic.Shown(reading, stage: stage), way = RouteWay.Shown(reading, stage: stage)
         return GalleryCase(
             name: name, board: "A-Network",
-            picture: { AnyView(NetworkPicture(reading: reading, stage: stage, scrub: .constant(ScrubModel()), cache: $0).onPanelLight(stage, cache: $0)) },
+            picture: { AnyView(NetworkPicture(reading: reading, stage: stage, pointer: ChartScrub(), cache: $0).onPanelLight(stage, cache: $0)) },
             ground: {
                 art.drawBack($0)
                 Traffic.draw(shown, with: $0)

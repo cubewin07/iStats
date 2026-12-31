@@ -21,6 +21,8 @@ enum ChartInk: Hashable {
     /// A stretch that needs attention, such as tight memory.
     case warning
     case slowAnswer
+    /// A drive that is nearly full.
+    case nearlyFull
     /// The second line of a chart with two that belong together.
     case second
 
@@ -36,6 +38,7 @@ enum ChartInk: Hashable {
         case .upload: color = CutawayPalette.uploadLine(dark: dark)
         case .warning: color = CutawayPalette.chartWarning(dark: dark)
         case .slowAnswer: color = CutawayPalette.slowAnswer(dark: dark)
+        case .nearlyFull: color = CutawayPalette.nearlyFullBar(dark: dark)
         case .second: color = skin.appTones[1]
         }
         return isPaused ? color.saturated(by: CutawayPalette.pausedCardSaturation) : color
@@ -265,6 +268,7 @@ final class ChartPointerView: NSView {
         var isPaused = false
         var isDark = false
         var lineStrength = 0.5
+        var lineWidth: CGFloat = 1
         var dots: (TimeInterval) -> [ChartPointer.Dot] = { _ in [] }
         var summary = ""
         var spoken: (TimeInterval?) -> String = { _ in "" }
@@ -336,7 +340,7 @@ final class ChartPointerView: NSView {
         if line.superlayer == nil { layer.insertSublayer(line, at: 0) }
         func color(_ ink: ChartInk, isPaused: Bool = false) -> CGColor { ink.color(for: target.destination, dark: target.isDark, isPaused: isPaused).cgColor }
         let x = target.plot.x(moment)
-        line.frame = CGRect(x: x - 0.5, y: 0, width: 1, height: bounds.height)
+        line.frame = CGRect(x: x - target.lineWidth / 2, y: 0, width: target.lineWidth, height: bounds.height)
         line.backgroundColor = color(.text).copy(alpha: target.lineStrength)
         for (dot, value) in zip(dots, shown) {
             // As `ScrubDot`: the edge lies half outside.
