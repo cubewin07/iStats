@@ -8,14 +8,17 @@ public struct MinuteSeries: Sendable, Equatable {
     public static let bucketSeconds: TimeInterval = 60
     public static let capacity = 24 * 60
 
-    private var closed = RingBuffer<BucketPoint>(capacity: MinuteSeries.capacity)
+    private var closed: RingBuffer<BucketPoint>
     private var openIndex: Int?
     private var openMin = 0.0
     private var openMax = 0.0
     private var openSum = 0.0
     private var openCount = 0
 
-    public init() {}
+    /// - Parameter minutes: How many to keep. A day, unless less is ever shown.
+    public init(minutes: Int = MinuteSeries.capacity) {
+        closed = RingBuffer(capacity: minutes)
+    }
 
     /// Adds a sample. Samples older than the open minute are ignored.
     public mutating func add(timestamp: TimeInterval, value: Double) {
@@ -73,6 +76,6 @@ public struct MinuteSeries: Sendable, Equatable {
     }
 
     public mutating func clear() {
-        self = MinuteSeries()
+        self = MinuteSeries(minutes: closed.capacity)
     }
 }

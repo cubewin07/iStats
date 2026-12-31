@@ -174,7 +174,7 @@ public enum PanelSentences {
     }
 
     /// For how many minutes up to now the app has been busier than usual. Nil if it is not, or if nobody can tell.
-    static func busyMinutes(_ points: [AppHistory.Point], at date: Date) -> Int? {
+    public static func busyMinutes(_ points: [AppHistory.Point], at date: Date) -> Int? {
         guard points.count >= usualMinutes, let last = points.last,
               date.timeIntervalSince1970 - last.timestamp <= MemoryGrowth.longestSilence else { return nil }
         // The middle value, because a long burst of work would lift an average.

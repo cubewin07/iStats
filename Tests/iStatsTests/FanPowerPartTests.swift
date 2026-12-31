@@ -152,7 +152,7 @@ final class FanPowerPartTests: XCTestCase {
     }
 
     func testTheRangeOfTheDay() {
-        XCTAssertEqual(PowerReading.board().details(hasTotal: true), ["Between 6 and 41 W today."])
+        XCTAssertEqual(PowerReading.board().details(hasTotal: true), ["Between 6 and 41 W today.", "6 to 41 W today."])
         XCTAssertEqual(PowerReading.board(day: 12.2...12.4).details(hasTotal: true), ["About 12 W today."])
         XCTAssertEqual(PowerReading.board(day: nil).details(hasTotal: true), [])
     }
@@ -185,7 +185,8 @@ final class FanPowerPartTests: XCTestCase {
         XCTAssertEqual(power.prefix(4), [
             "Power, 12.6 watts. What your Mac is using.. Between 6 and 41 W today.", "CPU, 7.1 watts", "GPU, no reading, counted in the rest", "The rest, 5.5 watts",
         ])
-        XCTAssertTrue(power.last?.hasPrefix("Power over the last hour, from ") ?? false, "\(power)")
+        XCTAssertTrue(power.dropLast().last?.hasPrefix("Power over the last hour, from ") ?? false, "\(power)")
+        XCTAssertEqual(power.last, "now 12.6 watts")
     }
 
     // MARK: - On request

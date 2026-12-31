@@ -835,3 +835,18 @@ extension CutawayPalette {
         dark ? light(for: destination, dark: false).accent.mixed(with: RGBColor(rgb: 0x0B0B14), by: 0.72) : PaletteContrast.white
     }
 }
+
+// MARK: - Battery panel (task 10.15)
+
+extension CutawayPalette.AlertStrip {
+    /// The strip that says the charger is too weak (`amber` in `part5.js`). It has no button.
+    public init(weakChargerDark dark: Bool) {
+        let alert = Self(dark: dark), amber = RGBColor(rgb: 0xFFA03C)
+        from = dark ? amber.withAlpha(0.3) : RGBColor(rgb: 0xFFD9A8)
+        to = dark ? amber.withAlpha(0.17) : RGBColor(rgb: 0xFFE9CB)
+        ring = alert.ring
+        text = RGBColor(rgb: dark ? 0xFFE3C2 : 0x5E2E02)
+        button = alert.button
+        buttonText = alert.buttonText
+    }
+}

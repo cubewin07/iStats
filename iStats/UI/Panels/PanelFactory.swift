@@ -101,6 +101,7 @@ public enum PanelFactory {
             if destination == .category(.cpu) { ChipPanelPicture(stage: stage, coordinator: coordinator) }
             if destination == .category(.memory) { MemoryPanelPicture(stage: stage, coordinator: coordinator) }
             if destination == .category(.gpu) { GPUPanelPicture(stage: stage, coordinator: coordinator, preferences: preferences) }
+            if destination == .category(.power) { BatteryPanelPicture(stage: stage, coordinator: coordinator) }
         } cards: { tab, moment in
             if tab == .apps {
                 AppTable(destination: destination, moment: moment, coordinator: coordinator, preferences: preferences)
@@ -112,6 +113,8 @@ public enum PanelFactory {
                 MemoryCards(tab: tab, moment: moment, coordinator: coordinator, preferences: preferences)
             } else if destination == .category(.gpu) {
                 GPUCards(tab: tab, moment: moment, coordinator: coordinator, preferences: preferences)
+            } else if destination == .category(.power) {
+                BatteryCards(tab: tab, moment: moment, coordinator: coordinator, preferences: preferences)
             } else {
                 PanelCard(
                     destination: destination, title: destination.category.map { CutawayTabs.title(tab, for: $0) } ?? "Overview",

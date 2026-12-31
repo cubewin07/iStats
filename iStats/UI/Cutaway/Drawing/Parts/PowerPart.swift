@@ -87,8 +87,8 @@ struct PowerReading: Equatable {
     let hour: PowerHour
     /// The latest reading of each. A missing one is never 0.
     let current: Values
-    /// The lowest and highest today, as far as iStats was running.
-    let day: ClosedRange<Double>?
+    /// The lowest and highest today, or since iStats began to read.
+    let day: PowerDay?
 
     struct Values: Equatable {
         var total: Double?
@@ -120,7 +120,7 @@ struct PowerReading: Equatable {
     /// - Parameters:
     ///   - total: What the whole Mac uses (`PowerSample.powerDrawWatts`).
     ///   - cpu: What the apps use. Left out, it is part of the rest, like a GPU without a reading.
-    init(total: Double?, cpu: Double?, gpu: Double?, moments: [PowerMoment], day: ClosedRange<Double>?, now: Date) {
+    init(total: Double?, cpu: Double?, gpu: Double?, moments: [PowerMoment], day: PowerDay?, now: Date) {
         self.now = now
         let start = now.timeIntervalSince1970 - PowerHour.seconds
         self.moments = moments.filter { $0.timestamp >= start - Self.longestGap && $0.timestamp <= now.timeIntervalSince1970 }
@@ -152,12 +152,13 @@ struct PowerReading: Equatable {
         return pointing ? "What your Mac was using." : "What your Mac is using."
     }
 
-    /// "Between 6 and 41 W today."
-    func details(hasTotal: Bool) -> [String] {
+    /// "Between 6 and 41 W today." or "Between 6 and 41 W since 09:12."
+    func details(hasTotal: Bool, clock: (Date) -> String = { $0.formatted(date: .omitted, time: .shortened) }) -> [String] {
         guard hasTotal else { return current.parts.isEmpty ? [] : ["This Mac reports only some parts."] }
         guard let day else { return [] }
-        let low = Int(day.lowerBound.rounded()), high = Int(day.upperBound.rounded())
-        return [low == high ? "About \(low) W today." : "Between \(low) and \(high) W today."]
+        let low = Int(day.range.lowerBound.rounded()), high = Int(day.range.upperBound.rounded()), words = day.words(clock: clock)
+        if low == high { return ["About \(low) W \(words)."] }
+        return ["Between \(low) and \(high) W \(words).", "\(low) to \(high) W \(words)."]
     }
 }
 
@@ -251,20 +252,6 @@ struct PowerCards: Hashable {
     }
 }
 
-/// The line at the moment pointed at, in the coordinates of the chart.
-struct PowerPointer: Hashable {
-    let x: CGFloat
-    let height: CGFloat
-
-    /// In whole points, so that the line is as sharp at every place.
-    var area: CGRect { CGRect(x: x.rounded(.down) - 1, y: 0, width: 3, height: height) }
-
-    @MainActor static func draw(_ pointer: PowerPointer, with painter: Painter) {
-        let line = CGRect(x: pointer.x - 0.5, y: 0, width: 1, height: pointer.height)
-        painter.fill(CGPath(rect: line, transform: nil), CutawayPalette.Skin(for: PowerArt.destination, dark: painter.isDark).text.withAlpha(0.5))
-    }
-}
-
 // MARK: - Picture
 
 struct PowerPicture: View {
@@ -273,33 +260,47 @@ struct PowerPicture: View {
     var stage = PictureStage.full(PowerArt.destination, hasBattery: false)
     /// The part that stands out. A second click shows all again.
     @Binding var selected: PowerPart?
-    /// The moment pointed at, which the whole panel shows.
-    @Binding var scrub: ScrubModel
+    /// The moment pointed at. Not observed: only the numbers and the line follow it.
+    let scrub: ChartScrub
     var cache: PictureCache = .shared
 
     static let chart = "power"
     private let colors = Cutaway.colors(for: PowerArt.destination)
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
+
+    private func clock(_ date: Date) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
 
     var body: some View {
         let reading = stage.showsReading ? reading : nil, layout = PowerLayout(stage), isPaused = stage.moment == .paused
-        let moment = reading.flatMap { reading in scrub.moment.flatMap { Self.isShown($0, reading) ? $0 : nil } }
-        let values = reading?.values(at: moment) ?? PowerReading.Values()
+        let values = reading?.current ?? PowerReading.Values()
+        // Live, its number and words follow the pointer.
+        let isPointed = stage.moment == .live && stage.showsDrawing && reading != nil
         LayeredPicture(art: PowerArt(stage: stage), size: stage.size, ground: colors.base, cache: cache) {
             ZStack(alignment: .topLeading) {
                 PictureHeadline(
                     stage: stage, number: values.total.map(PowerReading.number), unit: "W",
-                    sentence: reading?.sentence(pointing: moment != nil, hasTotal: values.total != nil),
+                    sentence: reading?.sentence(pointing: false, hasTotal: values.total != nil),
                     spokenValue: values.total.map { "Power, \(PowerReading.number($0)) watts" },
-                    details: reading?.details(hasTotal: values.total != nil || moment != nil))
+                    details: reading?.details(hasTotal: values.total != nil, clock: clock))
+                    .opacity(isPointed ? 0 : 1)
+                    .accessibilityHidden(false)
                     .accessibilitySortPriority(9)
                 if stage.showsDrawing {
                     let cards = PowerCards.area(layout)
                     PictureLiveLayer(reading: PowerCards(layout: layout, selected: selected), area: cards, draw: PowerCards.draw).place(cards).accessibilityHidden(true)
-                    ForEach(PowerPart.allCases, id: \.self) { card($0, values, layout, isPaused: isPaused) }
+                    ForEach(PowerPart.allCases, id: \.self) { card($0, values, layout) }
                     PictureLiveLayer(reading: PowerLayers(reading, layout, selected: selected, isPaused: isPaused), area: layout.plot, draw: PowerLayers.draw)
                         .place(layout.plot).accessibilityHidden(true)
-                    if let reading { surface(reading, moment, values, layout) }
-                    axis(reading, moment, layout, isPaused: isPaused)
+                    if let reading { surface(reading, layout) }
+                    PointedText(
+                        destination: PowerArt.destination,
+                        items: { Self.texts(reading, at: $0, layout, hasHeadline: isPointed, isPaused: isPaused, clock: clock) }, scrub: scrub)
+                        .frame(width: stage.size.width, height: stage.size.height)
                 }
             }
             .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
@@ -312,15 +313,12 @@ struct PowerPicture: View {
         return moment >= end - PowerHour.seconds && moment <= end
     }
 
-    private func card(_ part: PowerPart, _ values: PowerReading.Values, _ layout: PowerLayout, isPaused: Bool) -> some View {
-        let watts = values.parts[part], frame = layout.card(part), name = layout.name(part), number = layout.number(part)
+    private func card(_ part: PowerPart, _ values: PowerReading.Values, _ layout: PowerLayout) -> some View {
+        let watts = values.parts[part], frame = layout.card(part), name = layout.name(part)
         return Button { selected = selected == part ? nil : part } label: {
             ZStack(alignment: .topLeading) {
                 Text(part.title).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnLight)
                     .place(name.offsetBy(dx: 14 - frame.minX, dy: -frame.minY), alignment: .leading)
-                Text(PowerReading.text(watts)).cutaway(Cutaway.Typography.cardNumber)
-                    .foregroundStyle(watts == nil || isPaused ? colors.secondTextOnLight : colors.text)
-                    .place(number.offsetBy(dx: -frame.minX, dy: -frame.minY), alignment: .leading)
             }
             .lineLimit(1)
             .frame(width: frame.width, height: frame.height, alignment: .topLeading)
@@ -340,49 +338,61 @@ struct PowerPicture: View {
         part != .rest && values.total != nil ? "no reading, counted in the rest" : "no reading"
     }
 
-    private func surface(_ reading: PowerReading, _ moment: TimeInterval?, _ values: PowerReading.Values, _ layout: PowerLayout) -> some View {
+    private func surface(_ reading: PowerReading, _ layout: PowerLayout) -> some View {
         let plot = layout.plot, points = reading.scrubPoints, end = reading.now.timeIntervalSince1970
-        return ZStack(alignment: .topLeading) {
-            if let moment {
-                let pointer = PowerPointer(x: (1 - (end - moment) / PowerHour.seconds) * plot.width, height: plot.height)
-                PictureLiveLayer(reading: pointer, area: pointer.area, draw: PowerPointer.draw).place(pointer.area)
-            }
-            Color.clear.contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    switch phase {
-                    case .active(let point):
-                        let time = end - PowerHour.seconds * (1 - min(1, max(0, point.x / plot.width)))
-                        scrub.point(at: time, on: Self.chart, points: points, longestGap: PowerReading.longestGap)
-                    case .ended: scrub.leave(Self.chart)
-                    }
-                }
+        let scale = ChartPlot(start: end - PowerHour.seconds, end: end, maximum: reading.hour.maximum, rect: CGRect(origin: .zero, size: plot.size))
+        return ChartPointer(
+            chart: Self.chart, destination: PowerArt.destination, size: plot.size, plot: scale, points: points, longestGap: PowerReading.longestGap,
+            summary: ChartText.summary("Power", "hour", points.map(\.value)) { PowerReading.number($0) + " watts" },
+            spoken: { moment in
+                let words = reading.values(at: moment).total.map { PowerReading.number($0) + " watts" } ?? "nothing recorded"
+                return moment.map { "\(ChartText.ago(end - $0)), \(words)" } ?? "now \(words)"
+            },
+            dots: { _ in [] }, scrub: scrub)
+            .clipShape(RoundedRectangle(cornerRadius: layout.plotRadius))
+            .place(plot)
+            .accessibilitySortPriority(5)
+    }
+
+    /// Everything that follows the pointer: the number at the top with its words, the watts of each part, and the time.
+    static func texts(
+        _ reading: PowerReading?, at moment: TimeInterval?, _ layout: PowerLayout, hasHeadline: Bool, isPaused: Bool, clock: (Date) -> String
+    ) -> [PointedText.Item] {
+        typealias Style = Cutaway.Typography
+        // Another chart may show older moments.
+        let moment = reading.flatMap { reading in moment.flatMap { isShown($0, reading) ? $0 : nil } }
+        let values = reading?.values(at: moment) ?? PowerReading.Values()
+        var items = PowerPart.allCases.map { part in
+            PointedText.Item(
+                text: PowerReading.text(values.parts[part]), style: Style.cardNumber, isQuiet: values.parts[part] == nil || isPaused, place: layout.number(part))
         }
-        .frame(width: plot.width, height: plot.height, alignment: .topLeading)
-        .clipShape(RoundedRectangle(cornerRadius: layout.plotRadius))
-        .place(plot)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(ChartText.summary("Power", "hour", points.map(\.value)) { PowerReading.number($0) + " watts" })
-        .accessibilityValue(moment.map { "\(ChartText.ago(end - $0)), \(values.total.map { PowerReading.number($0) + " watts" } ?? "nothing recorded")" } ?? "")
-        .accessibilityAdjustableAction { direction in
-            scrub.step(by: direction == .increment ? 1 : -1, on: Self.chart, points: points)
+        items.append(.init(text: "1 hour ago", style: Style.small, isQuiet: true, place: layout.axis))
+        items.append(.init(text: self.moment(moment, reading, isPaused: isPaused), style: Style.smallNumberStrong, place: layout.axis, side: .right))
+        guard hasHeadline, let reading else { return items }
+
+        // As `PictureHeadline`, which has the same words for VoiceOver.
+        let number = CGRect(x: 20, y: 52, width: 200, height: 62), text = values.total.map(PowerReading.number) ?? "—"
+        let baseline = PointedText.baseline(of: Style.mainNumber, in: number)
+        items.append(.init(text: text, style: Style.mainNumber, isQuiet: values.total == nil, place: number))
+        var x = number.minX + PointedText.width(text, Style.mainNumber)
+        if values.total != nil {
+            let unit = CGRect(x: x + 2, y: 52, width: 60, height: 62)
+            items.append(.init(text: "W", style: Style.mainUnitSymbol, isQuiet: true, place: unit, baseline: baseline))
+            x = unit.minX + PointedText.width("W", Style.mainUnitSymbol)
         }
-        .accessibilitySortPriority(5)
+        x += 15
+        let first = reading.sentence(pointing: moment != nil, hasTotal: values.total != nil)
+        let details = reading.details(hasTotal: values.total != nil || moment != nil, clock: clock)
+        let second = details.first { x + PointedText.width($0, Style.body) <= 402 }
+        func line(_ y: CGFloat) -> CGRect { CGRect(x: x, y: y, width: 402 - x, height: 19) }
+        items.append(.init(text: first, style: Style.bodyStrong, place: line(second == nil ? 86 : 67)))
+        if let second { items.append(.init(text: second, style: Style.body, isQuiet: true, place: line(86))) }
+        return items
     }
 
     static func moment(_ moment: TimeInterval?, _ reading: PowerReading?, isPaused: Bool) -> String {
         guard let moment, let reading, reading.now.timeIntervalSince1970 - moment >= 0.5 else { return isPaused ? "Last reading" : "Now" }
         return ChartText.ago(reading.now.timeIntervalSince1970 - moment)
-    }
-
-    private func axis(_ reading: PowerReading?, _ moment: TimeInterval?, _ layout: PowerLayout, isPaused: Bool) -> some View {
-        HStack(spacing: 0) {
-            Text("1 hour ago").cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnLight)
-            Spacer(minLength: 0)
-            Text(Self.moment(moment, reading, isPaused: isPaused)).cutaway(Cutaway.Typography.smallNumberStrong).foregroundStyle(colors.text)
-        }
-        .lineLimit(1)
-        .place(layout.axis)
-        .accessibilityHidden(true)
     }
 }
 
@@ -391,7 +401,7 @@ struct PowerPicture: View {
 #if DEBUG
 extension PowerReading {
     /// The hour of the board, read from its picture: CPU, GPU and the rest at every minute. All of it is invented.
-    static func board(scale: Double = 1, cpu hasCPU: Bool = true, gpu hasGPU: Bool = true, day: ClosedRange<Double>? = 6...41, without gap: Range<Int>? = nil) -> PowerReading {
+    static func board(scale: Double = 1, cpu hasCPU: Bool = true, gpu hasGPU: Bool = true, day: ClosedRange<Double>? = 6...41, since: Date? = nil, without gap: Range<Int>? = nil) -> PowerReading {
         let hills: [(minute: Double, height: Double, width: Double)] = [(8, 6, 4), (26, 13, 4.5), (33, 6, 5), (41, 17, 4.5), (50, 9, 4)]
         let end = BoardMoment.now.timeIntervalSince1970
         func values(_ minute: Int) -> (cpu: Double, gpu: Double, rest: Double) {
@@ -407,13 +417,13 @@ extension PowerReading {
         }
         return PowerReading(
             total: 12.6 * scale, cpu: hasCPU ? 7.1 * scale : nil, gpu: hasGPU ? 1.4 * scale : nil, moments: moments,
-            day: day.map { $0.lowerBound * scale...$0.upperBound * scale }, now: BoardMoment.now)
+            day: day.map { PowerDay(range: $0.lowerBound * scale...$0.upperBound * scale, since: since) }, now: BoardMoment.now)
     }
 
     static func level(_ total: Double?, cpu: Double?, gpu: Double?, minutes: Int = 60) -> PowerReading {
         let end = BoardMoment.now.timeIntervalSince1970
         let moments = (0..<minutes).reversed().compactMap { PowerMoment(timestamp: end - Double($0) * 60, total: total, cpu: cpu, gpu: gpu) }
-        return PowerReading(total: total, cpu: cpu, gpu: gpu, moments: moments, day: total.map { $0...$0 }, now: BoardMoment.now)
+        return PowerReading(total: total, cpu: cpu, gpu: gpu, moments: moments, day: total.map { PowerDay(range: $0...$0) }, now: BoardMoment.now)
     }
 }
 
@@ -442,26 +452,34 @@ extension GalleryPart {
 
     private static func powerCase(_ name: String, _ reading: PowerReading?, _ stage: PictureStage, selected: PowerPart? = nil, minute: Int? = nil) -> GalleryCase {
         let art = PowerArt(stage: stage), layout = PowerLayout(stage), isPaused = stage.moment == .paused
-        var scrub = ScrubModel()
-        if let minute, let reading {
-            scrub.point(at: reading.now.timeIntervalSince1970 - Double(59 - minute) * 3600 / 59, on: PowerPicture.chart, points: reading.scrubPoints, longestGap: PowerReading.longestGap)
+        // A panel that closes lets go of the pointer, so each picture has its own.
+        func scrub() -> ChartScrub {
+            let scrub = ChartScrub()
+            if let minute, let reading {
+                scrub.change {
+                    $0.point(
+                        at: reading.now.timeIntervalSince1970 - Double(59 - minute) * 3600 / 59, on: PowerPicture.chart, points: reading.scrubPoints,
+                        longestGap: PowerReading.longestGap)
+                }
+            }
+            return scrub
         }
-        let layers = PowerLayers(reading, layout, selected: selected, isPaused: isPaused), moment = scrub.moment, model = scrub
+        let layers = PowerLayers(reading, layout, selected: selected, isPaused: isPaused), moment = scrub().model.moment
         return GalleryCase(
             name: name, board: "A-Power",
             picture: {
-                AnyView(PowerPicture(reading: reading, stage: stage, selected: .constant(selected), scrub: .constant(model), cache: $0).onPanelLight(stage, $0))
+                AnyView(PowerPicture(reading: reading, stage: stage, selected: .constant(selected), scrub: scrub(), cache: $0).onPanelLight(stage, $0))
             },
             ground: { painter in
                 art.drawBack(painter)
                 guard stage.showsDrawing else { return }
                 PowerCards.draw(PowerCards(layout: layout, selected: selected), with: painter)
                 PowerLayers.draw(layers, with: painter)
-                guard let moment, let reading else { return }
-                let share = 1 - (reading.now.timeIntervalSince1970 - moment) / PowerHour.seconds
-                painter.within(Painter.rounded(layout.plot, layout.plotRadius)) {
-                    painter.context.translateBy(x: layout.plot.minX, y: layout.plot.minY)
-                    PowerPointer.draw(PowerPointer(x: share * layout.plot.width, height: layout.plot.height), with: painter)
+                if let moment, let reading {
+                    // The line of `ChartPointer`.
+                    let plot = layout.plot, share = 1 - (reading.now.timeIntervalSince1970 - moment) / PowerHour.seconds
+                    let line = CGRect(x: plot.minX + share * plot.width - 0.5, y: plot.minY, width: 1, height: plot.height)
+                    painter.fill(CGPath(rect: line, transform: nil), CutawayPalette.Skin(for: PowerArt.destination, dark: painter.isDark).text.withAlpha(0.5))
                 }
             },
             fixed: art.drawBack, places: PowerPart.allCases.map(layout.card) + [layout.plot],
