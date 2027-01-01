@@ -27,12 +27,15 @@ public protocol CPUInfoProvider: Sendable {
     func cpuFrequencyHz() throws -> UInt64?
     /// Returns CPU cluster topology (Efficiency vs Performance core counts) if available.
     func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)?
+    /// Mean clock of each kind of core while running, or nil where it cannot be read.
+    func clusterClocksHz() -> (performance: UInt64?, efficiency: UInt64?)
 }
 
 public extension CPUInfoProvider {
     func loadAverage() throws -> LoadAverage? { nil }
     func cpuFrequencyHz() throws -> UInt64? { nil }
     func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)? { nil }
+    func clusterClocksHz() -> (performance: UInt64?, efficiency: UInt64?) { (nil, nil) }
 }
 
 /// Darwin Mach and sysctl implementation of `CPUInfoProvider`.
@@ -45,7 +48,7 @@ public struct HostProcessorInfoProvider: CPUInfoProvider {
         var processorInfoCount: mach_msg_type_number_t = 0
 
         let result = host_processor_info(
-            mach_host_self(),
+            HostPort.shared,
             PROCESSOR_CPU_LOAD_INFO,
             &processorCount,
             &processorInfo,
@@ -106,23 +109,22 @@ public struct HostProcessorInfoProvider: CPUInfoProvider {
     }
 
     public func cpuFrequencyHz() throws -> UInt64? {
+        // Intel publishes a fixed clock through sysctl; Apple Silicon needs IOReport.
         var frequency: UInt64 = 0
         var size = MemoryLayout<UInt64>.size
-
-        // Primary key: hw.cpufrequency (common on Intel x86_64)
-        if sysctlbyname("hw.cpufrequency", &frequency, &size, nil, 0) == 0 && frequency > 0 {
+        if sysctlbyname("hw.cpufrequency", &frequency, &size, nil, 0) == 0, frequency > 0 {
             return frequency
         }
-
-        // Fallback key: hw.cpufrequency_max
         size = MemoryLayout<UInt64>.size
-        if sysctlbyname("hw.cpufrequency_max", &frequency, &size, nil, 0) == 0 && frequency > 0 {
+        if sysctlbyname("hw.cpufrequency_max", &frequency, &size, nil, 0) == 0, frequency > 0 {
             return frequency
         }
+        return CPUFrequencyReader.shared.performanceHz()
+    }
 
-        // On Apple Silicon or architectures where sysctl does not expose frequency (returns ENOENT/ENOTSUP),
-        // cleanly return nil without failing or returning a fake zero (Requirement 1.3, 1.5).
-        return nil
+    public func clusterClocksHz() -> (performance: UInt64?, efficiency: UInt64?) {
+        let now = Date()
+        return (CPUFrequencyReader.shared.performanceHz(at: now), CPUFrequencyReader.shared.efficiencyHz(at: now))
     }
 
     public func cpuTopology() throws -> (efficiencyCount: Int, performanceCount: Int)? {
@@ -196,13 +198,21 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
         previousTicks = currentTicks
         lock.unlock()
 
+        // Without two kinds of core there are no clusters to tell apart, and nothing to ask IOReport.
+        let clocks = topology == nil ? (performance: nil, efficiency: nil) : provider.clusterClocksHz()
+        if topology == nil {
+            MissingReadingLog.shared.report("cluster clocks", missing: "this Mac has one kind of core")
+        }
+
         return Self.calculateSample(
             previous: previous,
             current: currentTicks,
             loadAverage: loadAvg,
             frequencyHz: frequency,
             efficiencyCoreCount: topology?.efficiencyCount,
-            performanceCoreCount: topology?.performanceCount
+            performanceCoreCount: topology?.performanceCount,
+            performanceClockHz: clocks.performance,
+            efficiencyClockHz: clocks.efficiency
         )
     }
 
@@ -213,8 +223,11 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
         loadAverage: LoadAverage? = nil,
         frequencyHz: UInt64? = nil,
         efficiencyCoreCount: Int? = nil,
-        performanceCoreCount: Int? = nil
+        performanceCoreCount: Int? = nil,
+        performanceClockHz: UInt64? = nil,
+        efficiencyClockHz: UInt64? = nil
     ) -> CPUSample {
+        let efficiencyClockHz = (efficiencyCoreCount ?? 0) > 0 ? efficiencyClockHz : nil
         guard let previous, previous.count == current.count, !current.isEmpty else {
             // First sample or mismatched topology: return 0% utilization without negative spikes
             return CPUSample(
@@ -226,7 +239,9 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
                 loadAverage: loadAverage,
                 frequencyHz: frequencyHz,
                 efficiencyCoreCount: efficiencyCoreCount,
-                performanceCoreCount: performanceCoreCount
+                performanceCoreCount: performanceCoreCount,
+                performanceClockHz: performanceClockHz,
+                efficiencyClockHz: efficiencyClockHz
             )
         }
 
@@ -283,7 +298,9 @@ public final class CPUSampler: Sampler, @unchecked Sendable {
             loadAverage: loadAverage,
             frequencyHz: frequencyHz,
             efficiencyCoreCount: efficiencyCoreCount,
-            performanceCoreCount: performanceCoreCount
+            performanceCoreCount: performanceCoreCount,
+            performanceClockHz: performanceClockHz,
+            efficiencyClockHz: efficiencyClockHz
         )
     }
 }

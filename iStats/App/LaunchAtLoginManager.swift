@@ -1,6 +1,7 @@
 import Foundation
 import ServiceManagement
 import os.log
+import iStatsCore
 
 /// Manages macOS system login item registration via ServiceManagement `SMAppService` (Requirements 11.4, 11.5).
 ///
@@ -16,8 +17,47 @@ public final class LaunchAtLoginManager: ObservableObject {
     @Published public private(set) var status: SMAppService.Status = .notRegistered
     @Published public private(set) var isRegistered: Bool = false
 
+    enum LaunchAction: Equatable { case none, register, turnOff }
+
+    private static let registeredBuildKey = "iStats.loginItemRegisteredBuild"
+
     public init() {
         refreshStatus()
+    }
+
+    /// What to do at launch when the setting is on. macOS has the last word: a login item the user removed
+    /// or switched off in System Settings is not put back. A new or moved copy of the app does register
+    /// again, because macOS can lose track of it.
+    static func launchAction(
+        isWanted: Bool,
+        status: SMAppService.Status,
+        registeredBuild: String?,
+        currentBuild: String
+    ) -> LaunchAction {
+        guard isWanted, status == .notRegistered || status == .notFound else { return .none }
+        return registeredBuild == currentBuild ? .turnOff : .register
+    }
+
+    private static var currentBuild: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return "\(version) (\(build)) \(Bundle.main.bundlePath)"
+    }
+
+    /// Brings the login item and the setting back in step at launch.
+    public func reconcileAtLaunch(store: PreferencesStore, defaults: UserDefaults = .standard) {
+        refreshStatus()
+        switch Self.launchAction(
+            isWanted: store.launchAtLogin,
+            status: status,
+            registeredBuild: defaults.string(forKey: Self.registeredBuildKey),
+            currentBuild: Self.currentBuild
+        ) {
+        case .none: break
+        case .register: setLaunchAtLogin(enabled: true)
+        case .turnOff: store.launchAtLogin = false
+        }
     }
 
     /// Queries the current `SMAppService` status for the main application bundle.
@@ -38,6 +78,7 @@ public final class LaunchAtLoginManager: ObservableObject {
                     try SMAppService.mainApp.register()
                     logger.info("Successfully registered iStats as login item with SMAppService.")
                 }
+                UserDefaults.standard.set(Self.currentBuild, forKey: Self.registeredBuildKey)
             } else {
                 if SMAppService.mainApp.status == .enabled {
                     try SMAppService.mainApp.unregister()

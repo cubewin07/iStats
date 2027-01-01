@@ -3,6 +3,18 @@ import XCTest
 
 final class ModelsTests: XCTestCase {
 
+    func testTheTrafficOfAVPNCountsOnce() {
+        func interface(_ name: String, _ rate: Double) -> InterfaceThroughput {
+            InterfaceThroughput(interfaceName: name, bytesInPerSec: rate, bytesOutPerSec: rate / 2, totalBytesIn: UInt64(rate * 10), totalBytesOut: UInt64(rate * 5))
+        }
+        let both = NetworkSample(interfaces: [interface("en0", 110), interface("utun3", 100), interface("en5", 20)])
+        XCTAssertEqual(both.totalBytesInPerSec, 130)
+        XCTAssertEqual(both.totalBytesOutPerSec, 65)
+        XCTAssertEqual(both.totalBytesIn, 1300)
+        XCTAssertEqual(both.totalBytesOut, 650)
+        XCTAssertEqual(NetworkSample(interfaces: [interface("utun3", 100)]).totalBytesInPerSec, 100, "Nothing else to count")
+    }
+
     func testCPUSamplePropertiesAndEquality() {
         let load = LoadAverage(oneMinute: 1.5, fiveMinute: 2.0, fifteenMinute: 2.5)
         let cpu1 = CPUSample(
@@ -225,6 +237,9 @@ final class ModelsTests: XCTestCase {
     func testNetworkConnectionTypesAndInference() {
         XCTAssertEqual(NetworkConnectionType.infer(from: "en0"), .wifi)
         XCTAssertEqual(NetworkConnectionType.infer(from: "en1"), .ethernet)
+        XCTAssertEqual(NetworkConnectionType.infer(from: "en0", wifiInterfaces: ["en1"]), .ethernet, "As on a Mac Studio")
+        XCTAssertEqual(NetworkConnectionType.infer(from: "en1", wifiInterfaces: ["en1"]), .wifi)
+        XCTAssertEqual(NetworkConnectionType.infer(from: "en0", wifiInterfaces: []), .ethernet, "A Mac without Wi-Fi")
         XCTAssertEqual(NetworkConnectionType.infer(from: "utun2"), .vpn)
         XCTAssertEqual(NetworkConnectionType.infer(from: "bridge0"), .thunderbolt)
         XCTAssertEqual(NetworkConnectionType.infer(from: "pdp_ip0"), .cellular)

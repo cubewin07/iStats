@@ -114,6 +114,19 @@ final class UnitsTests: XCTestCase {
         XCTAssertEqual(Units.formatRPM(-500), "0 RPM")
     }
 
+    func testFormatBytesCompactKeepsOneDecimalOnlyBelowTen() {
+        let gib: UInt64 = 1024 * 1024 * 1024
+        XCTAssertEqual(Units.formatBytesCompact(8 * gib), "8.0 GiB")
+        XCTAssertEqual(Units.formatBytesCompact(994 * gib), "994 GiB")
+        XCTAssertEqual(Units.formatBytesCompact(gib / 2), "512 MiB")
+    }
+
+    func testGroupedCount() {
+        XCTAssertEqual(Units.groupedCount(950), "950")
+        XCTAssertEqual(Units.groupedCount(2502), "2,502")
+        XCTAssertEqual(Units.groupedCount(-5), "0")
+    }
+
     func testFormatFanBounds() {
         XCTAssertEqual(Units.formatFanBounds(min: 1200, max: 5500), "1,200 RPM – 5,500 RPM")
         XCTAssertEqual(Units.formatFanBounds(min: 1200, max: nil), "Min: 1,200 RPM")
@@ -130,6 +143,23 @@ final class UnitsTests: XCTestCase {
         XCTAssertEqual(Units.formatUptime(86400 * 2 + 3600 * 5 + 60 * 12), "2d 5h 12m")
         XCTAssertEqual(Units.formatUptime(-100), "0m")
         XCTAssertEqual(Units.formatUptime(.nan), "0m")
+    }
+
+    func testRateComponents() {
+        let zero = Units.rateComponents(0, unit: .bytesPerSecond, standard: .iec)
+        XCTAssertEqual(zero.value, 0.0)
+        XCTAssertEqual(zero.unit, "B/s")
+        XCTAssertEqual(zero.format, "%.0f")
+
+        let mb = Units.rateComponents(1024 * 1024 * 1.6, unit: .bytesPerSecond, standard: .iec)
+        XCTAssertEqual(round(mb.value * 10) / 10, 1.6)
+        XCTAssertEqual(mb.unit, "MiB/s")
+        XCTAssertEqual(mb.format, "%.1f")
+
+        let large = Units.rateComponents(1024 * 1024 * 125, unit: .bytesPerSecond, standard: .iec)
+        XCTAssertEqual(round(large.value), 125.0)
+        XCTAssertEqual(large.unit, "MiB/s")
+        XCTAssertEqual(large.format, "%.0f")
     }
 
     func testFormatHistoryDuration() {

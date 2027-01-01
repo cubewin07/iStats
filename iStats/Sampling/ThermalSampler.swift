@@ -162,7 +162,7 @@ public struct HostThermalInfoProvider: ThermalInfoProvider {
 
     /// Verified thermal sensor keys on Apple Silicon and Intel Macs (ADR 0003).
     /// Note: 'Tp01', 'Tp05', 'Tp09' etc. are omitted as they are power limit targets (Watts), not temperature.
-    private static let candidateSensors: [SMCSensorDescriptor] = [
+    static let candidateSensors: [SMCSensorDescriptor] = [
         // Efficiency Cores (Apple Silicon)
         SMCSensorDescriptor(key: "Te05", label: "Efficiency Cores Cluster"),
         SMCSensorDescriptor(key: "Te0S", label: "Efficiency Cores Die"),
@@ -178,8 +178,9 @@ public struct HostThermalInfoProvider: ThermalInfoProvider {
         SMCSensorDescriptor(key: "TfC0", label: "SoC Core Cluster A"),
         SMCSensorDescriptor(key: "TfC1", label: "SoC Core Cluster B"),
         SMCSensorDescriptor(key: "TCHP", label: "Chipset / SoC"),
-        SMCSensorDescriptor(key: "TCMb", label: "Memory Module A"),
-        SMCSensorDescriptor(key: "TCMz", label: "Memory Module B"),
+        // Not memory: on an M4 Pro these jump more than 20 °C within two seconds of a pure CPU load (ADR 0003).
+        SMCSensorDescriptor(key: "TCMb", label: "SoC Hot Spot A"),
+        SMCSensorDescriptor(key: "TCMz", label: "SoC Hot Spot B"),
         SMCSensorDescriptor(key: "TM0P", label: "Memory Proximity"),
 
         // Battery Gas Gauge

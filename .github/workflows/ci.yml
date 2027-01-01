@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One run of all tests takes about an hour, so they run in groups side by side. "Everything else" skips exactly what the
+  # other groups take: a new test is always in one of them. A new Mac in CutawayMac.all must be added to a `macs` list.
+  test-groups:
+    name: Tests, ${{ matrix.group }}
+    # The panels use the macOS 26 glass effect, so building needs Xcode 26.
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: everything else
+            select: --skip "CutawayMatrixTests|CutawayPartTests|CutawayAccessibilityTests|CutawayPanelTests|CutawayWindowTests"
+            patience: 900
+          - group: drawn parts
+            select: --filter "CutawayPartTests|CutawayAccessibilityTests"
+          - group: panels
+            select: --filter "CutawayPanelTests"
+            # How letters are drawn can only be judged in a process that has drawn no text before.
+            alone: CutawayWindowTests
+          - group: Macs 1
+            select: --filter "CutawayMatrixTests"
+            macs: Pro
+          - group: Macs 2
+            select: --filter "CutawayMatrixTests"
+            macs: Air,Intel,Unknown
+          - group: Macs 3
+            select: --filter "CutawayMatrixTests"
+            macs: Mini,Studio
+          - group: Macs 4
+            select: --filter "CutawayMatrixTests"
+            macs: iMac,UnknownDesktop,ManyCores,OneFan,HiddenFan,MacPro
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build --build-tests --scratch-path /tmp/istats-build
+      - name: Test
+        run: |
+          if [ -n "$MACS" ]; then export ISTATS_MATRIX_MACS="$MACS"; fi
+          # A test that waits forever: say where, and stop, before the job is cancelled without a word.
+          ( sleep "$PATIENCE" > /dev/null 2>&1; for p in $(pgrep -x xctest); do sample "$p" 2 -file /dev/stdout; kill -9 "$p"; done ) &
+          watchdog=$!
+          result=0
+          swift test --skip-build --scratch-path /tmp/istats-build ${{ matrix.select }} || result=$?
+          kill "$watchdog" 2>/dev/null || true
+          exit "$result"
+        env:
+          MACS: ${{ matrix.macs }}
+          PATIENCE: ${{ matrix.patience || 1320 }}
+          # Every line at once, so that the log shows the test that runs.
+          NSUnbufferedIO: "YES"
+      - name: Test in a process of its own
+        if: matrix.alone && !cancelled()
+        run: swift test --skip-build --scratch-path /tmp/istats-build --filter "${{ matrix.alone }}"
+
+  # One result for all groups, under the name the single job had.
+  test:
+    name: Package tests
+    needs: test-groups
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every group passed
+        run: test "${{ needs.test-groups.result }}" = success
+
+  build:
+    name: Release app
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          xcodebuild -project iStats.xcodeproj -scheme iStatsApp -configuration Release \
+            -derivedDataPath build/ReleaseBuild build
+      - name: Sign and check the bundle
+        run: scripts/sign-app.sh build/ReleaseBuild/Build/Products/Release/iStats.app

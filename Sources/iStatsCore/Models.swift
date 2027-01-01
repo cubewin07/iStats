@@ -44,6 +44,10 @@ public struct CPUSample: Sendable, Equatable, Codable {
     public let efficiencyCoreCount: Int?
     /// Number of Performance (P) cores if known (e.g. Apple Silicon).
     public let performanceCoreCount: Int?
+    /// Mean clock of the performance cores while running. Apple silicon only.
+    public let performanceClockHz: UInt64?
+    /// Mean clock of the efficiency cores while running. Nil on a Mac without them.
+    public let efficiencyClockHz: UInt64?
 
     public init(
         totalUsage: Double,
@@ -54,7 +58,9 @@ public struct CPUSample: Sendable, Equatable, Codable {
         loadAverage: LoadAverage? = nil,
         frequencyHz: UInt64? = nil,
         efficiencyCoreCount: Int? = nil,
-        performanceCoreCount: Int? = nil
+        performanceCoreCount: Int? = nil,
+        performanceClockHz: UInt64? = nil,
+        efficiencyClockHz: UInt64? = nil
     ) {
         self.totalUsage = totalUsage
         self.perCore = perCore
@@ -65,6 +71,8 @@ public struct CPUSample: Sendable, Equatable, Codable {
         self.frequencyHz = frequencyHz
         self.efficiencyCoreCount = efficiencyCoreCount
         self.performanceCoreCount = performanceCoreCount
+        self.performanceClockHz = performanceClockHz
+        self.efficiencyClockHz = efficiencyClockHz
     }
 
     /// Average utilization percentage across Efficiency cores (0...100), if present.
@@ -154,6 +162,11 @@ public struct MemorySample: Sendable, Equatable, Codable {
     public let inactive: UInt64?
     public let swapTotal: UInt64?
     public let swapFree: UInt64?
+    /// Paging activity since the previous sample, in bytes per second. Nil on the first sample.
+    public let pageInBytesPerSec: Double?
+    public let pageOutBytesPerSec: Double?
+    public let swapInBytesPerSec: Double?
+    public let swapOutBytesPerSec: Double?
 
     public init(
         total: UInt64,
@@ -168,7 +181,11 @@ public struct MemorySample: Sendable, Equatable, Codable {
         active: UInt64? = nil,
         inactive: UInt64? = nil,
         swapTotal: UInt64? = nil,
-        swapFree: UInt64? = nil
+        swapFree: UInt64? = nil,
+        pageInBytesPerSec: Double? = nil,
+        pageOutBytesPerSec: Double? = nil,
+        swapInBytesPerSec: Double? = nil,
+        swapOutBytesPerSec: Double? = nil
     ) {
         self.total = total
         self.used = used
@@ -183,6 +200,10 @@ public struct MemorySample: Sendable, Equatable, Codable {
         self.inactive = inactive
         self.swapTotal = swapTotal
         self.swapFree = swapFree
+        self.pageInBytesPerSec = pageInBytesPerSec
+        self.pageOutBytesPerSec = pageOutBytesPerSec
+        self.swapInBytesPerSec = swapInBytesPerSec
+        self.swapOutBytesPerSec = swapOutBytesPerSec
     }
 }
 
@@ -241,6 +262,11 @@ public struct ThermalSample: Sendable, Equatable, Codable {
     public init(sensors: [SensorReading] = [], pressure: ThermalPressure? = nil) {
         self.sensors = sensors
         self.pressure = pressure
+    }
+
+    /// The maximum temperature reading across all sensors in this sample, if any.
+    public var peakTemperatureCelsius: Double? {
+        sensors.map(\.celsius).max()
     }
 }
 
@@ -369,9 +395,11 @@ public enum NetworkConnectionType: String, Sendable, Equatable, Codable, CaseIte
     }
 
     /// Infers connection type from interface device name.
-    public static func infer(from interfaceName: String) -> NetworkConnectionType {
+    /// - Parameter wifiInterfaces: The names of the Wi-Fi interfaces, if known. On most Macs `en0` is Wi-Fi, but on some
+    ///   desktops it is the Ethernet port.
+    public static func infer(from interfaceName: String, wifiInterfaces: Set<String>? = nil) -> NetworkConnectionType {
         if interfaceName.hasPrefix("en") {
-            return interfaceName == "en0" ? .wifi : .ethernet
+            return (wifiInterfaces?.contains(interfaceName) ?? (interfaceName == "en0")) ? .wifi : .ethernet
         }
         if interfaceName.hasPrefix("utun") || interfaceName.hasPrefix("ipsec") || interfaceName.hasPrefix("ppp") {
             return .vpn
@@ -443,6 +471,8 @@ public struct InterfaceThroughput: Sendable, Equatable, Codable {
     public let totalBytesOut: UInt64
     public let ipv4Address: String?
     public let type: NetworkConnectionType
+    /// Whether something is at the other end, such as a cable. Nil if nobody asked.
+    public let isConnected: Bool?
 
     public init(
         interfaceName: String,
@@ -451,7 +481,8 @@ public struct InterfaceThroughput: Sendable, Equatable, Codable {
         totalBytesIn: UInt64,
         totalBytesOut: UInt64,
         ipv4Address: String? = nil,
-        type: NetworkConnectionType? = nil
+        type: NetworkConnectionType? = nil,
+        isConnected: Bool? = nil
     ) {
         self.interfaceName = interfaceName
         self.bytesInPerSec = bytesInPerSec
@@ -460,6 +491,7 @@ public struct InterfaceThroughput: Sendable, Equatable, Codable {
         self.totalBytesOut = totalBytesOut
         self.ipv4Address = ipv4Address
         self.type = type ?? NetworkConnectionType.infer(from: interfaceName)
+        self.isConnected = isConnected
     }
 }
 
@@ -474,21 +506,39 @@ public struct NetworkSample: Sendable, Equatable, Codable {
     public let gatewayIPv4: String?
     public let primaryDNS: String?
     public let wifiDetails: WiFiLinkTelemetry?
+    /// Real-world connection status evaluated from OS path + active packet reachability probe.
+    public let connectionHealth: NetworkConnectionHealth?
+    /// The latest check of the internet, with its time, for `ResponseLog`.
+    public let probe: NetworkProbeSnapshot?
+    /// Only known without a network. Nil otherwise.
+    public let isWiFiOff: Bool?
+
+    /// What the sums count. The traffic of a VPN also passes through the Wi-Fi or Ethernet below it, so it is left out,
+    /// unless there is nothing else.
+    private var counted: [InterfaceThroughput] {
+        let own = interfaces.filter { $0.type != .vpn }
+        return own.isEmpty ? interfaces : own
+    }
 
     public var totalBytesInPerSec: Double {
-        interfaces.reduce(0.0) { $0 + $1.bytesInPerSec }
+        counted.reduce(0.0) { $0 + $1.bytesInPerSec }
     }
 
     public var totalBytesOutPerSec: Double {
-        interfaces.reduce(0.0) { $0 + $1.bytesOutPerSec }
+        counted.reduce(0.0) { $0 + $1.bytesOutPerSec }
+    }
+
+    /// The interface chosen in Settings, if this Mac still has it.
+    public func chosen(_ name: String?) -> InterfaceThroughput? {
+        name.flatMap { name in interfaces.first { $0.interfaceName == name } }
     }
 
     public var totalBytesIn: UInt64 {
-        interfaces.reduce(0) { $0 + $1.totalBytesIn }
+        counted.reduce(0) { $0 + $1.totalBytesIn }
     }
 
     public var totalBytesOut: UInt64 {
-        interfaces.reduce(0) { $0 + $1.totalBytesOut }
+        counted.reduce(0) { $0 + $1.totalBytesOut }
     }
 
     public init(
@@ -498,7 +548,10 @@ public struct NetworkSample: Sendable, Equatable, Codable {
         localIPv4: String? = nil,
         gatewayIPv4: String? = nil,
         primaryDNS: String? = nil,
-        wifiDetails: WiFiLinkTelemetry? = nil
+        wifiDetails: WiFiLinkTelemetry? = nil,
+        connectionHealth: NetworkConnectionHealth? = nil,
+        probe: NetworkProbeSnapshot? = nil,
+        isWiFiOff: Bool? = nil
     ) {
         self.interfaces = interfaces
         self.primaryInterface = primaryInterface
@@ -507,6 +560,9 @@ public struct NetworkSample: Sendable, Equatable, Codable {
         self.gatewayIPv4 = gatewayIPv4
         self.primaryDNS = primaryDNS
         self.wifiDetails = wifiDetails
+        self.connectionHealth = connectionHealth
+        self.probe = probe
+        self.isWiFiOff = isWiFiOff
     }
 }
 
@@ -515,15 +571,32 @@ public struct VolumeCapacity: Sendable, Equatable, Codable {
     public let name: String
     public let mountPoint: String
     public let total: UInt64
+    /// Everything that is not free, purgeable space included. Alerts and the menu bar use this.
     public let used: UInt64
     public let free: UInt64
+    /// The part of `used` that macOS can free by itself. Nil when unknown, or when no panel asks for it.
+    public let purgeable: UInt64?
+    /// One of the system's own volumes, which Finder does not show. The startup drive is never hidden.
+    public let isHidden: Bool
 
-    public init(name: String, mountPoint: String, total: UInt64, used: UInt64, free: UInt64) {
+    public init(
+        name: String, mountPoint: String, total: UInt64, used: UInt64, free: UInt64, purgeable: UInt64? = nil, isHidden: Bool = false
+    ) {
         self.name = name
         self.mountPoint = mountPoint
         self.total = total
         self.used = used
         self.free = free
+        self.purgeable = purgeable.map { min($0, used) }
+        self.isHidden = isHidden && mountPoint != "/"
+    }
+
+    /// Used space that macOS cannot free by itself. With `purgeable` and `free` it adds up to the total.
+    public var usedWithoutPurgeable: UInt64 { used - min(purgeable ?? 0, used) }
+
+    /// The same volume with purgeable space filled in.
+    public func with(purgeable: UInt64?) -> VolumeCapacity {
+        VolumeCapacity(name: name, mountPoint: mountPoint, total: total, used: used, free: free, purgeable: purgeable, isHidden: isHidden)
     }
 }
 
@@ -544,11 +617,40 @@ public struct DiskIO: Sendable, Equatable, Codable {
 }
 
 /// Disk statistics for one sample.
+/// Wear and temperature of the internal SSD, from the NVMe SMART / Health log page.
+public struct DiskHealth: Sendable, Equatable, Codable {
+    /// Vendor estimate of rated endurance used; can exceed 100.
+    public let percentageUsed: Int
+    public let availableSparePercent: Int
+    public let temperatureCelsius: Int?
+    public let bytesWritten: UInt64
+    public let powerOnHours: UInt64
+    public let needsAttention: Bool
+
+    /// Parses log page 02h. Multi-byte fields are little-endian and only their low 8 bytes are used.
+    public init?(smartLog log: [UInt8]) {
+        guard log.count >= 144 else { return nil }
+        func value(at offset: Int) -> UInt64 {
+            (0..<8).reduce(0) { $0 | UInt64(log[offset + $1]) << (8 * $1) }
+        }
+        let kelvin = Int(log[1]) | Int(log[2]) << 8
+        needsAttention = log[0] != 0
+        temperatureCelsius = kelvin > 0 ? kelvin - 273 : nil
+        availableSparePercent = Int(log[3])
+        percentageUsed = Int(log[5])
+        // One data unit is 1000 blocks of 512 bytes.
+        bytesWritten = value(at: 48).multipliedReportingOverflow(by: 512_000).partialValue
+        powerOnHours = value(at: 128)
+    }
+}
+
 public struct DiskSample: Sendable, Equatable, Codable {
     public let volumes: [VolumeCapacity]
     public let io: DiskIO?
+    public let health: DiskHealth?
 
-    public init(volumes: [VolumeCapacity] = [], io: DiskIO? = nil) {
+    public init(volumes: [VolumeCapacity] = [], io: DiskIO? = nil, health: DiskHealth? = nil) {
+        self.health = health
         self.volumes = volumes
         self.io = io
     }
@@ -564,6 +666,18 @@ public enum BatteryState: String, Sendable, Equatable, Codable {
 }
 
 /// Battery and power statistics for one sample.
+/// Battery level of a connected accessory such as a keyboard, mouse or trackpad.
+public struct AccessoryBattery: Sendable, Equatable, Codable, Identifiable {
+    public let name: String
+    public let percent: Int
+    public var id: String { name }
+
+    public init(name: String, percent: Int) {
+        self.name = name
+        self.percent = percent
+    }
+}
+
 public struct PowerSample: Sendable, Equatable, Codable {
     public let hasBattery: Bool
     public let charge: Double?
@@ -581,13 +695,19 @@ public struct PowerSample: Sendable, Equatable, Codable {
     public let amperageMilliAmps: Double?
     public let designCycleCount: Int?
     public let adapterName: String?
+    /// Whole-system power from the SMC, which desktops report too.
+    public let systemWatts: Double?
+    public let accessories: [AccessoryBattery]
+    /// Nil when no charger is connected or its details cannot be read.
+    public let charger: ChargerReading?
 
     public init(hasBattery: Bool, charge: Double? = nil, state: BatteryState? = nil,
                 timeRemaining: TimeInterval? = nil, cycleCount: Int? = nil, condition: String? = nil,
                 designCapacity: Int? = nil, currentMaxCapacity: Int? = nil,
                 powerDrawWatts: Double? = nil, adapterWatts: Double? = nil,
                 voltageVolts: Double? = nil, amperageMilliAmps: Double? = nil,
-                designCycleCount: Int? = nil, adapterName: String? = nil) {
+                designCycleCount: Int? = nil, adapterName: String? = nil, systemWatts: Double? = nil, accessories: [AccessoryBattery] = [],
+                charger: ChargerReading? = nil) {
         self.hasBattery = hasBattery
         self.charge = charge
         self.state = state
@@ -602,6 +722,9 @@ public struct PowerSample: Sendable, Equatable, Codable {
         self.amperageMilliAmps = amperageMilliAmps
         self.designCycleCount = designCycleCount
         self.adapterName = adapterName
+        self.systemWatts = systemWatts
+        self.accessories = accessories
+        self.charger = charger
     }
 
     /// Computed dynamic operational and visual power state variant.
@@ -627,6 +750,12 @@ public struct PowerSample: Sendable, Equatable, Codable {
 
     /// Whether the Mac is operating on battery power (normal or low).
     public var isUsingBatteryPower: Bool { variant == .discharging || variant == .lowBattery }
+
+    /// Computed battery health percentage from maximum capacity vs design capacity.
+    public var healthPercentage: Double? {
+        guard let cur = currentMaxCapacity, let des = designCapacity, des > 0 else { return nil }
+        return (Double(cur) / Double(des)) * 100.0
+    }
 }
 
 /// Distinct operational and visual power state variants.
@@ -817,5 +946,145 @@ public struct GPUSample: Sendable, Equatable, Codable {
         self.metalFeatureSet = metalFeatureSet
     }
 }
+
+/// Statistics for a single running process or application bundle.
+public struct ProcessInfoItem: Sendable, Equatable, Codable, Identifiable {
+    public var id: Int32 { pid }
+    public let pid: Int32
+    public let name: String
+    public let bundleID: String?
+    public let cpuPercent: Double
+    public let memoryBytes: UInt64
+    /// Disk bytes read plus written per second.
+    public let diskBytesPerSec: Double
+    /// Energy drawn since the previous sample, in watts.
+    public let energyWatts: Double
+    /// Share of one second the GPU spent on this process, 0...100.
+    public let gpuPercent: Double
+    /// Path of the app bundle this entry stands for, if it is an app.
+    public let appPath: String?
+
+    public init(
+        pid: Int32,
+        name: String,
+        bundleID: String? = nil,
+        cpuPercent: Double = 0.0,
+        memoryBytes: UInt64 = 0,
+        diskBytesPerSec: Double = 0.0,
+        energyWatts: Double = 0.0,
+        gpuPercent: Double = 0.0,
+        appPath: String? = nil
+    ) {
+        self.pid = pid
+        self.name = name
+        self.bundleID = bundleID
+        self.cpuPercent = cpuPercent
+        self.memoryBytes = memoryBytes
+        self.diskBytesPerSec = diskBytesPerSec
+        self.energyWatts = energyWatts
+        self.gpuPercent = gpuPercent
+        self.appPath = appPath
+    }
+}
+
+/// A process that is preventing the Mac or its display from sleeping.
+public struct SleepBlocker: Sendable, Equatable, Codable, Identifiable {
+    public enum Kind: Int, Sendable, Codable, Comparable {
+        case system
+        case display
+
+        public var label: String {
+            switch self {
+            case .system: return "Prevents sleep"
+            case .display: return "Keeps display on"
+            }
+        }
+
+        public static func < (lhs: Kind, rhs: Kind) -> Bool { lhs.rawValue < rhs.rawValue }
+
+        /// Maps an IOKit assertion type name; other assertion types do not block sleep.
+        public init?(assertionType: String) {
+            switch assertionType {
+            case "PreventUserIdleSystemSleep", "PreventSystemSleep", "NoIdleSleepAssertion": self = .system
+            case "PreventUserIdleDisplaySleep", "NoDisplaySleepAssertion": self = .display
+            default: return nil
+            }
+        }
+    }
+
+    public let pid: Int32
+    public let name: String
+    public let reason: String
+    public let kind: Kind
+    public var id: Int32 { pid }
+
+    public init(pid: Int32, name: String, reason: String, kind: Kind) {
+        self.pid = pid
+        self.name = name
+        self.reason = reason
+        self.kind = kind
+    }
+}
+
+/// Demand-driven top process snapshot across CPU and Memory.
+public struct ProcessSample: Sendable, Equatable, Codable {
+    public let topCPU: [ProcessInfoItem]
+    public let topMemory: [ProcessInfoItem]
+    public let topDisk: [ProcessInfoItem]
+    public let topEnergy: [ProcessInfoItem]
+    public let topGPU: [ProcessInfoItem]
+    /// Apps holding a power assertion that prevents sleep.
+    public let sleepBlockers: [SleepBlocker]
+    public let skippedCount: Int
+    /// Every app that uses something worth listing, busiest first.
+    public let apps: [AppUsage]
+    /// Apps left out of `apps` because they use next to nothing (`AppUsage.isNegligible`).
+    public let negligibleAppCount: Int
+
+    public init(
+        topCPU: [ProcessInfoItem] = [],
+        topMemory: [ProcessInfoItem] = [],
+        topDisk: [ProcessInfoItem] = [],
+        topEnergy: [ProcessInfoItem] = [],
+        sleepBlockers: [SleepBlocker] = [],
+        skippedCount: Int = 0,
+        topGPU: [ProcessInfoItem] = [],
+        apps: [AppUsage] = [],
+        negligibleAppCount: Int = 0
+    ) {
+        self.topCPU = topCPU
+        self.topMemory = topMemory
+        self.topDisk = topDisk
+        self.topEnergy = topEnergy
+        self.topGPU = topGPU
+        self.sleepBlockers = sleepBlockers
+        self.skippedCount = skippedCount
+        self.apps = apps
+        self.negligibleAppCount = negligibleAppCount
+    }
+}
+
+/// Selectable time range windows for history graphs (Tasks 7.5, 7.6, 8.10).
+public enum HistoryTimeRange: String, CaseIterable, Identifiable, Sendable, Codable {
+    case oneMinute = "1m"
+    case fiveMinutes = "5m"
+    case fifteenMinutes = "15m"
+    case oneHour = "1h"
+    case oneDay = "24h"
+
+    public var id: String { rawValue }
+
+    public var durationSeconds: Double {
+        switch self {
+        case .oneMinute: return 60
+        case .fiveMinutes: return 300
+        case .fifteenMinutes: return 900
+        case .oneHour: return 3600
+        case .oneDay: return 86400
+        }
+    }
+}
+
+
 
 

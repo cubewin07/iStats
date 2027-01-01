@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A type-erased wrapper for any `Sampler` conforming type or sample closure.
 public struct AnySampler: Sendable {
@@ -171,8 +172,8 @@ public actor SampleScheduler {
     private var defaultInterval: TimeInterval
     private var timeBudget: TimeInterval
     private var cadenceTasks: [CadenceKey: Task<Void, Never>] = [:]
-    private var continuations: [UUID: AsyncStream<MetricReading>.Continuation] = [:]
-    private var batchContinuations: [UUID: AsyncStream<[MetricReading]>.Continuation] = [:]
+    private nonisolated let listeners = Listeners<MetricReading>()
+    private nonisolated let batchListeners = Listeners<[MetricReading]>()
 
     /// Configurable timer coalescing tolerance ratio (default: 0.15, meaning 15% leeway).
     public private(set) var toleranceRatio: Double = 0.15
@@ -236,59 +237,44 @@ public actor SampleScheduler {
         for task in cadenceTasks.values {
             task.cancel()
         }
-        for continuation in continuations.values {
-            continuation.finish()
-        }
-        for batchContinuation in batchContinuations.values {
-            batchContinuation.finish()
-        }
+        listeners.finish()
+        batchListeners.finish()
     }
 
-    /// An `AsyncStream` delivering all live sampled metrics as they are produced.
-    nonisolated public var stream: AsyncStream<MetricReading> {
-        AsyncStream { continuation in
-            let id = UUID()
-            Task {
-                await self.addContinuation(id: id, continuation: continuation)
-            }
-            continuation.onTermination = { @Sendable _ in
-                Task {
-                    await self.removeContinuation(id: id)
+    /// An `AsyncStream` delivering all live sampled metrics as they are produced, from the moment it is made.
+    nonisolated public var stream: AsyncStream<MetricReading> { listeners.stream() }
+
+    /// An `AsyncStream` delivering live sampled metrics grouped atomically by cadence batch, from the moment it is made.
+    nonisolated public var batchStream: AsyncStream<[MetricReading]> { batchListeners.stream() }
+
+    /// Locked instead of isolated to the actor: a listener that had to wait for the actor missed what was sent before.
+    private final class Listeners<Element: Sendable>: Sendable {
+        private let continuations = OSAllocatedUnfairLock<[UUID: AsyncStream<Element>.Continuation]>(initialState: [:])
+
+        func stream() -> AsyncStream<Element> {
+            AsyncStream { continuation in
+                let id = UUID()
+                continuation.onTermination = { @Sendable [weak self] _ in
+                    _ = self?.continuations.withLock { $0.removeValue(forKey: id) }
                 }
+                continuations.withLock { $0[id] = continuation }
             }
+        }
+
+        var count: Int { continuations.withLock { $0.count } }
+
+        // Outside the lock, because ending a stream removes its listener.
+        func send(_ element: Element) {
+            for continuation in continuations.withLock({ Array($0.values) }) { continuation.yield(element) }
+        }
+
+        func finish() {
+            for continuation in continuations.withLock({ Array($0.values) }) { continuation.finish() }
         }
     }
 
-    /// An `AsyncStream` delivering live sampled metrics grouped atomically by cadence batch.
-    nonisolated public var batchStream: AsyncStream<[MetricReading]> {
-        AsyncStream { continuation in
-            let id = UUID()
-            Task {
-                await self.addBatchContinuation(id: id, continuation: continuation)
-            }
-            continuation.onTermination = { @Sendable _ in
-                Task {
-                    await self.removeBatchContinuation(id: id)
-                }
-            }
-        }
-    }
-
-    private func addContinuation(id: UUID, continuation: AsyncStream<MetricReading>.Continuation) {
-        continuations[id] = continuation
-    }
-
-    private func removeContinuation(id: UUID) {
-        continuations.removeValue(forKey: id)
-    }
-
-    private func addBatchContinuation(id: UUID, continuation: AsyncStream<[MetricReading]>.Continuation) {
-        batchContinuations[id] = continuation
-    }
-
-    private func removeBatchContinuation(id: UUID) {
-        batchContinuations.removeValue(forKey: id)
-    }
+    /// For tests.
+    nonisolated var listenerCount: Int { listeners.count + batchListeners.count }
 
     // MARK: - Registration & Configuration
 
@@ -566,7 +552,7 @@ public actor SampleScheduler {
     ) -> MetricReading {
         let category = sampler.category
         do {
-            let output = try sampler.sample()
+            let output = try autoreleasepool { try sampler.sample() }
             return MetricReading.wrap(category: category, value: output, timestamp: timestamp)
         } catch let error as SamplerError {
             return wrapError(error, category: category, timestamp: timestamp, timeout: timeout)
@@ -601,7 +587,7 @@ public actor SampleScheduler {
         do {
             let output = try await withThrowingTaskGroup(of: Sendable.self) { group in
                 group.addTask {
-                    try sampler.sample()
+                    try autoreleasepool { try sampler.sample() }
                 }
                 group.addTask {
                     try await Task.sleep(nanoseconds: budgetNanos)
@@ -623,9 +609,7 @@ public actor SampleScheduler {
     }
 
     private func publishIndividual(_ reading: MetricReading) {
-        for continuation in continuations.values {
-            continuation.yield(reading)
-        }
+        listeners.send(reading)
         if let onSample = self.onSample {
             onSample(reading)
         }
@@ -638,9 +622,7 @@ public actor SampleScheduler {
 
     private func publishBatch(_ readings: [MetricReading]) {
         guard !readings.isEmpty else { return }
-        for batchContinuation in batchContinuations.values {
-            batchContinuation.yield(readings)
-        }
+        batchListeners.send(readings)
         if let onBatchSample = self.onBatchSample {
             onBatchSample(readings)
         }

@@ -1,0 +1,3 @@
+const fs=require('fs');const {ROOT}=require('./lib');const m=JSON.parse(fs.readFileSync('boards.json'));
+for(const x of ['','-Dark'])for(const [n,t,f] of [['A-CPU-Apps','Every app, sortable',s=>s.replace('"g_tab":"p0"','"g_tab":"p1"')],['A-CPU-Detail','One app, up close',s=>s.replace('"sel":null','"sel":0')]]){const src=fs.readFileSync(`${ROOT}/A-CPU${x}.dc.html`,'utf8');const T=t+(x?', dark':'');const out=f(src);if(out===src)throw n;fs.writeFileSync(`${ROOT}/${n}${x}.dc.html`,out.replace(/<title>.*?<\/title>/,`<title>${T}</title>`));m[n+x]={title:T,w:420,h:772,radius:18}}
+fs.writeFileSync('boards.json',JSON.stringify(m,null,1));
