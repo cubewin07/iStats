@@ -372,6 +372,12 @@ final class ChartPointerView: NSView {
 
     // MARK: Pointer and keys
 
+    /// The chart listens as soon as it is in a window, and not only after AppKit asks for its areas.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil, trackingAreas.isEmpty { updateTrackingAreas() }
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
