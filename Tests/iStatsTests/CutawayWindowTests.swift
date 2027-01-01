@@ -190,11 +190,11 @@ final class CutawayWindowTests: XCTestCase {
         let stage = PictureStage.full(.category(.fan))
         for range in [2_317...7_826, 1_350...5_900, 1_200...7_200, 0...4_000] {
             for rest in [0.0, 0.1, 0.3, 0.5] {
-                for scale in [0.5, 0.7, 1.0] as [CGFloat] {
+                for (scale, seen) in [(0.5, 40...98), (0.7, 40...98), (1, 40...98), (1, 52...68), (1, nil)] as [(CGFloat, ClosedRange<Double>?)] {
                     let low = Double(range.lowerBound), width = Double(range.upperBound - range.lowerBound)
                     let speed: (Double) -> Double = { heat in low + width * (rest + (1 - rest) / (1 + exp(-(heat - 88) / 5))) }
-                    let reading = Reading.learned([Reading.fan("Fan", Int(speed(70)), range)], at: 70, seen: 40...98, used: 60...90, speed: speed)
-                    let layout = FanLayout(stage.low(scale), reading.plot), what = "\(range), from \(rest), at \(scale)"
+                    let reading = Reading.learned([Reading.fan("Fan", Int(speed(70)), range)], at: 70, seen: seen, speed: speed)
+                    let layout = FanLayout(stage.low(scale), reading.plot), what = "\(range), from \(rest), at \(scale), seen \(String(describing: seen))"
                     var texts: [CGRect] = []
                     for zone in FanNoiseZone.allCases {
                         let name = Cutaway.Typography.smallMedium.width(of: zone.title)

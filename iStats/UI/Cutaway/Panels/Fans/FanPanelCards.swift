@@ -164,8 +164,9 @@ struct FanDetails: View {
     private static let destination = FanPanelCards.destination
     static let title = "Last 15 minutes"
 
-    static let explanation = "The line is how your fans usually answer the heat, learned while iStats runs. The bright part is what the last hour "
-        + "used. The heat is that of the hottest sensor in your Mac. macOS sets the speed; iStats only reads it."
+    static let explanation = "The line is how your fans usually answer the heat. The bright part was measured on this Mac while iStats runs; the "
+        + "dashed part is an estimate. The heat is that of the hottest sensor, averaged over the last minute, because fans do not answer short "
+        + "peaks. Temperature shows the heat of this moment. macOS sets the speed; iStats only reads it."
 
     init(coordinator: MetricsCoordinator) {
         _feed = StateObject(wrappedValue: FanDetailsFeed(coordinator: coordinator))

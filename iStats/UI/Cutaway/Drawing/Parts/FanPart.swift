@@ -38,7 +38,7 @@ struct FanLayout: Hashable {
         height = stage.height
         showsDrawing = stage.showsDrawing
         isCompact = stage.height < 300
-        let plot = plot ?? FanPlot(curve: FanCurve(), fans: [], since: .distantPast)
+        let plot = plot ?? FanPlot(curve: FanCurve(), fans: [], celsius: nil)
         audible = plot.height(rpm: plot.audible)
         loud = plot.height(rpm: plot.loud)
     }
@@ -113,7 +113,8 @@ struct FanLayout: Hashable {
 struct FanPictureReading: Equatable {
     /// In the order of the Mac. The headline shows the fastest.
     let fans: [FanReading]
-    /// The hottest reading of this moment, which the curve is learned from too.
+    /// The heat that the fans answer: that of the hottest sensor over the last minute, which the curve is learned from too.
+    /// The Temperature panel shows the heat of the moment.
     let celsius: Double?
     let plot: FanPlot
     let sentence: Sentence
@@ -125,18 +126,9 @@ struct FanPictureReading: Equatable {
         let spoken: String
     }
 
-    /// The stretch of the line that glows.
-    static let used: TimeInterval = 3_600
-
     /// - Parameter sentence: Such as "Loud, after 6 hot" and "minutes of Xcode.", if the panel knows why. Left out,
     ///   the speed is compared with the usual one at this heat.
-    init(_ sample: FanSample, celsius: Double?, curve: FanCurve, now: Date, sentence: (first: String, second: String)? = nil) {
-        self.init(
-            sample, celsius: celsius, plot: FanPlot(curve: curve, fans: sample.fans, since: now.addingTimeInterval(-Self.used)),
-            usual: celsius.flatMap { curve.speed(at: $0) }, sentence: sentence)
-    }
-
-    init(_ sample: FanSample, celsius: Double?, plot: FanPlot, usual: FanCurve.Speed?, sentence: (first: String, second: String)? = nil) {
+    init(_ sample: FanSample, celsius: Double?, plot: FanPlot, sentence: (first: String, second: String)? = nil) {
         fans = sample.fans
         self.celsius = celsius.flatMap { $0.isFinite ? $0 : nil }
         self.plot = plot
@@ -148,6 +140,7 @@ struct FanPictureReading: Equatable {
             // above a picture that says "You can hear them".
             let range = plot.range.map { (Int($0.lowerBound), Int($0.upperBound)) }
             let judged = range.map { range in FanSample(fans: sample.fans.map { FanReading(name: $0.name, rpm: $0.rpm, minRPM: range.0, maxRPM: range.1) }) } ?? sample
+            let usual = plot.isLearned ? self.celsius.flatMap { plot.speed(at: $0) } : nil
             var text = PanelSentences.fans(judged, usual: usual) ?? ""
             if self.celsius == nil, plot.isLearned, let end = text.range(of: ". ") { text = text[..<end.upperBound] + "The heat is not known." }
             self.sentence = Self.broken(text, isLearning: !plot.isLearned)
@@ -197,9 +190,9 @@ struct FanPictureReading: Equatable {
     }
 
     func words(pointedAt pointed: Double?, isPaused: Bool, unit: Units.TemperatureUnit) -> Words? {
-        if let pointed, plot.isLearned {
+        if let pointed, !plot.line.isEmpty {
             let lead = "If it reaches \(TemperatureReading.degrees(pointed, unit)):"
-            guard let speed = plot.speed(at: pointed) else { return Words(lead: lead, speed: "not known yet", zone: "") }
+            guard let speed = plot.speed(at: pointed) else { return nil }
             return Words(
                 lead: lead, speed: "about " + Self.rpm((speed.rpm / 50).rounded() * 50) + " RPM", zone: plot.zone(rpm: speed.rpm).title)
         }
@@ -216,20 +209,15 @@ struct FanPictureReading: Equatable {
     static func limit(_ value: Double) -> String { rpm((value / 50).rounded() * 50) + " RPM" }
 }
 
-extension FanPlot {
-    /// False while there is too little to draw a line.
-    var isLearned: Bool { !line.isEmpty }
-}
-
 // MARK: - Live layers
 
-/// The line with its colours, and the stretch that the last hour used. It changes only when something was learned.
+/// The line with its colours: bright where this Mac was measured, dashed where it is an estimate. It changes only when something
+/// was learned.
 struct FanLine: Hashable {
     /// Points of the picture, close enough together to look round.
     private let whole: [CGPoint]
     private let measured: [[CGPoint]]
     private let guessed: [[CGPoint]]
-    private let used: [CGPoint]
     private let bottom: CGFloat
     private let top: CGFloat
     private let isPaused: Bool
@@ -247,7 +235,6 @@ struct FanLine: Hashable {
         whole = points(first.start.x...last.end.x)
         measured = reading.plot.stretches.filter { !$0.isGuess }.map { points($0.celsius) }
         guessed = reading.plot.stretches.filter(\.isGuess).map { points($0.celsius) }
-        used = reading.plot.used.map(points) ?? []
         bottom = layout.bottom
         top = layout.top
         self.isPaused = isPaused
@@ -269,9 +256,10 @@ struct FanLine: Hashable {
         painter.area(
             area, colors, x: x, strength: CutawayPalette.fanAreaFade(dark: painter.isDark), y: top...bottom,
             ends: (first.x > 0 ? first.x : nil, last.x < 420 ? last.x : nil))
-        for stretch in measured { painter.line(path(stretch), colors, x: x, width: 2.5, opacity: 0.5) }
         for stretch in guessed { painter.line(path(stretch), colors, x: x, width: 2.5, opacity: 0.5, dash: [1, 6]) }
-        if !used.isEmpty { painter.line(path(used), colors, x: x, width: 6, glow: (15, CGFloat(CutawayPalette.fanGlow(dark: painter.isDark)))) }
+        for stretch in measured {
+            painter.line(path(stretch), colors, x: x, width: 6, glow: (15, CGFloat(CutawayPalette.fanGlow(dark: painter.isDark))))
+        }
     }
 }
 
@@ -327,16 +315,15 @@ enum FanPointer {
         return scrub
     }
 
-    /// Takes the pointer, the arrow keys and VoiceOver, and shows nothing itself. Before a curve is learned there is
-    /// nothing to point at.
+    /// Takes the pointer, the arrow keys and VoiceOver, and shows nothing itself.
     static func target(
-        _ scrub: ChartScrub, isLearned: Bool, resting: Double?, size: CGSize, spoken: @escaping (Double?) -> String
+        _ scrub: ChartScrub, hasLine: Bool, resting: Double?, size: CGSize, spoken: @escaping (Double?) -> String
     ) -> ChartPointerView.Target {
         let plot = ChartPlot(start: FanPlot.axis.lowerBound, end: FanPlot.axis.upperBound, maximum: 1, rect: CGRect(origin: .zero, size: size))
         // The arrow keys go on from the heat of now.
         let resting = resting.map { min(FanPlot.axis.upperBound, max(FanPlot.axis.lowerBound, $0.rounded())) }
         return .init(
-            chart: chart, plot: plot, points: isLearned ? degrees : [], longestGap: longestGap, resting: isLearned ? resting : nil, scrub: scrub,
+            chart: chart, plot: plot, points: hasLine ? degrees : [], longestGap: longestGap, resting: hasLine ? resting : nil, scrub: scrub,
             destination: FanArt.destination, lineStrength: 0, summary: "Fan speed against heat",
             spoken: { [weak scrub] _ in spoken(scrub?.model.moment) }, spokenStep: 5)
     }
@@ -506,7 +493,7 @@ struct FanPicture: View {
     private func surface(_ reading: FanPictureReading, _ layout: FanLayout, isPaused: Bool) -> some View {
         let unit = unit
         return ChartPointerSurface(target: FanPointer.target(
-            pointer, isLearned: reading.plot.isLearned, resting: reading.celsius, size: layout.pointing.size
+            pointer, hasLine: !reading.plot.line.isEmpty, resting: reading.celsius, size: layout.pointing.size
         ) { pointed in
             reading.words(pointedAt: pointed, isPaused: isPaused, unit: unit)
                 .map { [$0.lead.replacingOccurrences(of: "°:", with: " degrees,"), $0.speed + ".", $0.zone].joined(separator: " ") } ?? "No reading"
@@ -613,16 +600,16 @@ struct FanGauge: Hashable {
 extension FanPictureReading {
 
     /// The curve of the boards (`cv` in `part3.js`).
-    private static func boardSpeed(_ celsius: Double) -> Double { 1350 + 4550 / (1 + exp(-(celsius - 70) / 10)) }
+    private static func boardSpeed(_ celsius: Double) -> Double { 1350 + 4550 * FanCurve.boardShare(celsius) }
 
-    /// The boards have the zones of a fan without a known range, but the top of this one.
+    /// The stretch that glows on the boards is the one that was measured.
     static func board(isLoud: Bool, sentence: (String, String)? = nil) -> FanPictureReading {
         let fans = boardFans(isLoud: isLoud), celsius = isLoud ? 84.0 : 58
-        let points = stride(from: 25.0, through: 105, by: 2).map { FanCurve.Point(celsius: $0, rpm: boardSpeed($0), isGuess: false) }
+        let points = stride(from: 25.0, through: 105, by: 2).map { FanCurve.Point(celsius: $0, rpm: boardSpeed($0)) }
         let plot = FanPlot(
-            points: points, used: isLoud ? 52...87 : 44...65, range: 1350...5900, limits: (3000, 4500), fastest: Double(fans[1].rpm))
+            points: points, measured: [isLoud ? 52...87 : 44...65], range: 1350...5900, limits: (3000, 4500), fastest: Double(fans[1].rpm), isLearned: true)
         return FanPictureReading(
-            FanSample(fans: fans), celsius: celsius, plot: plot, usual: plot.speed(at: celsius),
+            FanSample(fans: fans), celsius: celsius, plot: plot,
             sentence: isLoud ? ("Loud, after 6 hot", "minutes of Xcode.") : nil)
     }
 
@@ -635,15 +622,13 @@ extension FanPictureReading {
         FanReading(name: name, rpm: rpm, minRPM: range?.lowerBound, maxRPM: range?.upperBound)
     }
 
-    /// What `FanCurve` makes of a Mac that was between these temperatures, the last hour in the second range.
+    /// What `FanCurve` makes of a Mac that was between these temperatures.
     static func learned(
-        _ fans: [FanReading], at celsius: Double?, seen: ClosedRange<Double>?, used: ClosedRange<Double>? = nil, speed: (Double) -> Double = { 1200 + 6000 / (1 + exp(-($0 - 72) / 9)) }
+        _ fans: [FanReading], at celsius: Double?, seen: ClosedRange<Double>?, speed: (Double) -> Double = { 1200 + 6000 / (1 + exp(-($0 - 72) / 9)) }
     ) -> FanPictureReading {
         var curve = FanCurve()
-        let now = BoardMoment.now
-        if let seen { for heat in stride(from: seen.lowerBound, through: seen.upperBound, by: 1) { curve.record(celsius: heat, rpm: speed(heat), at: now.addingTimeInterval(-7200)) } }
-        if let used { for heat in stride(from: used.lowerBound, through: used.upperBound, by: 1) { curve.record(celsius: heat, rpm: speed(heat), at: now.addingTimeInterval(-600)) } }
-        return FanPictureReading(FanSample(fans: fans), celsius: celsius, curve: curve, now: now)
+        if let seen { for heat in stride(from: seen.lowerBound, through: seen.upperBound, by: 1) { curve.record(celsius: heat, rpm: speed(heat), at: BoardMoment.now) } }
+        return FanPictureReading(FanSample(fans: fans), celsius: celsius, plot: FanPlot(curve: curve, fans: fans, celsius: celsius))
     }
 }
 
@@ -653,7 +638,7 @@ extension GalleryPart {
         let full = PictureStage.full(FanArt.destination), pair = [Reading.fan("Left Fan", 2050), Reading.fan("Right Fan", 2210)]
         func percent(_ percent: Int) -> Reading {
             let rpm = 1200 + 60 * percent
-            return .learned([Reading.fan("Left Fan", rpm - (percent > 0 ? 40 : 0)), Reading.fan("Right Fan", rpm)], at: 30 + Double(percent) * 0.7, seen: 30...100, used: 40...62)
+            return .learned([Reading.fan("Left Fan", rpm - (percent > 0 ? 40 : 0)), Reading.fan("Right Fan", rpm)], at: 30 + Double(percent) * 0.7, seen: 30...100)
         }
         var headline = full
         headline.showsDrawing = false
@@ -663,11 +648,11 @@ extension GalleryPart {
                 fanCase("board", .board(isLoud: false), full), fanCase("loud", .board(isLoud: true), full, board: "A-Fans-Loud"),
                 fanCase("pointed", .board(isLoud: false), full, pointed: 75),
                 fanCase("0", percent(0), full), fanCase("50", percent(50), full), fanCase("100", percent(100), full),
-                fanCase("one-fan", .learned([Reading.fan("Fan", 3400)], at: 70, seen: 40...88, used: 55...74), full),
-                fanCase("no-range", .learned([Reading.fan("Fan 1", 2400, nil), Reading.fan("Fan 2", 2200, nil)], at: 61, seen: 42...78, used: 50...66), full),
+                fanCase("one-fan", .learned([Reading.fan("Fan", 3400)], at: 70, seen: 40...88), full),
+                fanCase("no-range", .learned([Reading.fan("Fan 1", 2400, nil), Reading.fan("Fan 2", 2200, nil)], at: 61, seen: 42...78), full),
                 fanCase("learning", .learned(pair, at: 58, seen: 56...59), full),
-                fanCase("stopped", .learned([Reading.fan("Left Fan", 0), Reading.fan("Right Fan", 0)], at: 41, seen: 36...84, used: 38...50, speed: { $0 < 60 ? 0 : 1200 + ($0 - 60) * 120 }), full),
-                fanCase("no-heat", .learned(pair, at: nil, seen: 40...90, used: 52...64), full),
+                fanCase("stopped", .learned([Reading.fan("Left Fan", 0), Reading.fan("Right Fan", 0)], at: 41, seen: 36...84, speed: { $0 < 60 ? 0 : 1200 + ($0 - 60) * 120 }), full),
+                fanCase("no-heat", .learned(pair, at: nil, seen: 40...90), full),
                 fanCase("fahrenheit", .board(isLoud: false), full, unit: .fahrenheit),
                 fanCase("paused", .board(isLoud: false), full.with(.paused)), fanCase("first", nil, full.with(.first)),
                 fanCase("missing", nil, full.with(.missing("No fan reading. macOS is not reporting it right now."))),

@@ -55,8 +55,8 @@ final class CoordinatorLiveDataTests: XCTestCase {
 
     func testFanCurveLearnsWhilePanelsAreClosed() throws {
         let coordinator = try makeCoordinator()
-        for step in 0..<5 {
-            let seconds = Double(step) * 6, celsius = 61 + Double(step) * 2, rpm = 2_000 + step * 200
+        for step in 0..<80 {
+            let seconds = Double(step) * 6, celsius = 65.0, rpm = 2_400
             // The order in a batch does not matter, and the two may come in separate batches.
             switch step % 3 {
             case 0: coordinator.handleReadings([thermal(celsius, at: seconds), fan([1_000, rpm], at: seconds)])
@@ -67,8 +67,9 @@ final class CoordinatorLiveDataTests: XCTestCase {
             }
         }
         XCTAssertTrue(coordinator.fanCurve.isReady)
-        XCTAssertEqual(coordinator.fanCurve.seenRange, 60...70)
-        XCTAssertEqual(try XCTUnwrap(coordinator.fanCurve.speed(at: 65)).rpm, 2_400, accuracy: 0.001)
+        XCTAssertEqual(coordinator.fanCurve.measured, [64...66])
+        XCTAssertEqual(coordinator.fanCurve.line(over: 65...65)[0].rpm, 2_400, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(coordinator.fanHeat.celsius), 65, accuracy: 0.001)
     }
 
     func testNoFanCurveOnAMacWithoutFansOrTemperatures() throws {
@@ -121,6 +122,6 @@ final class CoordinatorLiveDataTests: XCTestCase {
         XCTAssertEqual(changes, 4, "one for each latest reading")
         withExtendedLifetime(watcher) {}
         XCTAssertNotNil(coordinator.fastestDownload.bytesPerSecond)
-        XCTAssertNotNil(coordinator.fanCurve.seenRange)
+        XCTAssertNotNil(coordinator.fanHeat.celsius)
     }
 }

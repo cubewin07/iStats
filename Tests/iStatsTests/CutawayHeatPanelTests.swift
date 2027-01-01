@@ -278,6 +278,8 @@ final class CutawayHeatPanelTests: XCTestCase {
         func reading(_ driver: InstrumentGalleryTelemetryDriver) -> FanPictureReading? { FanFeed(coordinator: driver.coordinator, preferences: driver.preferences).reading }
         let learning = try XCTUnwrap(reading(Self.board(hours: 0.02)))
         XCTAssertFalse(learning.plot.isLearned)
+        XCTAssertEqual(learning.sentence.first, "Learning how your")
+        XCTAssertFalse(learning.plot.line.isEmpty, "The estimate is there from the start")
         XCTAssertTrue(try XCTUnwrap(reading(Self.board())).plot.isLearned)
 
         let loud = Self.board(isLoud: true)
@@ -304,11 +306,34 @@ final class CutawayHeatPanelTests: XCTestCase {
         XCTAssertFalse(spoken.contains { $0.contains("Who makes the heat") || $0.contains("RPM") }, "\(spoken)")
     }
 
+    /// Finding 5: the hottest sensor of this Mac jumped while the fans stayed at their slowest speed. The marker moved with it, and the
+    /// line became flat up to 100 degrees.
+    func testPeaksMoveNeitherTheMarkerNorTheCurve() throws {
+        let fans = [FanReading(name: "Left fan", rpm: 2_317, minRPM: 2_317, maxRPM: 7_826)], driver = Self.board(sensors: [("CPU Package", 62)], fans: fans)
+        let start = Date().addingTimeInterval(600), coordinator = driver.coordinator, feed = FanFeed(coordinator: coordinator, preferences: driver.preferences)
+        var places: [CGFloat] = []
+        for step in 0..<240 {
+            let date = start.addingTimeInterval(Double(step) * 2), celsius = step % 30 < 4 ? 88.0 : 62
+            coordinator.handleReadings([
+                .thermal(Sample(value: ThermalSample(sensors: Self.sensors([("CPU Package", celsius)])), timestamp: date)), .fan(Sample(value: FanSample(fans: fans), timestamp: date)),
+            ])
+            guard step > 60, step % 10 == 0 else { continue }
+            feed.setSeen(false)
+            feed.setSeen(true)
+            let reading = try XCTUnwrap(feed.reading), marker = try XCTUnwrap(reading.marker(FanLayout(.full(FanArt.destination), reading.plot)))
+            XCTAssertEqual(reading.plot.speed(at: try XCTUnwrap(reading.celsius))?.isGuess, false, "The marker is on the bright part")
+            places.append(marker.x)
+        }
+        XCTAssertLessThan(try XCTUnwrap(places.max()) - (try XCTUnwrap(places.min())), 12, "2 degrees")
+        XCTAssertGreaterThan(try XCTUnwrap(feed.reading?.plot.speed(at: 90)).rpm, 4_500)
+        XCTAssertEqual(feed.reading?.plot.speed(at: 90)?.isGuess, true)
+    }
+
     func testFanDetails() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000), sample = Sample(value: FanSample(fans: Self.fans(2_310, 2_490)), timestamp: start)
         let minutes = [BucketPoint(timestamp: start.timeIntervalSince1970 - 600, min: 1_400, max: 3_900.4, mean: 2_000)]
         let reading = FanDetailsReading(
-            sample, plot: FanPlot(curve: FanCurve(), fans: sample.value.fans, since: start), day: DayRange(minutes, at: start),
+            sample, plot: FanPlot(curve: FanCurve(), fans: sample.value.fans, celsius: 58), day: DayRange(minutes, at: start),
             clock: { _ in "11:20" }) { _ in [] }
         XCTAssertEqual(reading.fans.map(\.range), ["1,350 to 5,900 RPM", "1,350 to 5,900 RPM"])
         XCTAssertEqual(reading.fans.map(\.share), sample.value.fans.map(FanGauge.words))
@@ -517,7 +542,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         /// How much cooler than now it was.
         func cooler(_ age: TimeInterval) -> Double {
             let minutes = age / 60, wave = 1.2 * sin(age / 137) + 0.8 * sin(age / 61)
-            if isLoud { return minutes < 6 ? minutes * 1.2 : min(26, 16 + (minutes - 6) * 4) + wave }
+            if isLoud { return minutes < 6 ? max(0, minutes - 1) * 1.44 : min(26, 16 + (minutes - 6) * 4) + wave }
             if minutes < 13 { return max(0, minutes - 5) * 1.3 + (age < 5 ? 0 : wave / 2) }
             // Once today it was 71 degrees.
             return 10.4 + wave / 4 - 23.4 * exp(-pow((minutes - 75) / 14, 2))

@@ -87,6 +87,8 @@ public final class MetricsCoordinator: ObservableObject {
     /// How the fans answer the heat, learned for as long as iStats runs (in-memory only; ADR 0006, ADR 0019).
     /// Not published: it changes only together with `latestThermal` or `latestFan`.
     public var fanCurve: FanCurve { fanCurveFeed.curve }
+    /// The heat of the last minute, which the fans answer.
+    public var fanHeat: SteadyHeat { fanCurveFeed.heat }
     private var fanCurveFeed = FanCurveFeed()
 
     /// The speed of each fan over the last quarter of an hour (in-memory only; ADR 0006).

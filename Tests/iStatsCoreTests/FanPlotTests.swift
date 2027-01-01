@@ -4,71 +4,79 @@ import XCTest
 final class FanPlotTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_000_000)
 
-    private func curve(_ range: ClosedRange<Double>, ago: TimeInterval = 7200, rpm: (Double) -> Double = { 1000 + $0 * 40 }) -> FanCurve {
+    private func curve(_ range: ClosedRange<Double>, rpm: (Double) -> Double = { 1000 + $0 * 40 }) -> FanCurve {
         var curve = FanCurve()
-        for heat in stride(from: range.lowerBound, through: range.upperBound, by: 1) { curve.record(celsius: heat, rpm: rpm(heat), at: now.addingTimeInterval(-ago)) }
+        for heat in stride(from: range.lowerBound, through: range.upperBound, by: 1) { curve.record(celsius: heat, rpm: rpm(heat), at: now) }
         return curve
     }
 
     private func fan(_ rpm: Int, _ low: Int? = 1200, _ high: Int? = 7200) -> FanReading { FanReading(name: "Fan", rpm: rpm, minRPM: low, maxRPM: high) }
 
     func testZonesFollowTheRangeOfTheFan() {
-        let known = FanPlot(curve: FanCurve(), fans: [fan(2000, 1350, 5900)], since: now)
+        let known = FanPlot(curve: FanCurve(), fans: [fan(2000, 1350, 5900)], celsius: nil)
         XCTAssertEqual(known.audible, 3000, accuracy: 0.01)
         XCTAssertEqual(known.loud, 4500, accuracy: 0.01)
-        XCTAssertEqual(FanPlot(curve: FanCurve(), fans: [fan(2000)], since: now).top, 7500)
-        let unknown = FanPlot(curve: FanCurve(), fans: [fan(2000, nil, nil)], since: now)
+        XCTAssertEqual(FanPlot(curve: FanCurve(), fans: [fan(2000)], celsius: nil).top, 7332, accuracy: 1)
+        let unknown = FanPlot(curve: FanCurve(), fans: [fan(2000, nil, nil)], celsius: nil)
         XCTAssertEqual([unknown.audible, unknown.loud, unknown.top], [3000, 4500, 6000])
         XCTAssertNil(unknown.range)
-        XCTAssertEqual(FanPlot(curve: FanCurve(), fans: [fan(2000, 0, 0), fan(2000, 5000, 100)], since: now).top, 6000, "A range that cannot be true is none")
+        XCTAssertEqual(FanPlot(curve: FanCurve(), fans: [fan(2000, 0, 0), fan(2000, 5000, 100)], celsius: nil).top, 6000, "A range that cannot be true is none")
     }
 
     func testTheTopGrowsWithAFasterFan() {
-        XCTAssertEqual(FanPlot(curve: FanCurve(), fans: [fan(13_100, nil, nil)], since: now).top, 13_500)
-        XCTAssertLessThanOrEqual(FanPlot(curve: FanCurve(), fans: [fan(7300)], since: now).height(rpm: 7300), 1)
+        XCTAssertEqual(FanPlot(curve: FanCurve(), fans: [fan(13_100, nil, nil)], celsius: nil).top, 13_500)
+        XCTAssertLessThanOrEqual(FanPlot(curve: FanCurve(), fans: [fan(7300)], celsius: nil).height(rpm: 7300), 1)
     }
 
     func testTheZonesDoNotJumpWhenAnotherFanBecomesTheFastest() {
         let slow = fan(2000, 1000, 5000), fast = fan(2100, 1500, 6000)
-        let one = FanPlot(curve: FanCurve(), fans: [slow, fast], since: now), other = FanPlot(curve: FanCurve(), fans: [fan(2200, 1000, 5000), fast], since: now)
+        let one = FanPlot(curve: FanCurve(), fans: [slow, fast], celsius: nil), other = FanPlot(curve: FanCurve(), fans: [fan(2200, 1000, 5000), fast], celsius: nil)
         XCTAssertEqual(one, other)
         XCTAssertEqual(one.range, 1000...6000)
     }
 
-    func testWithoutEnoughReadingsThereIsNoLine() {
-        let plot = FanPlot(curve: curve(50...55), fans: [fan(2000)], since: now)
-        XCTAssertTrue(plot.line.isEmpty)
-        XCTAssertTrue(plot.stretches.isEmpty)
-        XCTAssertNil(plot.used)
-        XCTAssertNil(plot.speed(at: 52))
+    /// The board's fan goes from 1,350 to 5,900 on a scale of 6,000. Every fan has that place, and so the zones have theirs.
+    func testTheRangeOfEveryFanIsWhereTheBoardHasIt() {
+        for (low, high) in [(1350, 5900), (2317, 7826), (1200, 7200), (0, 4000), (1900, 2300)] {
+            let plot = FanPlot(curve: FanCurve(), fans: [fan(low, low, high)], celsius: 58)
+            XCTAssertEqual(plot.height(rpm: Double(low)), 0.225, accuracy: 1e-6)
+            XCTAssertEqual(plot.height(rpm: Double(high)), 5900.0 / 6000, accuracy: 1e-6)
+            XCTAssertEqual(plot.height(rpm: plot.audible), 0.5, accuracy: 1e-6, "y 224")
+            XCTAssertEqual(plot.height(rpm: plot.loud), 0.75, accuracy: 1e-6, "y 177")
+            XCTAssertLessThanOrEqual(plot.height(rpm: Double(high) * 3), 1)
+            XCTAssertEqual(plot.height(rpm: -1), 0)
+        }
+        let rest = FanPlot(curve: FanCurve(), fans: [fan(0, 2317, 7826)], celsius: 40)
+        XCTAssertEqual(rest.height(rpm: 0), 0)
+        XCTAssertEqual(rest.height(rpm: 2316.9), 0.225, accuracy: 0.001, "No jump where the fan starts")
+        let unknown = FanPlot(curve: FanCurve(), fans: [fan(2000, nil, nil)], celsius: 58)
+        XCTAssertEqual(unknown.height(rpm: 3000), 0.5, accuracy: 1e-6)
     }
 
-    func testOnlyTheSeenStretchIsNoGuess() throws {
-        let plot = FanPlot(curve: curve(50...80), fans: [fan(2000)], since: now)
-        XCTAssertEqual(plot.stretches.map(\.isGuess), [true, false, true])
-        XCTAssertEqual(try XCTUnwrap(plot.speed(at: 65)).rpm, 3600, accuracy: 40)
-        XCTAssertEqual(plot.speed(at: 65)?.isGuess, false)
-        XCTAssertEqual(plot.speed(at: 95)?.isGuess, true)
+    /// In the first minute everything is an estimate that goes through the reading.
+    func testTheFirstMinute() throws {
+        let plot = FanPlot(curve: FanCurve(), fans: [fan(2317, 2317, 7826)], celsius: 58)
+        XCTAssertFalse(plot.isLearned)
+        XCTAssertEqual(plot.stretches, [.init(celsius: 25...105, isGuess: true)])
+        XCTAssertEqual(try XCTUnwrap(plot.speed(at: 58)).rpm, 2317, accuracy: 60, "Two pixels")
+        XCTAssertTrue(FanPlot(curve: FanCurve(), fans: [], celsius: 58).line.isEmpty)
     }
 
-    func testWithoutARangeNothingIsSaidBeyondWhatWasSeen() {
-        let plot = FanPlot(curve: curve(50...80), fans: [fan(2000, nil, nil)], since: now)
-        XCTAssertEqual(plot.stretches.map(\.isGuess), [false])
-        XCTAssertNil(plot.speed(at: 95))
+    func testOnlyWhatWasSeenIsNoGuess() throws {
+        for (low, high) in [(1200, 7200), (nil, nil)] as [(Int?, Int?)] {
+            let plot = FanPlot(curve: curve(50...79), fans: [fan(2000, low, high)], celsius: 65)
+            XCTAssertTrue(plot.isLearned)
+            XCTAssertEqual(plot.stretches, [.init(celsius: 25...50, isGuess: true), .init(celsius: 50...80, isGuess: false), .init(celsius: 80...105, isGuess: true)])
+            XCTAssertEqual(try XCTUnwrap(plot.speed(at: 65)).rpm, 3600, accuracy: 40)
+            XCTAssertEqual(plot.speed(at: 65)?.isGuess, false)
+            XCTAssertEqual(plot.speed(at: 95)?.isGuess, true)
+        }
     }
 
-    func testTheUsedStretchIsThatOfTheTimeAskedFor() {
-        var learned = curve(40...90)
-        for heat in 52...59 { learned.record(celsius: Double(heat), rpm: 3000, at: now) }
-        XCTAssertEqual(FanPlot(curve: learned, fans: [fan(2000)], since: now.addingTimeInterval(-3600)).used, 52...60)
-        XCTAssertNil(FanPlot(curve: curve(40...90), fans: [fan(2000)], since: now).used)
-    }
-
-    func testCalmKeepsBothEndsAndTheLevel() {
-        XCTAssertEqual(FanPlot.calm([1000, 2000, 1000, 2000, 1000]).first, 1000)
-        XCTAssertEqual(FanPlot.calm([1000, 2000, 1000, 2000, 1010]).last, 1010)
-        XCTAssertEqual(FanPlot.calm(Array(repeating: 1500, count: 20)), Array(repeating: 1500, count: 20))
-        XCTAssertEqual(FanPlot.calm([]), [])
+    func testAHoleIsAnEstimate() {
+        var learned = curve(50...55)
+        for heat in 70...73 { learned.record(celsius: Double(heat), rpm: 3800, at: now) }
+        XCTAssertEqual(FanPlot(curve: learned, fans: [fan(2000)], celsius: 60).stretches.map(\.isGuess), [true, false, true, false, true])
     }
 }
 

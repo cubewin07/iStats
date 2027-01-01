@@ -37,10 +37,10 @@ final class FanFeed: ObservableObject {
     }
 
     private static func reading(_ fan: Sample<FanSample>, _ coordinator: MetricsCoordinator) -> FanPictureReading {
-        let now = fan.timestamp, curve = coordinator.fanCurve
+        let now = fan.timestamp, heat = coordinator.fanHeat
         // Without a recent temperature the marker would stand at a heat that is long gone.
-        let celsius = coordinator.latestThermal.flatMap { abs($0.timestamp.timeIntervalSince(now)) <= HistorySeries.longestGap ? $0.value.peakTemperatureCelsius : nil }
-        let plot = FanPlot(curve: curve, fans: fan.value.fans, since: now.addingTimeInterval(-FanPictureReading.used))
+        let celsius = heat.date.flatMap { abs($0.timeIntervalSince(now)) <= HistorySeries.longestGap ? heat.celsius : nil }
+        let plot = FanPlot(curve: coordinator.fanCurve, fans: fan.value.fans, celsius: celsius)
         var sentence: (first: String, second: String)?
         if let fastest = fan.value.fans.map(\.rpm).max(), plot.zone(rpm: Double(fastest)) == .loud,
            let app = coordinator.latestProcesses?.value.apps.max(by: { $0.energyWatts < $1.energyWatts }), app.energyWatts > 0 {
@@ -53,7 +53,7 @@ final class FanFeed: ObservableObject {
             sentence = PanelSentences.loudFans(
                 heat: minutes.sorted { $0.key < $1.key }.map { ChartPoint(timestamp: $0.key, value: $0.value) }, app: coordinator.appHistory[app.id], at: now)
         }
-        return FanPictureReading(fan.value, celsius: celsius, plot: plot, usual: celsius.flatMap { curve.speed(at: $0) }, sentence: sentence)
+        return FanPictureReading(fan.value, celsius: celsius, plot: plot, sentence: sentence)
     }
 }
 
@@ -199,7 +199,7 @@ final class FanDetailsFeed: ObservableObject {
         guard let sample = coordinator.latestFan, !sample.value.fans.isEmpty else { return }
         let now = sample.timestamp, speeds = coordinator.fanSpeeds
         let next = FanDetailsReading(
-            sample, plot: FanPlot(curve: coordinator.fanCurve, fans: sample.value.fans, since: now),
+            sample, plot: FanPlot(curve: coordinator.fanCurve, fans: sample.value.fans, celsius: coordinator.fanHeat.celsius),
             day: DayRange(
                 coordinator.bucketedScalarHistory(
                     for: .fanMaxRPM, duration: DayRange.duration(at: now), bucketWidth: MinuteSeries.bucketSeconds, referenceDate: now),
