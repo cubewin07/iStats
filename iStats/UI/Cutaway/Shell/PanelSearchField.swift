@@ -12,7 +12,7 @@ struct PanelSearchField: View {
     var body: some View {
         let colors = Cutaway.colors(for: destination)
         HStack(spacing: 10) {
-            PartIcon.search.view(.search)
+            PartIcon.search.view(.search).allowsHitTesting(false)
             TextField("", text: $query)
                 // The field draws its own prompt in the colour of its text.
                 .background(alignment: .leading) {
@@ -31,8 +31,8 @@ struct PanelSearchField: View {
         .foregroundStyle(colors.controlText)
         .padding(.horizontal, 14)
         .frame(height: 34)
-        .background(Capsule(style: .circular).fill(colors.controlFill))
-        .contentShape(Capsule())
-        .onTapGesture { isSearching.wrappedValue = true }
+        // Behind the field and not around it: on macOS 26 the field keeps the end of a click, and a gesture around it that
+        // still waits for that end would take the next click, on a row of the list.
+        .background(Capsule(style: .circular).fill(colors.controlFill).contentShape(Capsule()).onTapGesture { isSearching.wrappedValue = true })
     }
 }

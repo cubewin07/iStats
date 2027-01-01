@@ -150,7 +150,7 @@ private struct SettingsSidebarColumn: View {
 
     private var search: some View {
         HStack(spacing: 10) {
-            PartIcon.search.view(.search)
+            PartIcon.search.view(.search).allowsHitTesting(false)
             TextField("", text: $query)
                 .background(alignment: .leading) {
                     if query.isEmpty {
@@ -174,9 +174,8 @@ private struct SettingsSidebarColumn: View {
         .foregroundStyle(settingsColors.text)
         .padding(.horizontal, 14)
         .frame(height: Cutaway.SettingsSize.search)
-        .background(CardGround(destination: .overview, radius: Cutaway.SettingsSize.search / 2))
-        .contentShape(Capsule())
-        .onTapGesture { isSearching = true }
+        // Behind the field and not around it, see `PanelSearchField`.
+        .background(CardGround(destination: .overview, radius: Cutaway.SettingsSize.search / 2).contentShape(Capsule()).onTapGesture { isSearching = true })
     }
 
     /// The arrow keys walk through the results, or through the pages while nothing is searched for.

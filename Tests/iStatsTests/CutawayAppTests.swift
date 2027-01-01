@@ -325,35 +325,40 @@ final class CutawayAppTests: XCTestCase {
         panel.close()
     }
 
+    /// One click must be enough, whatever was clicked before it. Places are counted from the top left, like the boards.
     func testAClickOnARowOpensItsCardAndAClickOutsideClosesIt() throws {
-        let driver = Self.boardDriver()
-        let panel = MetricPanel(contentRect: NSRect(x: -9_000, y: -9_000, width: 420, height: 788), metrics: .cutaway)
-        panel.setSwiftUIContent(CutawayShellTests.panel(Self.cpu, driver, tab: .apps))
-        panel.makeKeyAndOrderFront(nil)
-        PictureCostTests.pause(0.4)
-        /// Counted from the top left, like the boards.
-        func click(_ x: CGFloat, _ y: CGFloat) throws {
-            try SettingsWindowProbe.click(panel, at: NSPoint(x: x, y: panel.frame.height - y))
-            PictureCostTests.pause(0.35)
-        }
-        /// A slow computer needs longer, but one click must be enough.
-        func wait(_ isDone: () -> Bool) { for _ in 0..<60 where !isDone() { PictureCostTests.pause(0.05) } }
-        try click(120, 187)
-        wait { panel.firstResponder is NSText }
-        XCTAssertTrue(panel.firstResponder is NSText, "The search field takes a click")
-        try click(100, 390)
-        wait { panel.closeOverlay != nil && !(panel.firstResponder is NSText) }
-        if panel.closeOverlay == nil {
+        for (start, place) in [("the panel opened", nil), ("the magnifying glass", CGPoint(x: 36, y: 187)), ("the search field", CGPoint(x: 120, y: 187))] {
+            let panel = MetricPanel(contentRect: NSRect(x: -9_000, y: -9_000, width: 420, height: 788), metrics: .cutaway)
+            defer {
+                panel.clearContent()
+                panel.close()
+            }
+            panel.setSwiftUIContent(CutawayShellTests.panel(Self.cpu, Self.boardDriver(), tab: .apps))
+            panel.makeKeyAndOrderFront(nil)
+            PictureCostTests.pause(0.4)
+            func click(_ x: CGFloat, _ y: CGFloat) throws {
+                try SettingsWindowProbe.click(panel, at: NSPoint(x: x, y: panel.frame.height - y))
+                PictureCostTests.pause(0.35)
+            }
+            /// A slow computer needs longer.
+            func wait(_ isDone: () -> Bool) { for _ in 0..<60 where !isDone() { PictureCostTests.pause(0.05) } }
+            if let place {
+                try click(place.x, place.y)
+                wait { panel.firstResponder is NSText }
+                XCTAssertTrue(panel.firstResponder is NSText, "A click on \(start) starts a search")
+            }
             try click(100, 390)
-            wait { panel.closeOverlay != nil }
-            XCTFail("The row of Slack opens no card at the first click; at the second: \(panel.closeOverlay != nil)")
+            wait { panel.closeOverlay != nil && !(panel.firstResponder is NSText) }
+            if panel.closeOverlay == nil {
+                try click(100, 390)
+                wait { panel.closeOverlay != nil }
+                XCTFail("After \(start), the row of Slack opens no card at the first click; at the second: \(panel.closeOverlay != nil)")
+            }
+            XCTAssertFalse(panel.firstResponder is NSText, "Esc must reach the card")
+            try click(200, 100)
+            wait { panel.closeOverlay == nil }
+            XCTAssertNil(panel.closeOverlay)
         }
-        XCTAssertFalse(panel.firstResponder is NSText, "Esc must reach the card")
-        try click(200, 100)
-        wait { panel.closeOverlay == nil }
-        XCTAssertNil(panel.closeOverlay)
-        panel.clearContent()
-        panel.close()
     }
 
     /// Opened straight on Apps, the arrow keys still belong to the panel and not to the search field.
