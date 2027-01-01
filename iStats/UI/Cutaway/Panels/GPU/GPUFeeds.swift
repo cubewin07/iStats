@@ -55,7 +55,7 @@ struct GPUMinute: Equatable {
         var text: String { AppText.value(value, of: .graphics) }
     }
 
-    /// At most three. They keep their places while they stay on show.
+    /// At most three, largest first.
     let rows: [Row]
     /// One scale for all, so that a small app looks small.
     let maximum: Double
@@ -63,17 +63,18 @@ struct GPUMinute: Equatable {
 
     static let longestGap = HistorySeries.longestGap
 
-    init?(_ stack: AppStack, apps: [AppUsage], interval: TimeInterval) {
+    init?(_ stack: AppStack, ranking: inout AppRanking, apps: [AppUsage], interval: TimeInterval) {
         guard let last = stack.moments.last else { return nil }
         let running = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let gaps = HistorySeries.breaks(in: stack.moments.map { ChartPoint(timestamp: $0.timestamp, value: 0) }, interval: interval)
             .map { ChartPoint(timestamp: $0, value: .nan) }
-        rows = stack.layers.enumerated().map { index, layer in
+        let found = stack.layers.enumerated().map { index, layer -> Row in
             let app = running[layer.id]
             return Row(
                 id: layer.id, name: layer.name, path: app?.appPath, isSystem: app?.owner == .system, value: last.values[index],
                 points: (stack.moments.map { ChartPoint(timestamp: $0.timestamp, value: $0.values[index]) } + gaps).sorted { $0.timestamp < $1.timestamp })
         }
+        rows = ranking.order(found.map { ($0.id, $0.value) }, at: last.timestamp).compactMap { id in found.first { $0.id == id } }
         end = last.timestamp
         // An app that uses next to nothing stays near the bottom.
         maximum = max(5, (stack.moments.filter { $0.timestamp >= last.timestamp - 60 }.flatMap(\.values).max() ?? 0) * 1.18)
@@ -112,6 +113,7 @@ final class GPUNowFeed: ObservableObject {
 
     private let coordinator: MetricsCoordinator
     private var tones = AppTones()
+    private var ranking = AppRanking()
     private var processes: Sample<ProcessSample>?
     private var latest: Sample<GPUSample>?
     private var subscriptions: Set<AnyCancellable> = []
@@ -146,7 +148,7 @@ final class GPUNowFeed: ObservableObject {
         guard isSeen, let processes else { return }
         let stack = AppStack.make(
             history: coordinator.appHistory, reading: .graphics, span: .minute, leadIn: 30, tones: &tones, at: processes.timestamp)
-        let next = stack.flatMap { GPUMinute($0, apps: processes.value.apps, interval: MetricsCoordinator.defaultProcessIntervals.panelOpen) }
+        let next = stack.flatMap { GPUMinute($0, ranking: &ranking, apps: processes.value.apps, interval: MetricsCoordinator.defaultProcessIntervals.panelOpen) }
         if next != minute { minute = next }
     }
 }

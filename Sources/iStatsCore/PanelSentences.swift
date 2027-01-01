@@ -325,11 +325,13 @@ public enum PanelSentences {
 
     // MARK: - Panels
 
-    /// - Parameter busiest: The app that uses the most now; 100 is one core.
-    public static func cpu(_ sample: CPUSample?, busiest: (name: String, cpuPercent: Double)? = nil) -> String? {
+    /// - Parameters:
+    ///   - busiest: The app that uses the most now; 100 is one core.
+    ///   - total: What the whole Mac used over the same seconds as `busiest`. The reading of this second can be another.
+    public static func cpu(_ sample: CPUSample?, busiest: (name: String, cpuPercent: Double)? = nil, total: Double? = nil) -> String? {
         guard let sample, sample.totalUsage.isFinite else { return nil }
         guard sample.totalUsage >= 10 else { return "Mostly idle." }
-        let total = sample.totalUsage * Double(sample.perCore.count)
+        let total = total ?? sample.totalUsage * Double(sample.perCore.count)
         var text: String
         if let busiest, total > 0, busiest.cpuPercent > 0 {
             text = busiest.cpuPercent >= total / 2

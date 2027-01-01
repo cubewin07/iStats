@@ -17,7 +17,7 @@ public final class MetricsCoordinator: ObservableObject {
     // MARK: - Storage & Scheduler
 
     public let scheduler: SampleScheduler
-    private let preferencesStore: PreferencesStore
+    let preferencesStore: PreferencesStore
     private let lowPowerModeProvider: @Sendable () -> Bool
     private var userOverrodeLowPowerPause: Bool = false
     private var cancellables = Set<AnyCancellable>()
@@ -66,6 +66,15 @@ public final class MetricsCoordinator: ObservableObject {
     /// What apps used over the last hour, also while no panel was open (in-memory only; ADR 0006, ADR 0019).
     /// Not published: it changes in the background, when no view may update.
     public private(set) var appHistory = AppHistory()
+
+    /// The order of the busiest apps, shared by the rows of the CPU panel and the sentence above them.
+    private var cpuRanking = AppRanking()
+
+    /// The ids of the apps in a chart of the CPU, the one that uses the most now first.
+    func rankBusiest(_ stack: AppStack) -> [String] {
+        guard let now = stack.moments.last else { return [] }
+        return cpuRanking.order(zip(stack.layers, now.values).map { ($0.id, $1) }, at: now.timestamp)
+    }
 
     /// The connected charger and the one before it (in-memory only; ADR 0006, ADR 0019).
     /// Not published: it changes only together with `latestPower`.
