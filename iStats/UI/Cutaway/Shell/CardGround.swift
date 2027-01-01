@@ -184,10 +184,9 @@ private struct StretchedCard: NSViewRepresentable {
             CATransaction.commit()
         }
 
-        /// Not used on screen, where the layer holds the image. Only for a view that is drawn into a bitmap.
-        override func draw(_ dirtyRect: NSRect) {
-            guard let key, let image = CardImage.draw(key, size: bounds.size) else { return }
-            NSGraphicsContext.current?.cgContext.draw(image, in: bounds)
-        }
+        /// The layer shows the shared image. With `draw(_:)` instead, AppKit replaces that image by a picture of its own, of
+        /// the part that can be seen at that moment, and it stays like that when the card grows or scrolls.
+        override var wantsUpdateLayer: Bool { true }
+        override func updateLayer() {}
     }
 }

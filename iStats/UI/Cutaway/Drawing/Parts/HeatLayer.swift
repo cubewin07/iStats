@@ -183,11 +183,9 @@ final class HeatImageView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// Not used on screen, only for a view that is drawn into a bitmap.
-    override func draw(_ dirtyRect: NSRect) {
-        guard let image else { return }
-        NSGraphicsContext.current?.cgContext.draw(image, in: bounds)
-    }
+    /// The layer holds the image. With `draw(_:)` AppKit would replace it by a picture of its own (see `CardGround`).
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {}
 
     func show(_ next: CGImage?, scale: CGFloat) {
         guard next !== image else { return }
