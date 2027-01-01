@@ -34,9 +34,9 @@ struct MenuBarPage: View {
             Text(Self.hint(width: layout.shown.isEmpty ? nil : width, hasNotch: hasNotch))
                 .cutaway(Cutaway.Typography.settingsSearch).lineSpacing(3).foregroundStyle(settingsColors.secondTextOnLight)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6)
-                .frame(minHeight: 26, alignment: .bottom)
-            stage.padding(.top, 16)
+                .padding(.top, 4)
+                .frame(minHeight: 24, alignment: .bottom)
+            stage.padding(.top, 18)
             SettingsCard {
                 SentenceRow(note: Self.colorNote(store.menuBarAppearance), options: [.menuBarColor]) {
                     SentenceText("Color them", isSpoken: false)
@@ -221,7 +221,7 @@ private struct StageButton: View {
         Button(action: action) {
             Text(title).cutaway(Cutaway.Typography.bodyStrong).lineLimit(1).fixedSize()
                 .foregroundStyle(Color(isSelected ? CutawayPalette.stageSelectedText : PaletteContrast.white))
-                .padding(.horizontal, 13)
+                .padding(.horizontal, 12.5)
                 .frame(height: Cutaway.SettingsSize.stageButton)
                 .background(Capsule(style: .circular).fill(Color(isSelected ? PaletteContrast.white : CutawayPalette.stageButton)))
                 .overlay { if isHovered, !isSelected { Capsule(style: .circular).fill(Color(CutawayPalette.stageButton)) } }
