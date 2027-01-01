@@ -336,12 +336,21 @@ final class CutawayAppTests: XCTestCase {
             try SettingsWindowProbe.click(panel, at: NSPoint(x: x, y: panel.frame.height - y))
             PictureCostTests.pause(0.35)
         }
+        /// A slow computer needs longer, but one click must be enough.
+        func wait(_ isDone: () -> Bool) { for _ in 0..<60 where !isDone() { PictureCostTests.pause(0.05) } }
         try click(120, 187)
+        wait { panel.firstResponder is NSText }
         XCTAssertTrue(panel.firstResponder is NSText, "The search field takes a click")
         try click(100, 390)
-        XCTAssertNotNil(panel.closeOverlay, "The row of Slack opens a card")
+        wait { panel.closeOverlay != nil && !(panel.firstResponder is NSText) }
+        if panel.closeOverlay == nil {
+            try click(100, 390)
+            wait { panel.closeOverlay != nil }
+            XCTFail("The row of Slack opens no card at the first click; at the second: \(panel.closeOverlay != nil)")
+        }
         XCTAssertFalse(panel.firstResponder is NSText, "Esc must reach the card")
         try click(200, 100)
+        wait { panel.closeOverlay == nil }
         XCTAssertNil(panel.closeOverlay)
         panel.clearContent()
         panel.close()
