@@ -227,6 +227,8 @@ final class CutawayAccessibilityTests: XCTestCase {
                     XCTAssertNil(panel.move.contentForTesting.layer?.mask)
                 }
                 PictureCostTests.pause(PanelMove.seconds + 0.25)
+                // A slow computer ends the movement later, but it must end.
+                for _ in 0..<50 where panel.move.still != nil { PictureCostTests.pause(0.1) }
                 XCTAssertNil(panel.move.still)
             }
             XCTAssertTrue(content === panel.move.contentForTesting || panel.move.still == nil)

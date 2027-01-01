@@ -215,7 +215,10 @@ final class CutawayAlertsPageTests: XCTestCase {
         let before = store.alertRules, window = window(StandIn())
         defer { SettingsWindowProbe.close(window) }
         let pill = try element(window, "High CPU Usage must last")
-        _ = try SettingsWindowProbe.menu(choosing: "1 minute") { _ = pill.press() }
+        // VoiceOver opens a menu with one of two actions. Which of them works depends on the macOS.
+        var pressed = false
+        let menu = try SettingsWindowProbe.menu(choosing: "1 minute", { pressed = pill.press() }, otherwise: { pill.perform("accessibilityPerformShowMenu") })
+        XCTAssertFalse(menu.titles.isEmpty, "\(pill) pressed: \(pressed), actions: \(pill.actions)")
         XCTAssertEqual(store.alertRule(for: .cpu).sustainSeconds, 60)
         XCTAssertEqual(store.alertRules.filter { $0.kind != .cpu }, before.filter { $0.kind != .cpu })
         let shared = AlertsPage.sharedRepeat(store)

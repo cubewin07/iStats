@@ -196,11 +196,7 @@ final class OverviewPartTests: XCTestCase {
     }
 
     private func click(_ point: CGPoint, in window: NSWindow) async throws {
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(
-                with: type, location: NSPoint(x: point.x, y: window.frame.height - point.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-        }
+        try SettingsWindowProbe.click(window, at: NSPoint(x: point.x, y: window.frame.height - point.y))
         try await Task.sleep(nanoseconds: 100_000_000)
     }
 

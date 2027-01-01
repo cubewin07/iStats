@@ -405,11 +405,7 @@ final class CutawayShellTests: XCTestCase {
 
         /// Counted from the top left, like the boards.
         func click(_ x: CGFloat, _ y: CGFloat) throws {
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                panel.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(
-                    with: type, location: NSPoint(x: x, y: panel.frame.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)))
-            }
+            try SettingsWindowProbe.click(panel, at: NSPoint(x: x, y: panel.frame.height - y))
             PictureCostTests.pause(0.15)
         }
         let bottom = panel.frame.height - 10 - 27

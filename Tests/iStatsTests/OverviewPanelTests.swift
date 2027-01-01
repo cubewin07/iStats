@@ -230,12 +230,7 @@ final class OverviewPanelTests: XCTestCase {
         let resting = host.subviews.count
         func click(_ category: MetricCategory) throws {
             let part = try XCTUnwrap(OverviewPanelPicture.part(category, panelHeight: panel.frame.height, coordinator: driver.coordinator)).rect
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                panel.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(
-                    with: type, location: NSPoint(x: part.midX, y: panel.frame.height - part.midY), modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                    pressure: type == .leftMouseDown ? 1 : 0)))
-            }
+            try SettingsWindowProbe.click(panel, at: NSPoint(x: part.midX, y: panel.frame.height - part.midY))
             PictureCostTests.pause(0.02)
         }
 

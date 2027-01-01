@@ -26,6 +26,7 @@ jobs:
         include:
           - group: everything else
             select: --skip "CutawayMatrixTests|CutawayPartTests|CutawayAccessibilityTests|CutawayPanelTests|CutawayWindowTests"
+            patience: 900
           - group: drawn parts
             select: --filter "CutawayPartTests|CutawayAccessibilityTests"
           - group: panels
@@ -52,7 +53,7 @@ jobs:
         run: |
           if [ -n "$MACS" ]; then export ISTATS_MATRIX_MACS="$MACS"; fi
           # A test that waits forever: say where, and stop, before the job is cancelled without a word.
-          ( sleep 1320 > /dev/null 2>&1; for p in $(pgrep -x xctest); do sample "$p" 2 -file /dev/stdout; kill -9 "$p"; done ) &
+          ( sleep "$PATIENCE" > /dev/null 2>&1; for p in $(pgrep -x xctest); do sample "$p" 2 -file /dev/stdout; kill -9 "$p"; done ) &
           watchdog=$!
           result=0
           swift test --skip-build --scratch-path /tmp/istats-build ${{ matrix.select }} || result=$?
@@ -60,6 +61,7 @@ jobs:
           exit "$result"
         env:
           MACS: ${{ matrix.macs }}
+          PATIENCE: ${{ matrix.patience || 1320 }}
           # Every line at once, so that the log shows the test that runs.
           NSUnbufferedIO: "YES"
       - name: Test in a process of its own

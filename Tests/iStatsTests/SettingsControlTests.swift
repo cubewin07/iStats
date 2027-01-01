@@ -174,6 +174,11 @@ enum SettingsWindowProbe {
 
         func press() -> Bool { (object as? any NSAccessibilityProtocol)?.accessibilityPerformPress() ?? performs("accessibilityPerformPress") }
         func perform(_ name: String) { _ = performs(name) }
+        var actions: [String] {
+            let names = NSSelectorFromString("accessibilityActionNames")
+            let all = object.responds(to: names) ? object.perform(names)?.takeUnretainedValue() as? [String] ?? [] : []
+            return all + ["accessibilityPerformPress", "accessibilityPerformShowMenu"].filter { object.responds(to: NSSelectorFromString($0)) }
+        }
         private func performs(_ name: String) -> Bool {
             let selector = NSSelectorFromString(name)
             guard object.responds(to: selector) else { return false }
@@ -185,7 +190,8 @@ enum SettingsWindowProbe {
     /// Catches the menu that `open` opens, reads it and chooses an item. It never gets onto the desktop, where it would take over
     /// the run loop and wait for the user. SwiftUI opens it with a private method of AppKit, so this skips where there is none.
     /// From the first use on every menu is caught: one that opens late, on a slow computer, must not wait for a user either.
-    static func menu(choosing title: String, _ open: () -> Void) throws -> (titles: [String], checked: [String]) {
+    /// - Parameter otherwise: Another way to open it, if there is no menu after 2 seconds.
+    static func menu(choosing title: String, _ open: () -> Void, otherwise: (() -> Void)? = nil) throws -> (titles: [String], checked: [String]) {
         guard catchesMenus else { throw XCTSkip("This macOS opens menus in another way") }
         var titles = [String](), checked = [String]()
         whenMenuOpens = { menu in
@@ -197,7 +203,9 @@ enum SettingsWindowProbe {
         }
         defer { whenMenuOpens = nil }
         open()
-        for _ in 0..<200 where titles.isEmpty { pause(0.05) }
+        for _ in 0..<40 where titles.isEmpty { pause(0.05) }
+        if titles.isEmpty { otherwise?() }
+        for _ in 0..<160 where titles.isEmpty { pause(0.05) }
         XCTAssertTrue(titles.contains(title), "\(title) is not in the menu: \(titles)")
         pause(0.1)
         return (titles, checked)
@@ -242,13 +250,23 @@ enum SettingsWindowProbe {
 
     /// Counted from the top left, like the boards.
     static func click(_ window: NSWindow, _ x: CGFloat, _ y: CGFloat) {
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(
-                with: type, location: NSPoint(x: x, y: window.frame.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else { return }
-            window.sendEvent(event)
-        }
+        XCTAssertNoThrow(try click(window, at: NSPoint(x: x, y: window.frame.height - y)))
         pause(0.1)
+    }
+
+    /// In the coordinates of the window. Some controls, such as a text field on macOS 26, wait inside the press for the
+    /// release: like that of a real mouse it has to be on its way already, or they wait forever.
+    static func click(_ window: NSWindow, at point: NSPoint) throws {
+        func event(_ type: NSEvent.EventType) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0))
+        }
+        let application = NSApplication.shared, release = try event(.leftMouseUp)
+        application.postEvent(release, atStart: false)
+        window.sendEvent(try event(.leftMouseDown))
+        // Nothing waited for it: it still has to be sent.
+        if application.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true) != nil { window.sendEvent(release) }
     }
 
     /// Everything VoiceOver stops at, in its order.

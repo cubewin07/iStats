@@ -197,12 +197,7 @@ final class TemperaturePartTests: XCTestCase {
                 let item = try XCTUnwrap(content.items.first { $0.source == source }), place = onMac ? item.place : item.button
                 // Away from the middle, where the battery has its name.
                 let point = NSPoint(x: place.minX + 6, y: size.height - place.maxY + 6)
-                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                    let event = try XCTUnwrap(NSEvent.mouseEvent(
-                        with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-                    window.sendEvent(event)
-                }
+                try SettingsWindowProbe.click(window, at: point)
                 try await Task.sleep(nanoseconds: 100_000_000)
             }
             try await click(.battery)
