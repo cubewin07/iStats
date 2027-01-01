@@ -53,7 +53,10 @@ enum WindowPicture {
 final class CutawayWindowTests: XCTestCase {
     private static let cpu = PanelDestination.category(.cpu)
     /// Core Graphics decides once in a process how it draws letters, with the first text.
-    private static let isAlone = ProcessInfo.processInfo.arguments.contains { $0.contains("CutawayWindowTests") }
+    /// So only a run of nothing but this class can look at the letters.
+    private static let isAlone = ProcessInfo.processInfo.arguments.contains { argument in
+        argument.contains("CutawayWindowTests") && argument.split(separator: ",").allSatisfy { $0.contains("CutawayWindowTests") }
+    }
 
     override class func setUp() {
         super.setUp()

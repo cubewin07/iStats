@@ -83,7 +83,7 @@ Task 10.0 records these in ADR 0019. Work can start with the recommendation in e
 | D1 | How are the detailed parts drawn? | By code, in three layers, with the fixed ones kept as images | Sharp at every size, works from macOS 13, and does nothing between readings. The owner prefers illustration to photo-like pictures |
 | D2 | Which Macs are drawn? | One outline per family: MacBook Pro, MacBook Air, Mac mini, Mac Studio, iMac. Any number of cores. An unknown Mac gets the outline that fits what it has | The owner wants to recognise their own Mac. One per exact model could never be complete. An "i" says that it is an illustration |
 | D3 | Read app usage while panels are closed? | Yes, slowly and in memory only. Every 30 seconds, measured in 10.0 at 0.053% of one core | Without it, growth and "what warmed it up" start empty each time |
-| D4 | Which typeface? | **Answered:** the system typeface, with its rounded design for large numbers | Part of the Glow finish the owner chose. No font file, no licence to ship |
+| D4 | Which typeface? | **Answered:** the system typeface. Large numbers were to be rounded; since Gate 4 they are plain, as on the boards | Part of the Glow finish the owner chose. No font file, no licence to ship |
 | D5 | Replace glass with solid panels? | Yes | The drawings need it, and 10.0 measured it cheaper: an empty solid panel adds 2.7 to 2.9 points of WindowServer GPU time, empty glass 4.4 to 6.7 |
 | D6 | Offer Quit and Force Quit? | Yes, for the user's own apps. Force Quit needs the Option key and a confirmation | The main new action |
 | D7 | Remember the learned fan curve and the last charger after quitting? | No | They are telemetry, and ADR 0006 keeps telemetry in memory |

@@ -139,7 +139,7 @@ If a panel misses a limit, remove its transition first, then simplify its live l
 |---|---|
 | Panel | 420 × 788 pt, corner radius 18, opaque |
 | Header | 46 pt, drawn on the light |
-| Picture | Fills the space above the tabs on Now; on other tabs only the headline stays. Temperature keeps its map on Sensors. Change takes 0.22 s, or none with Reduce Motion |
+| Picture | Fills the space above the tabs on Now; on other tabs only the headline stays. Temperature keeps its map on Sensors. Change takes 0.22 s, or none with Reduce Motion. The cards move with the edge of the picture and do not fade into each other |
 | Tabs | One pill, 34 pt high, with a raised selected segment |
 | Cards | 14 pt from the sides, radius 24, 10 pt apart; the area scrolls |
 | Bottom bar | A floating frosted bar, 54 pt high with radius 27. Up to 9 items, icon above live reading. The selected item is a filled circle: the category colour in light mode, white in dark mode |
@@ -158,9 +158,11 @@ If the screen is shorter, the picture shrinks to its small size before the cards
 | Disk | Now, Apps, Volumes, Health, History |
 | Battery | Now, Charger, Apps, Health, History (without a battery: Now, Apps, History) |
 
+History opens on 15 minutes, as on the boards, until the user chooses another range.
+
 ## 6. Type
 
-The system typeface everywhere, so the app feels native and needs no font file. Large numbers use its rounded design. Main number 62 pt semibold with tight spacing (56 on Temperature); its unit is clearly smaller and quieter. Card titles 13 to 14 semibold, body 13, small 12, smallest 11. Digits are tabular wherever they change. Identifiers such as IP addresses stay in SF Mono.
+The system typeface everywhere, so the app feels native and needs no font file. Large numbers use the same plain design, as the approved boards show it (Gate 4, 2027-01-01; before: rounded). Letters are drawn without the font smoothing of macOS, which makes light text heavier than on the boards. Main number 62 pt semibold with tight spacing (56 on Temperature); its unit is clearly smaller and quieter. Card titles 13 to 14 semibold, body 13, small 12, smallest 11. Digits are tabular wherever they change. Identifiers such as IP addresses stay in SF Mono.
 
 ## 7. Colours
 
@@ -229,7 +231,7 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 
 **GPU.** The chip draws the last minute of renderer and tiler in lit cells. Beside it, Tiler → Renderer → Display; below, power, temperature and memory. *Now:* the last minute of each app as a small curve; graphics memory. *Details:* engines, device, displays, driver resets.
 
-**Temperature.** The Mac you own, seen from above with its lid off, with heat contours under its parts. Each part carries its own name and temperature, such as "Memory 44°". Selecting a part selects the reading. Scale 20 to 105 °C with each part's own warm and hot limits (#38), and the lowest and highest of the day (see "Words for time"). Hot spots on the chip count as the hottest sensor (owner, 2026-12-31): when one is hottest, the headline names it, no part is raised, and the warm and hot limits are left out, because they are for parts. *Now:* 30 minutes of heat above app activity on the same timeline.
+**Temperature.** The Mac you own, seen from above with its lid off, with heat contours under its parts. Each part carries its own name and temperature, such as "Memory 44°". Selecting a part selects the reading. Scale 20 to 105 °C, or to the next ten above a hotter hot spot, with each part's own warm and hot limits (#38), and the lowest and highest of the day (see "Words for time"). Hot spots on the chip count as the hottest sensor (owner, 2026-12-31): when one is hottest, the headline names it, no part is raised, and the warm and hot limits are left out, because they are for parts. *Now:* 30 minutes of heat above app activity on the same timeline.
 
 | Mac | What the picture shows |
 |---|---|
@@ -243,8 +245,8 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 
 The layouts are simplified. Positions follow the real machine; shapes do not copy it. A part without a sensor, such as the mini's power supply, has a name and no number.
 
-**Fans.** Speed against heat, drawn as a line that turns from blue to red across the zones Quiet, You can hear them and Loud. The bright stretch is what the last hour used, and the marker always sits on the curve; the number is the real reading. Pointing at the line reads "If it reaches 75°: about 4,200 RPM". The axis ends at "100° peak", because the heat is that of the hottest sensor. *Now:* both fans with a ring that shows how much of their range they use, then processor power by app. *History:* speed and heat as two charts.
-- Zones start at 30% and 55% of the fan's own range, which gives 3,000 and 4,500 RPM for a 1,200 to 7,200 fan. Without a known range, use 3,000 and 4,500.
+**Fans.** Speed against heat, drawn as a line that turns from blue to red across the zones Quiet, You can hear them and Loud. The line has the S-curve of the board, scaled to the fan's own range (owner, 2027-01-01: "Like my design"). It is bright where it was measured on this Mac and dashed where it is an estimate. The marker always sits on the curve, at the average heat of the last minute, because fans do not answer short peaks; the number is the real reading. Pointing at the line reads "If it reaches 75°: about 4,200 RPM". The axis ends at "100° peak", because the heat is that of the hottest sensor. *Now:* both fans with a ring that shows how much of their range they use, then processor power by app. *History:* speed and heat as two charts.
+- Zones start at 36% and 69% of the fan's own range, which gives 3,000 and 4,500 RPM for the board's fan of 1,350 to 5,900. Their lines are at the same height for every fan. Without a known range, use 3,000 and 4,500.
 
 **Network.** Down and up numbers over five minutes of mirrored traffic on one scale. Scrubbing changes the numbers. The route is This Mac – Wi-Fi 88% – router – 14 ms – Internet. *Now:* response time with slow moments marked, "Good enough for" (video calls, online games, 4K video), session totals, local address with Copy. *Connection:* signal, noise, link speed, gateway, DNS, interfaces. The traffic of a VPN is counted once, in the port that carries it.
 
