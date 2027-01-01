@@ -10,10 +10,37 @@ public enum Cutaway {
     static let launchArgument = "-iStatsCutaway"
 
     /// The boards draw letters as thin as they are. macOS thickens light letters, most of all on displays with 1x, and
-    /// SwiftUI has no way to turn that off for one text. So this is a default of the process: it is never stored, touches no
-    /// other app, and a choice the user made for the whole Mac goes before it.
-    /// Core Graphics reads it once, with the first text, so call it before there is one.
-    static func drawLettersAsOnTheBoards(in defaults: UserDefaults = .standard) { defaults.register(defaults: ["AppleFontSmoothing": 0]) }
+    /// SwiftUI has no way to turn that off for one text. Core Graphics reads the preference once in a process, with the
+    /// first text, and only what is stored counts: it does not see `UserDefaults.register`. So the value is there for the
+    /// one letter drawn here and then gone again. It is a preference of iStats alone, touches no other app, and a choice
+    /// that the user made goes before it. Call it before there is any text.
+    static func drawLettersAsOnTheBoards() {
+        let key = "AppleFontSmoothing" as CFString, app = kCFPreferencesCurrentApplication
+        // 0 may be that of another copy which starts at the same moment.
+        if let chosen = CFPreferencesCopyAppValue(key, app) as? Int, chosen != 0 { return }
+        CFPreferencesSetAppValue(key, 0 as CFNumber, app)
+        _ = letterInk(white: true)
+        CFPreferencesSetAppValue(key, nil, app)
+        CFPreferencesAppSynchronize(app)
+    }
+
+    /// How much of a small picture a letter fills. Thickened letters fill more.
+    static func letterInk(white: Bool) -> Double {
+        let side = 24
+        guard let context = CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let data = context.data else { return 0 }
+        context.setFillColor(gray: white ? 0 : 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let letter = NSAttributedString(string: "m", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: white ? NSColor.white : .black])
+        context.textPosition = CGPoint(x: 5, y: 7)
+        CTLineDraw(CTLineCreateWithAttributedString(letter), context)
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        return (0..<side * side).reduce(0.0) { sum, pixel in
+            let level = Double(bytes[pixel * 4]) / 255
+            return sum + (white ? level : 1 - level)
+        }
+    }
 
     /// Read once. The old interface stays the default until task 10.23.
     public static let isEnabled = isRequested(arguments: ProcessInfo.processInfo.arguments)
@@ -221,16 +248,16 @@ extension Cutaway.Typography {
 /// Sizes of `big`, `num`, `lab` and the fans in `part4.js` and `part5.js`.
 extension Cutaway.Typography {
     /// The load, the amounts and the hottest part, largest first. A part takes the first that fits.
-    static let openedNumbers = [34, 28, 26, 25, 22, 21, 19, 17].map { Style($0, .semibold, design: numbers, tightness: 0.03) }
+    static let openedNumbers = [34, 28, 26, 25, 22, 21, 19, 17, 16].map { Style($0, .semibold, design: numbers, tightness: 0.03) }
     /// The charge, and the watts of a Mac without a battery.
-    static let openedCharge = Style(34, .semibold, design: numbers, tightness: 0.035)
-    static let openedWatts = Style(26, .semibold, design: numbers, tightness: 0.035)
-    static let openedWattsLow = Style(18, .semibold, design: numbers, tightness: 0.035)
+    static let openedCharge = Style(34, .semibold, design: numbers, tabular: true, tightness: 0.035)
+    static let openedWatts = Style(26, .semibold, design: numbers, tabular: true, tightness: 0.035)
+    static let openedWattsLow = Style(18, .semibold, design: numbers, tabular: true, tightness: 0.035)
     /// The app, "of 36 GB", "4.6 W" and "No reading".
-    static let openedNote = Style(11, tabular: true)
-    static let openedSpeed = Style(15, .semibold, tabular: true)
-    static let openedSpeedNarrow = Style(14, .semibold, tabular: true)
-    static let openedSpeedLow = Style(13, .semibold, tabular: true)
+    static let openedNote = Style(11)
+    static let openedSpeed = Style(15, .semibold)
+    static let openedSpeedNarrow = Style(14, .semibold)
+    static let openedSpeedLow = Style(13, .semibold)
     static let openedDegrees = Style(17, .semibold, tabular: true)
     static let openedFan = Style(13, .semibold, tabular: true, tightness: 0.02)
     static let openedFanLow = Style(11, .semibold, tabular: true, tightness: 0.03)
@@ -270,7 +297,7 @@ extension Cutaway.Typography {
     /// The value at the end of a row (`val` in `part0.js`) and of a pin in History.
     static let rowValue = Style(14, .semibold, tabular: true)
     /// The second number of a History chart with two lines.
-    static let secondChartNumber = Style(13, .semibold, tabular: true)
+    static let secondChartNumber = Style(13, .semibold)
 
     static let ofCharts = [smallNumberMedium, rowValue, secondChartNumber]
 }
@@ -369,7 +396,7 @@ extension Cutaway.Typography {
 /// Sizes of `nset.js`.
 extension Cutaway.Typography {
     /// The heading of a page (`big`).
-    static let pageTitle = Style(42, .semibold, tightness: 0.03)
+    static let pageTitle = Style(42, .semibold, tightness: 0.022)
     /// The sentences and the values in them (`say`).
     static let sentence = Style(18, .semibold, tightness: 0.015)
     /// Above a group of cards (`h2`).
@@ -420,7 +447,7 @@ extension Cutaway.Icon {
 extension Cutaway.Typography {
     /// The sentence below the opened Mac, and its first part.
     static let overviewSentence = Style(14)
-    static let overviewLead = Style(14, .bold)
+    static let overviewLead = Style(14, .semibold)
     /// The larger numbers of "Who is using what".
     static let overviewCellStrong = Style(11, .semibold, tabular: true)
 
