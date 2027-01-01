@@ -184,27 +184,35 @@ enum SettingsWindowProbe {
 
     /// Catches the menu that `open` opens, reads it and chooses an item. It never gets onto the desktop, where it would take over
     /// the run loop and wait for the user. SwiftUI opens it with a private method of AppKit, so this skips where there is none.
+    /// From the first use on every menu is caught: one that opens late, on a slow computer, must not wait for a user either.
     static func menu(choosing title: String, _ open: () -> Void) throws -> (titles: [String], checked: [String]) {
-        let name = NSSelectorFromString("popUpMenu:atLocation:width:view:selectedItemIndexProvider:font:positioningRect:flags:options:")
-        guard let method = NSClassFromString("NSCocoaMenuImpl").flatMap({ class_getInstanceMethod($0, name) }) else {
-            throw XCTSkip("This macOS opens menus in another way")
-        }
+        guard catchesMenus else { throw XCTSkip("This macOS opens menus in another way") }
         var titles = [String](), checked = [String]()
-        // Only the first argument is of interest. The others stay in their registers.
-        let caught: @convention(block) (AnyObject, NSMenu) -> Void = { _, menu in
+        whenMenuOpens = { menu in
             menu.delegate?.menuNeedsUpdate?(menu)
             let items = menu.items.filter { !$0.isSeparatorItem && !$0.title.isEmpty }
             titles = items.map(\.title)
             checked = items.filter { $0.state == .on }.map(\.title)
             if let index = menu.items.firstIndex(where: { $0.title == title }) { menu.performActionForItem(at: index) }
         }
-        let before = method_setImplementation(method, imp_implementationWithBlock(caught))
-        defer { method_setImplementation(method, before) }
+        defer { whenMenuOpens = nil }
         open()
-        for _ in 0..<20 where titles.isEmpty { pause(0.05) }
+        for _ in 0..<200 where titles.isEmpty { pause(0.05) }
+        XCTAssertTrue(titles.contains(title), "\(title) is not in the menu: \(titles)")
         pause(0.1)
         return (titles, checked)
     }
+
+    private static var whenMenuOpens: ((NSMenu) -> Void)?
+
+    private static let catchesMenus: Bool = {
+        let name = NSSelectorFromString("popUpMenu:atLocation:width:view:selectedItemIndexProvider:font:positioningRect:flags:options:")
+        guard let method = NSClassFromString("NSCocoaMenuImpl").flatMap({ class_getInstanceMethod($0, name) }) else { return false }
+        // Only the first argument is of interest. The others stay in their registers.
+        let caught: @convention(block) (AnyObject, NSMenu) -> Void = { _, menu in whenMenuOpens?(menu) }
+        method_setImplementation(method, imp_implementationWithBlock(caught))
+        return true
+    }()
 
     static func pause(_ seconds: Double) { PictureCostTests.pause(seconds) }
 

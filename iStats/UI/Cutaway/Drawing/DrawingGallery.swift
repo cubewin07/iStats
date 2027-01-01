@@ -107,7 +107,9 @@ enum DrawingGallery {
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         window.contentView = NSHostingView(rootView: view
             .frame(width: size.width, height: size.height, alignment: .topLeading).clipped()
-            .environment(\.colorScheme, isDark ? .dark : .light).environment(\.displayScale, scale))
+            .environment(\.colorScheme, isDark ? .dark : .light).environment(\.displayScale, scale)
+            // As on the boards, whatever this Mac is set to: GitHub's computers reduce transparency. A view can still ask for it.
+            .environment(\._accessibilityReduceTransparency, false))
         window.orderFrontRegardless()
         return window
     }

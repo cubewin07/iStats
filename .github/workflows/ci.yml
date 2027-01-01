@@ -37,10 +37,13 @@ jobs:
             macs: Pro
           - group: Macs 2
             select: --filter "CutawayMatrixTests"
-            macs: Air,Studio,iMac,Intel,Unknown
+            macs: Air,Intel,Unknown
           - group: Macs 3
             select: --filter "CutawayMatrixTests"
-            macs: Mini,UnknownDesktop,ManyCores,OneFan,HiddenFan,MacPro
+            macs: Mini,Studio
+          - group: Macs 4
+            select: --filter "CutawayMatrixTests"
+            macs: iMac,UnknownDesktop,ManyCores,OneFan,HiddenFan,MacPro
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -48,9 +51,17 @@ jobs:
       - name: Test
         run: |
           if [ -n "$MACS" ]; then export ISTATS_MATRIX_MACS="$MACS"; fi
-          swift test --skip-build --scratch-path /tmp/istats-build ${{ matrix.select }}
+          # A test that waits forever: say where, and stop, before the job is cancelled without a word.
+          ( sleep 1320 > /dev/null 2>&1; for p in $(pgrep -x xctest); do sample "$p" 2 -file /dev/stdout; kill -9 "$p"; done ) &
+          watchdog=$!
+          result=0
+          swift test --skip-build --scratch-path /tmp/istats-build ${{ matrix.select }} || result=$?
+          kill "$watchdog" 2>/dev/null || true
+          exit "$result"
         env:
           MACS: ${{ matrix.macs }}
+          # Every line at once, so that the log shows the test that runs.
+          NSUnbufferedIO: "YES"
       - name: Test in a process of its own
         if: matrix.alone && !cancelled()
         run: swift test --skip-build --scratch-path /tmp/istats-build --filter "${{ matrix.alone }}"

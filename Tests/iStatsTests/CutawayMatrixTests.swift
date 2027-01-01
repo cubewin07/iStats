@@ -61,6 +61,7 @@ final class TextAudit {
     }
 
     nonisolated private static let steps = 7, step = 40
+    private static let mostTexts = 340
     nonisolated static func color(_ id: Int) -> Color {
         let id = id % (steps * steps * steps - 1) + 1
         return Color(.sRGB, red: Double(id % steps * step) / 255, green: Double(id / steps % steps * step) / 255, blue: Double(id / steps / steps * step) / 255)
@@ -92,13 +93,19 @@ final class TextAudit {
     /// Every text that can be seen at least in part.
     func texts() throws -> [Found] {
         let plain = try bitmap()
-        log.reset()
-        state.generation += 1
-        PictureCostTests.pause(0.03)
-        let marked = try bitmap()
-        let entries = log.all
+        var marked = plain, entries = [Log.Entry]()
+        // A panel has about 100 texts. A slow computer may draw them several times for one picture, and then the colours
+        // run out: take the picture again.
+        for attempt in 0..<5 where attempt == 0 || entries.count >= Self.mostTexts {
+            if attempt > 0 { PictureCostTests.pause(0.3) }
+            log.reset()
+            state.generation += 1
+            PictureCostTests.pause(0.03)
+            marked = try bitmap()
+            entries = log.all
+        }
         state.generation = 0
-        XCTAssertLessThan(entries.count, 340, "Too many texts for the colours")
+        XCTAssertLessThan(entries.count, Self.mostTexts, "Too many texts for the colours")
         let a = try XCTUnwrap(plain.bitmapData), b = try XCTUnwrap(marked.bitmapData), row = marked.bytesPerRow
         var count = [Int](repeating: 0, count: entries.count), box = [(x0: Int, y0: Int, x1: Int, y1: Int)](repeating: (.max, .max, 0, 0), count: entries.count)
         for y in 0..<marked.pixelsHigh {
