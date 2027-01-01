@@ -142,10 +142,11 @@ final class OverviewPartTests: XCTestCase {
     }
 
     func testBarsShareTheirRoomLikeTheDrawing() {
-        XCTAssertEqual(OverviewWatts.widths([1, 1, 2], least: [10, 10, 10], room: 100), [25, 25, 50])
+        XCTAssertEqual(OverviewWatts.widths([1, 1, 2], least: [10, 10, 10], padding: [0, 0, 0], room: 100), [25, 25, 50])
         // What a narrow one gains, the others lose.
-        XCTAssertEqual(OverviewWatts.widths([0, 1, 3], least: [20, 20, 20], room: 100), [20, 20, 60])
-        XCTAssertEqual(OverviewWatts.widths([0, 0, 0], least: [20, 20, 20], room: 100), [20, 20, 20])
+        XCTAssertEqual(OverviewWatts.widths([0, 1, 3], least: [20, 20, 20], padding: [0, 0, 0], room: 100), [20, 20, 60])
+        XCTAssertEqual(OverviewWatts.widths([1, 1, 2], least: [10, 10, 10], padding: [20, 10, 10], room: 100), [35, 25, 40], "padding first, as the drawing does")
+        XCTAssertEqual(OverviewWatts.widths([0, 0, 0], least: [20, 20, 20], padding: [0, 0, 0], room: 100), [20, 20, 20])
     }
 
     // MARK: - One reading

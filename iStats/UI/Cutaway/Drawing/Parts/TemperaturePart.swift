@@ -89,19 +89,20 @@ struct TemperatureLayout: Sendable {
     }
 
     /// The centre of the marker. The scale runs from 20 to 105 °C, and what lies beyond stays at its end.
-    func marker(celsius: Double) -> CGPoint {
-        CGPoint(x: (scale.minX + Self.share(celsius) * scale.width).rounded(), y: scale.midY)
+    func marker(celsius: Double, end: Double = range.upperBound) -> CGPoint {
+        CGPoint(x: (scale.minX + Self.share(celsius, end: end) * scale.width).rounded(), y: scale.midY)
     }
 
     static let range = 20.0...105.0
-    static func share(_ celsius: Double) -> Double {
-        min(1, max(0, (celsius - range.lowerBound) / (range.upperBound - range.lowerBound)))
+    /// - Parameter end: Of the scale, see `TemperatureReading.scaleEnd`.
+    static func share(_ celsius: Double, end: Double = range.upperBound) -> Double {
+        min(1, max(0, (celsius - range.lowerBound) / (end - range.lowerBound)))
     }
 
     /// The centres of "warm" and "hot" below the scale, at their temperatures. Labels that would touch are moved apart.
-    func limitCenters(warm: Double, hot: Double, widths: (start: CGFloat, warm: CGFloat, hot: CGFloat)) -> (warm: CGFloat, hot: CGFloat) {
+    func limitCenters(warm: Double, hot: Double, widths: (start: CGFloat, warm: CGFloat, hot: CGFloat), end: Double = range.upperBound) -> (warm: CGFloat, hot: CGFloat) {
         let gap: CGFloat = 8
-        var first = scale.minX + Self.share(warm) * scale.width, second = scale.minX + Self.share(hot) * scale.width
+        var first = scale.minX + Self.share(warm, end: end) * scale.width, second = scale.minX + Self.share(hot, end: end) * scale.width
         let missing = (widths.warm + widths.hot) / 2 + gap - (second - first)
         if missing > 0 {
             first -= missing / 2
@@ -222,6 +223,13 @@ struct TemperatureReading: Equatable, Sendable {
     /// Without a part, the hottest sensor.
     func part(_ source: MetricSource?) -> Part? { source.map { parts[$0] } ?? peak }
 
+    /// Where the scale ends for what is on show: at 105 °C, or at the next ten above a hot spot, so that neither the
+    /// reading nor its range lies outside.
+    func scaleEnd(for source: MetricSource?) -> Double {
+        let part = part(source), highest = max(part?.celsius ?? 0, part?.range?.upperBound ?? 0), usual = TemperatureLayout.range.upperBound
+        return highest <= usual ? usual : (highest / 10).rounded(.up) * 10
+    }
+
     // MARK: Words
 
     static func degrees(_ celsius: Double, _ unit: Units.TemperatureUnit) -> String {
@@ -237,7 +245,11 @@ struct TemperatureReading: Equatable, Sendable {
     /// "CPU, hottest of 20 sensors". Another part says how many sensors it has.
     func sentence(for source: MetricSource?) -> String {
         guard let part = part(source) else { return "No temperature sensors" }
-        guard let source else { return "Hottest of \(Self.count(sensorCount))" }
+        // None of the parts beside it is as hot, so it must say where this is.
+        guard let source else {
+            return ThermalSensorClassifier.isHotSpot(SensorReading(name: part.sensor, celsius: part.celsius))
+                ? "Hot spot on the chip" : "Hottest of \(Self.count(sensorCount))"
+        }
         return part.celsius >= (peak?.celsius ?? 0) && sensorCount > 1
             ? "\(source.displayName), hottest of \(Self.count(sensorCount))" : "\(source.displayName), \(Self.count(part.sensorCount))"
     }
@@ -662,16 +674,17 @@ struct TemperatureContent {
     }
 
     func marker(isPaused: Bool) -> TemperatureMarker? {
-        reading?.part(source).map { TemperatureMarker(center: layout.marker(celsius: $0.celsius), isPaused: isPaused) }
+        reading?.part(source).map { TemperatureMarker(center: layout.marker(celsius: $0.celsius, end: end), isPaused: isPaused) }
     }
 
+    private var end: Double { reading?.scaleEnd(for: source) ?? TemperatureLayout.range.upperBound }
     private var limits: TemperatureReading.Limits { reading?.part(source)?.limits ?? .init(for: source ?? .peak) }
 
     var scaleLabels: [(text: String, rect: CGRect)] {
         let style = Cutaway.Typography.small
         let start = TemperatureReading.degrees(TemperatureLayout.range.lowerBound, unit)
         if isHotSpot {
-            let end = TemperatureReading.degrees(TemperatureLayout.range.upperBound, unit), width = style.width(of: end)
+            let end = TemperatureReading.degrees(end, unit), width = style.width(of: end)
             return [
                 (start, CGRect(x: layout.scale.minX, y: layout.scaleLabels, width: style.width(of: start), height: 16)),
                 (end, CGRect(x: layout.scale.maxX - width, y: layout.scaleLabels, width: width, height: 16)),
@@ -679,7 +692,7 @@ struct TemperatureContent {
         }
         let warm = TemperatureReading.degrees(limits.warm, unit) + " warm", hot = TemperatureReading.degrees(limits.hot, unit) + " hot"
         let widths = (start: style.width(of: start), warm: style.width(of: warm), hot: style.width(of: hot))
-        let centers = layout.limitCenters(warm: limits.warm, hot: limits.hot, widths: widths)
+        let centers = layout.limitCenters(warm: limits.warm, hot: limits.hot, widths: widths, end: end)
         func rect(_ x: CGFloat, _ width: CGFloat) -> CGRect { CGRect(x: x, y: layout.scaleLabels, width: width, height: 16) }
         return [
             (start, rect(layout.scale.minX, widths.start)), (warm, rect(centers.warm - widths.warm / 2, widths.warm)),

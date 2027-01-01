@@ -4,6 +4,7 @@ import Foundation
 public enum MetricTerm: String, CaseIterable, Hashable, Sendable, Codable, Identifiable {
     // CPU
     case cpuUsage = "cpu_usage"
+    case appWork = "app_work"
     case loadAverage = "load_average"
     case peCores = "pe_cores"
 
@@ -99,6 +100,13 @@ public enum MetricGlossary {
             title: "CPU Utilization",
             summary: "Percentage of total processor capacity spent running apps (User) and macOS kernel tasks (System) versus sitting Idle.",
             typical: "5–25% at rest or browsing; sustained 85%+ triggers alerts when enabled."
+        ),
+        GlossaryEntry(
+            key: .appWork,
+            category: .cpu,
+            title: "Busiest Apps",
+            summary: "How much each app worked over the last minute, with all of its processes. 100% is one core kept busy, so an app that uses several cores can show more.",
+            typical: "Most apps stay below 10% at rest. All apps together can reach 100% for every core of your Mac."
         ),
         GlossaryEntry(
             key: .loadAverage,

@@ -11,7 +11,7 @@ struct BatteryNow: View {
         whereItGoes
         if let help = reading.help { WeakHelpCard(help: help) }
         if reading.battery.isPlugged {
-            if let outlook = reading.outlook { OutlookCard(outlook: outlook) }
+            if let outlook = reading.outlook { OutlookCard(outlook: outlook, macWatts: reading.battery.macWatts) }
         } else if let gains = reading.gains {
             QuitCard(gains: gains, hasApps: reading.appWatts != nil, model: model, isPaused: isPaused)
         }
@@ -28,7 +28,7 @@ struct BatteryNow: View {
             if let shares {
                 let parts = Self.parts(shares)
                 ScaleBar(destination: BatteryCards.destination, parts: parts, format: BatteryReading.watts).padding(.top, 2)
-                HStack(spacing: 16) {
+                HStack(spacing: 15.5) {
                     ForEach(parts, id: \.name) { part in
                         ShareKey(destination: BatteryCards.destination, ink: part.ink ?? .everythingElse, name: part.name, value: BatteryReading.watts(part.value))
                     }
@@ -210,6 +210,8 @@ private struct QuitRow: View {
 
 private struct OutlookCard: View {
     let outlook: UnpluggedOutlook
+    /// The number at the top.
+    let macWatts: Double?
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
 
@@ -226,18 +228,22 @@ private struct OutlookCard: View {
         }
     }
 
+    private func isLikeNow(_ watts: Double) -> Bool { macWatts.map { abs(watts - $0) <= max(0.5, $0 * 0.1) } ?? true }
+
     /// - Parameter longest: Set if the rows compare work at one charge; else they compare charges.
     private func line(_ row: UnpluggedOutlook.Row, longest: TimeInterval?, isAlone: Bool, clock: PanelClock, now: Date) -> some View {
         let colors = Cutaway.colors(for: BatteryCards.destination), percent = "\(Int(row.chargePercent.rounded()))%"
         let name: String, value: String
         switch row.moment {
-        case .now: (name, value) = (isAlone ? "Now, at \(percent)" : "Now", percent)
+        // The forecast takes the work of some minutes. Where that is not what the number at the top says, it is not "now".
+        case .now: (name, value) = (isAlone ? "Now, at \(percent)" : isLikeNow(row.watts) || longest == nil ? "Now" : "Lately", percent)
         case .later(let date): (name, value) = ("At \(clock.time(date))", percent)
         case .whenFull(let date): (name, value) = ("When full, \(clock.time(date))", percent)
         case .busy(let app, let date): (name, value) = (app.map { "With \($0) busy" } ?? "As busy as at \(clock.time(date))", "")
         }
         let isBusyCard = longest != nil, share = longest.map { row.seconds / $0 } ?? row.chargePercent / 100
-        let number = isBusyCard ? BatteryReading.watts(row.watts) : value
+        let isNow = row.moment == .now && isLikeNow(row.watts)
+        let number = isBusyCard ? BatteryReading.watts(isNow ? macWatts ?? row.watts : row.watts) : value
         // Within a day the time alone is clear, also after midnight.
         let end = row.emptyDate.timeIntervalSince(now) < 86_400 ? clock.time(row.emptyDate) : clock.moment(row.emptyDate, now: now)
         return HStack(spacing: 0) {

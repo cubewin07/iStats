@@ -216,8 +216,8 @@ struct BatteryHealth: View {
         let sample = reading.sample, colors = Cutaway.colors(for: BatteryCards.destination)
         PanelCard(destination: BatteryCards.destination, title: "Health", term: .maxCapacity) {
             if let percent = Self.percent(sample) {
-                BigNumber(number: "\(Int(percent.rounded()))%", words: "of its capacity when new." + (sample.condition.map { " Condition is \($0.lowercased())." } ?? ""))
-                VStack(alignment: .leading, spacing: 5) {
+                BigNumber(number: "\(Int(percent.rounded()))%", words: "of its capacity when new." + (sample.condition.map { " Condition is \($0.lowercased())." } ?? "")).padding(.top, 2)
+                VStack(alignment: .leading, spacing: 10) {
                     ShareBar(share: percent / 100, height: 8, ink: percent < Self.servicePercent ? .warning : .accent)
                         .overlay {
                             GeometryReader { proxy in
@@ -229,7 +229,7 @@ struct BatteryHealth: View {
                         Text("Service advised below 80%").cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard).fixedSize()
                             .offset(x: proxy.size.width * 0.57)
                     }
-                    .frame(height: 16)
+                    .frame(height: 14)
                 }
                 .padding(.top, 5)
                 .accessibilityElement(children: .combine)

@@ -46,16 +46,19 @@ public struct OverviewApps: Sendable, Equatable {
 
     private mutating func arrange() { rows = Self.ranked(apps, in: apps).prefix(Self.count).map { Row(app: $0, isGone: false) } }
 
-    /// A share is what an app uses of all that the apps use together, so that no column counts more than another.
+    /// A share is what an app uses of all that the apps use together, so that no unit counts more than another.
     static func ranked(_ apps: [AppUsage], in all: [AppUsage]) -> [AppUsage] {
         func amount(_ reading: AppReading, _ app: AppUsage) -> Double {
             let value = reading.value(of: app)
             return value.isFinite ? max(0, value) : 0
         }
+        // Memory counts twice, because every app always holds some. Graphics do not count: macOS names them for few apps,
+        // so a little drawing would be a large share.
+        func weight(_ reading: AppReading) -> Double { reading == .memory ? 2 : reading == .graphics ? 0 : 1 }
         let totals = columns.map { column in all.reduce(0) { $0 + amount(column, $1) } }
         func combined(_ app: AppUsage) -> Double {
             var sum = 0.0
-            for (column, total) in zip(columns, totals) where total > 0 { sum += amount(column, app) / total }
+            for (column, total) in zip(columns, totals) where total > 0 { sum += weight(column) * amount(column, app) / total }
             return sum
         }
         let shares: [(app: AppUsage, share: Double)] = apps.map { ($0, combined($0)) }.filter { $0.1 > 0 }
@@ -78,7 +81,7 @@ public struct OverviewApps: Sendable, Equatable {
     /// As in the app table, but with a whole unit for the disk, and nothing for an app that uses nothing.
     static func text(_ value: Double, of reading: AppReading, standard: Units.ByteUnitStandard) -> String {
         guard value.isFinite, value > 0 else { return "" }
-        let text = AppText.value(value, of: reading, standard: standard)
-        return text == "0%" ? "" : text.replacingOccurrences(of: "/s", with: "")
+        let text = AppText.value(value, of: reading, standard: standard, width: reading == .processorPower ? .column : .line)
+        return ["0%", "0 W"].contains(text) ? "" : text.replacingOccurrences(of: "/s", with: "")
     }
 }

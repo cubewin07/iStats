@@ -115,7 +115,9 @@ struct OverviewSentence: View {
     var text: AttributedString {
         sentence.pieces.reduce(into: AttributedString()) { text, piece in
             var part = AttributedString(piece.text)
-            part.font = (piece.isLead ? Cutaway.Typography.overviewLead : Cutaway.Typography.overviewSentence).font
+            let style = piece.isLead ? Cutaway.Typography.overviewLead : Cutaway.Typography.overviewSentence
+            part.font = style.font
+            part.tracking = style.tracking
             if piece.isLink {
                 part.link = URL(string: "istats-panel:")
                 part.underlineStyle = .single

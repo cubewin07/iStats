@@ -46,7 +46,7 @@ struct PictureHeadline: View {
         // The boards leave out the first period only while waiting and with `details`.
         let lines = own != nil ? (first: sentence ?? "", second: own?.first)
             : isWaiting ? (first: "Taking the first reading", second: "It takes about 2 seconds.") : Self.lines(text)
-        HStack(alignment: .bottom, spacing: isCompact ? 14 : 15) {
+        HStack(alignment: .bottom, spacing: isCompact ? 14 : hasNumber || isWaiting ? 15 : 17) {
             if isWaiting {
                 RoundedRectangle(cornerRadius: 16, style: .circular).fill(colors.track).frame(width: 104, height: 46)
             } else {

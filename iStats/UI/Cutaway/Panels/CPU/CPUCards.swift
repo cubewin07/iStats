@@ -35,7 +35,7 @@ struct ShareKey: View {
             ChartInkDot(ink: ink, destination: destination)
             HStack(spacing: 5.5) {
                 Text(name).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
-                Text(value).cutaway(Cutaway.Typography.smallNumberStrong).foregroundStyle(colors.text)
+                Text(value).cutaway(Cutaway.Typography.smallStrong).foregroundStyle(colors.text)
             }
         }
         .lineLimit(1).fixedSize()

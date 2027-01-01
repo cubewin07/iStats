@@ -193,7 +193,8 @@ struct HistoryCard: View {
             switch reading.layout {
             case .together: rect = CGRect(x: 0, y: 0, width: Self.width, height: Self.height)
             case .mirrored: rect = CGRect(x: 0, y: index == 0 ? 0 : Self.height / 2, width: Self.width, height: Self.height / 2)
-            case .split: rect = CGRect(x: 0, y: 0, width: Self.width, height: Self.splitHeights[min(index, 1)])
+            // A full battery draws its line at the very top, and must stay clear of the words above.
+            case .split: rect = CGRect(x: 0, y: 4, width: Self.width, height: Self.splitHeights[min(index, 1)] - 4)
             }
             return ChartPlot(
                 start: reading.start, end: reading.end, maximum: reading.channels[index].maximum, rect: rect,
@@ -212,7 +213,7 @@ struct HistoryCard: View {
                         Text("\(channel.name), 0 to \(channel.unit.scaleText(channel.maximum))").cutaway(Cutaway.Typography.smallNumber)
                             .foregroundStyle(Cutaway.colors(for: destination).secondTextOnCard).frame(height: Self.labels[min(index, 1)], alignment: .bottom)
                             .accessibilityHidden(true)
-                        HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: plots[index].rect.size, lineWidth: 2)
+                        HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: CGSize(width: Self.width, height: Self.splitHeights[min(index, 1)]), lineWidth: 2)
                             .opacity(hidden.contains(index) ? 0.12 : 1)
                             .overlay(alignment: .bottom) { Hairline(colors: Cutaway.colors(for: destination)) }
                     }
@@ -297,7 +298,7 @@ struct HistoryCard: View {
                 } else { ChartInkDot(ink: channel.ink, destination: destination) }
                 Text(channel.name).cutaway(Cutaway.Typography.smallNumberMedium).foregroundStyle(colors.text).lineLimit(1).fixedSize()
             }
-            .padding(.horizontal, 9).frame(height: 24)
+            .padding(.horizontal, 8.5).frame(height: 24)
             .background(Capsule().fill(colors.track))
             .contentShape(Capsule())
         }

@@ -19,7 +19,7 @@ struct CPUNow: View {
     static let title = "Busiest apps, last minute"
 
     var body: some View {
-        PanelCard(destination: CPUCards.destination, title: Self.title, term: .cpuUsage, note: "100% is one core") {
+        PanelCard(destination: CPUCards.destination, title: Self.title, term: .appWork, note: "100% is one core") {
             if let minute = feed.minute {
                 VStack(spacing: 0) {
                     StackedMinute(
