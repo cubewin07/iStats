@@ -42,7 +42,6 @@ final class CutawayHeatPanelTests: XCTestCase {
             for group in groups.groups {
                 guard let source = group.source else { continue }
                 let hottest = try XCTUnwrap(reading.parts[source])
-                XCTAssertEqual(group.hour.last?.value, hottest.celsius, line: line)
                 XCTAssertTrue(group.sensors.contains { $0.text == TemperatureReading.degrees(hottest.celsius, unit) }, line: line)
                 XCTAssertEqual(group.sensors.count, hottest.sensorCount, line: line)
             }
@@ -179,7 +178,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         func groups(_ names: [String], hasBattery: Bool) -> SensorGroups {
             var order = SensorGroups.Order()
             let sample = Sample(value: ThermalSample(sensors: names.enumerated().map { SensorReading(name: $0.element, celsius: 40 + Double($0.offset)) }))
-            return SensorGroups(sample, hasBattery: hasBattery, unit: .celsius, order: &order) { _ in [] }
+            return SensorGroups(sample, hasBattery: hasBattery, unit: .celsius, order: &order)
         }
         let laptop = groups(CutawayMac.laptopSensors, hasBattery: true)
         XCTAssertEqual(laptop.groups.map(\.title), ["CPU", "GPU", "Storage", "Battery", "Other sensors"], "No sensor for the memory")
@@ -198,18 +197,11 @@ final class CutawayHeatPanelTests: XCTestCase {
         XCTAssertEqual(order.sorted([("A", 90), ("C", 50), ("D", 99)]), ["C", "A", "D"])
     }
 
-    func testSensorLimitsAndSearch() throws {
+    func testSensorNamesAndSearch() throws {
         func groups(_ sensors: [(String, Double)], _ unit: Units.TemperatureUnit = .celsius) -> SensorGroups {
             var order = SensorGroups.Order()
-            return SensorGroups(Sample(value: ThermalSample(sensors: Self.sensors(sensors))), hasBattery: true, unit: unit, order: &order) { _ in [] }
+            return SensorGroups(Sample(value: ThermalSample(sensors: Self.sensors(sensors))), hasBattery: true, unit: unit, order: &order)
         }
-        XCTAssertEqual(groups([("CPU Package", 58)]).groups[0].limits, "Warm from 75°, hot from 90°.")
-        XCTAssertFalse(groups([("CPU Package", 58)]).groups[0].needsAttention)
-        XCTAssertEqual(groups([("CPU Package", 76)]).groups[0].limits, "Warm from 75°, hot from 90°. It is warm now.")
-        XCTAssertEqual(groups([("CPU Package", 58)], .fahrenheit).groups[0].limits, "Warm from 167°, hot from 194°.")
-        let spot = groups([("CPU Package", 58), ("CPU Hot Spot", 104)]).groups[0]
-        XCTAssertFalse(spot.needsAttention, "A hot spot is no reason to warn")
-        XCTAssertTrue(spot.limits.contains("Hot spots on the chip may go higher."))
         XCTAssertEqual(groups([("CPU Package", 58.26)]).groups[0].sensors[0].exact, "58.3°", "The old panel had one decimal")
 
         let twins = groups([("GPU", 50), ("GPU", 40), ("Memory Proximity", 41), ("CPU Package", .nan)])
@@ -407,7 +399,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         let shown = TemperatureFeed(coordinator: coordinator, preferences: driver.preferences).shown
         let groups = try XCTUnwrap(SensorFeed(coordinator: coordinator, preferences: driver.preferences).reading)
         print("LIVE \(machine.family), drawn as \(shown.mac.family), pressure \(String(describing: heat.pressure)), fans \(fans?.fans.count ?? -1)")
-        for group in groups.groups { print("LIVE \(group.title): \(group.limits) \(group.sensors.map { "\($0.name) \($0.exact)" }.joined(separator: ", "))") }
+        for group in groups.groups { print("LIVE \(group.title): \(group.sensors.map { "\($0.name) \($0.exact)" }.joined(separator: ", "))") }
         for (part, reading) in shown.reading?.parts ?? [:] {
             XCTAssertEqual(reading.celsius, ThermalSensorClassifier.peakCelsius(in: heat, for: part))
         }

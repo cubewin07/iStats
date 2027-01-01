@@ -179,12 +179,6 @@ struct SensorGroups: Equatable {
         /// Nil for sensors of no known part.
         let source: MetricSource?
         let sensors: [Sensor]
-        /// "Warm from 75°, hot from 90°."
-        let limits: String
-        /// Set when the part is warm or hot. Then the words say so too.
-        let needsAttention: Bool
-        /// The hottest sensor of the part over the last hour. The last one is now.
-        let hour: [ChartPoint]
 
         var id: String { title }
         var title: String { source?.displayName ?? "Other sensors" }
@@ -206,8 +200,7 @@ struct SensorGroups: Equatable {
         return groups.compactMap { group in
             if group.title.localizedStandardContains(query) { return group }
             let sensors = group.sensors.filter { $0.name.localizedStandardContains(query) }
-            return sensors.isEmpty ? nil : Group(
-                source: group.source, sensors: sensors, limits: group.limits, needsAttention: group.needsAttention, hour: group.hour)
+            return sensors.isEmpty ? nil : Group(source: group.source, sensors: sensors)
         }
     }
 
@@ -223,10 +216,7 @@ struct SensorGroups: Equatable {
         }
     }
 
-    /// - Parameter history: The last hour of a part, one value per minute and the latest reading.
-    init(
-        _ sample: Sample<ThermalSample>, hasBattery: Bool, unit: Units.TemperatureUnit, order: inout Order, history: (MetricSource) -> [ChartPoint]
-    ) {
+    init(_ sample: Sample<ThermalSample>, hasBattery: Bool, unit: Units.TemperatureUnit, order: inout Order) {
         var seen: [String: Int] = [:]
         // Two sensors may have one name.
         let all = sample.value.sensors.filter { $0.celsius.isFinite }.map { sensor -> (id: String, sensor: SensorReading, source: MetricSource?) in
@@ -242,21 +232,13 @@ struct SensorGroups: Equatable {
             let own = all.filter { $0.source == source }
             guard !own.isEmpty else { return nil }
             let byID = Dictionary(uniqueKeysWithValues: own.map { ($0.id, $0.sensor) })
-            let limits = TemperatureReading.Limits(for: source ?? .peak)
-            // Hot spots on the chip pass every limit under ordinary load (`ThermalSensorClassifier.isHotSpot`).
-            let judged = own.map(\.sensor).filter { !ThermalSensorClassifier.isHotSpot($0) }.map(\.celsius).max()
-            let level = judged.map { $0 >= limits.hot ? " It is hot now." : $0 >= limits.warm ? " It is warm now." : "" } ?? ""
-            let hasHotSpot = own.contains { ThermalSensorClassifier.isHotSpot($0.sensor) }
             return Group(
                 source: source,
                 sensors: order.sorted(own.map { ($0.id, $0.sensor.celsius) }).compactMap { id in
                     byID[id].map {
                         Sensor(id: id, name: TemperatureReading.sensorName(id), text: TemperatureReading.degrees($0.celsius, unit), exact: Self.exact($0.celsius, unit))
                     }
-                },
-                limits: "Warm from \(TemperatureReading.degrees(limits.warm, unit)), hot from \(TemperatureReading.degrees(limits.hot, unit)).\(level)"
-                    + (hasHotSpot ? " Hot spots on the chip may go higher." : ""),
-                needsAttention: !level.isEmpty, hour: source.map(history) ?? [])
+                })
         }
         sensorCount = all.count
         end = sample.timestamp.timeIntervalSince1970
@@ -293,14 +275,7 @@ final class SensorFeed: ObservableObject {
             return
         }
         let next = SensorGroups(
-            sample, hasBattery: coordinator.latestPower?.value.hasBattery ?? true, unit: preferences.temperatureUnit, order: &order
-        ) { source in
-            HistorySeries.minutes(
-                coordinator.bucketedScalarHistory(
-                    for: source.heatSeries, duration: 3600 + HistorySeries.longestMinuteGap, bucketWidth: 60, referenceDate: sample.timestamp),
-                latest: ThermalSensorClassifier.peakCelsius(in: sample.value, for: source)
-                    .map { ChartPoint(timestamp: sample.timestamp.timeIntervalSince1970, value: $0) })
-        }
+            sample, hasBattery: coordinator.latestPower?.value.hasBattery ?? true, unit: preferences.temperatureUnit, order: &order)
         if next != reading { reading = next }
     }
 }

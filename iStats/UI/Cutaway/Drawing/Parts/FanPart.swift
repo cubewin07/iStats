@@ -65,11 +65,36 @@ struct FanLayout: Hashable {
         let y = zone == .quiet ? quiet : zone == .audible ? heard : loudest
         return CGRect(x: 22, y: y, width: 376, height: 16)
     }
-    /// Whether the white disc of the marker lies on the name of a zone.
-    func isCovered(_ zone: FanNoiseZone, by marker: CGPoint?) -> Bool {
-        guard let marker else { return false }
-        let row = self.zone(zone), name = CGRect(x: row.minX, y: row.minY + 3, width: Cutaway.Typography.smallMedium.width(of: zone.title), height: 10)
-        return name.insetBy(dx: -9.5, dy: -9.5).contains(marker)
+    /// Whether the white disc of the marker lies on a text.
+    static func isCovered(_ text: CGRect, by marker: CGPoint?) -> Bool {
+        marker.map { text.insetBy(dx: -9.5, dy: -6.5).contains($0) } ?? false
+    }
+    /// The place of a zone's name or limit: where the board has it, or the nearest one the curve does not run through. Nil
+    /// if there is none.
+    func free(_ zone: FanNoiseZone, width: CGFloat, isLeading: Bool, plot: FanPlot?) -> CGRect? {
+        let row = self.zone(zone), width = width.rounded(.up) + 1
+        let end = zone == .quiet ? audible : loud
+        var rows = [row.minY]
+        // Above the line of its zone, if that is not where another name stands.
+        if !isLeading, zone != .loud { rows.append(y(share: end) - 19) }
+        for y in rows {
+            for step in 0..<(isLeading ? 1 : 5) {
+                let x = isLeading ? row.minX : row.maxX - width - CGFloat(step) * 50
+                let place = CGRect(x: x, y: y, width: width, height: 16)
+                if !isCrossed(place, by: plot) { return place }
+            }
+        }
+        return nil
+    }
+    /// Whether the curve, or its glow, lies on a text.
+    private func isCrossed(_ text: CGRect, by plot: FanPlot?) -> Bool {
+        guard let plot, !plot.line.isEmpty else { return false }
+        let heights = stride(from: text.minX - 6, through: text.maxX + 6, by: 3).compactMap { x in
+            plot.speed(at: FanPlot.axis.lowerBound + Double((x - Self.left) / Self.width) * (FanPlot.axis.upperBound - FanPlot.axis.lowerBound))
+                .map { y(share: plot.height(rpm: $0.rpm)) }
+        }
+        guard let highest = heights.min(), let lowest = heights.max() else { return false }
+        return lowest > text.minY - 4 && highest < text.maxY + 4
     }
     var axis: CGRect { CGRect(x: 0, y: height - 56, width: 420, height: 16) }
     var words: CGRect { CGRect(x: 22, y: height - 31, width: 376, height: 24) }
@@ -385,13 +410,13 @@ struct FanPicture: View {
             ZStack(alignment: .topLeading) {
                 headline(reading).accessibilitySortPriority(9)
                 if stage.showsDrawing {
+                    // Under the soft area, as on the board.
+                    zones(layout, reading)
                     if let line = FanLine(reading, layout, isPaused: isPaused) {
                         PictureLiveLayer(reading: line, area: layout.live, draw: FanLine.draw).place(layout.live).accessibilityHidden(true)
                     }
                     if !layout.isCompact { axis(layout) }
                     FanMarkerLayer(reading: reading, layout: layout, isPaused: isPaused, pointer: pointer).place(layout.live).accessibilityHidden(true)
-                    // Over the soft ring of the marker, which reaches the names on a low screen.
-                    zones(layout, reading)
                     if let reading { line(reading, isPaused: isPaused).place(layout.words) }
                     if let reading { surface(reading, layout, isPaused: isPaused) }
                 }
@@ -415,18 +440,22 @@ struct FanPicture: View {
 
     private func zones(_ layout: FanLayout, _ reading: FanPictureReading?) -> some View {
         ForEach([FanNoiseZone.loud, .audible, .quiet], id: \.self) { zone in
-            HStack(spacing: 0) {
-                Text(zone.title).cutaway(Cutaway.Typography.smallMedium).foregroundStyle(colors.secondTextOnLight)
+            let marker = reading?.marker(layout)
+            ZStack(alignment: .topLeading) {
+                let name = layout.free(zone, width: Cutaway.Typography.smallMedium.width(of: zone.title), isLeading: true, plot: reading?.plot)
+                Text(zone.title).cutaway(Cutaway.Typography.smallMedium).foregroundStyle(colors.secondTextOnLight).fixedSize()
                     // Fast fans on a cool Mac: the disc lies on the name, and the line below the picture says the zone.
-                    .opacity(layout.isCovered(zone, by: reading?.marker(layout)) ? 0 : 1)
-                Spacer(minLength: 0)
+                    .opacity(name.map { FanLayout.isCovered($0, by: marker) } ?? true ? 0 : 1)
+                    .place(name ?? layout.zone(zone))
                 // Without a reading nobody knows what these fans can do.
                 if let limit = reading.flatMap({ zone == .quiet ? $0.plot.audible : zone == .audible ? $0.plot.loud : nil }) {
-                    Text(FanPictureReading.limit(limit)).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.text)
+                    let text = FanPictureReading.limit(limit)
+                    if let place = layout.free(zone, width: Cutaway.Typography.smallNumber.width(of: text), isLeading: false, plot: reading?.plot),
+                       !FanLayout.isCovered(place, by: marker) {
+                        Text(text).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.text).fixedSize().place(place, alignment: .topTrailing)
+                    }
                 }
             }
-            .lineLimit(1)
-            .place(layout.zone(zone))
             .accessibilityHidden(true)
         }
     }
@@ -519,7 +548,7 @@ struct FanCards: View {
             CardGround(destination: FanArt.destination, radius: Cutaway.Radius.card)
             PictureLiveLayer(reading: FanGauge(fan, isPaused: isPaused), area: FanGauge.area, draw: FanGauge.draw).place(CGRect(x: 13, y: 11, width: 60, height: 60))
             VStack(alignment: .leading, spacing: 0) {
-                Text(fan.name).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard).frame(height: 16)
+                Text(PanelSentences.sentenceCased(fan.name)).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard).frame(height: 16)
                 Text(speed).cutaway(Cutaway.Typography.cardNumber).foregroundStyle(isPaused ? colors.secondTextOnCard : colors.text).frame(height: 23)
                 Text(FanGauge.words(fan)).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.secondTextOnCard).frame(height: 16)
             }
@@ -527,7 +556,7 @@ struct FanCards: View {
             .padding(EdgeInsets(top: 13.5, leading: 85, bottom: 0, trailing: 10))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(fan.name), \(speed) RPM, \(share == nil && fan.rpm > 0 ? "range unknown" : FanGauge.words(fan))")
+        .accessibilityLabel("\(PanelSentences.sentenceCased(fan.name)), \(speed) RPM, \(share == nil && fan.rpm > 0 ? "range unknown" : FanGauge.words(fan))")
     }
 }
 

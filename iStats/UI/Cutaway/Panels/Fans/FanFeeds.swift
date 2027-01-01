@@ -87,6 +87,7 @@ final class FanNowFeed: ObservableObject {
     private let coordinator: MetricsCoordinator
     private let watch: PanelWatch
     private var tones = AppTones()
+    private var ranking = AppRanking()
 
     init(coordinator: MetricsCoordinator) {
         self.coordinator = coordinator
@@ -109,13 +110,14 @@ final class FanNowFeed: ObservableObject {
         let now = latest.timestamp, history = coordinator.appHistory
         guard let stack = AppStack.make(history: history, reading: .processorPower, span: .minute, tones: &tones, at: now) else { return nil }
         let running = Dictionary(latest.value.apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let named = stack.layers.map { layer -> HeatMakers.Row in
+        let found = stack.layers.map { layer -> HeatMakers.Row in
             let app = running[layer.id]
             let minutes = history[layer.id].flatMap { PanelSentences.busyMinutes($0.minutePoints(at: now), at: now) }
             return .init(
                 id: layer.id, name: layer.name, note: minutes.flatMap { $0 > 1 ? "busy for \($0) min" : nil }, path: app?.appPath ?? history[layer.id]?.appPath,
                 isSystem: app?.owner == .system, ink: .tone(layer.tone), watts: app?.energyWatts ?? 0)
         }
+        let named = ranking.order(found.map { ($0.id, $0.watts) }, at: now.timeIntervalSince1970).compactMap { id in found.first { $0.id == id } }
         // From the same reading as the rows, so that they add up.
         let rest = latest.value.apps.reduce(0) { $0 + $1.energyWatts } - named.reduce(0) { $0 + $1.watts }
         return HeatMakers(rows: named + [
@@ -160,7 +162,7 @@ struct FanDetailsReading: Equatable {
         fans = sample.value.fans.enumerated().map { index, fan in
             let range = fan.minRPM.flatMap { low in fan.maxRPM.map { (low, $0) } }.flatMap { $0.1 > $0.0 ? $0 : nil }
             return Fan(
-                id: index, name: fan.name, speed: rpm(fan.rpm) + " RPM", share: FanGauge.words(fan),
+                id: index, name: PanelSentences.sentenceCased(fan.name), speed: rpm(fan.rpm) + " RPM", share: FanGauge.words(fan),
                 range: range.map { "\(rpm($0.0)) to \(rpm($0.1)) RPM" } ?? "Not reported",
                 // The line ends with the reading beside it.
                 points: points(index).filter { $0.timestamp < now } + [ChartPoint(timestamp: now, value: Double(fan.rpm))])

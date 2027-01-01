@@ -85,14 +85,15 @@ struct FansNow: View {
                     ScaleBar(
                         destination: FanPanelCards.destination, parts: makers.rows.map { .init(name: $0.name, value: $0.watts, ink: $0.ink) },
                         format: { AppText.value($0, of: .processorPower) })
-                        .padding(.top, 4).padding(.bottom, 3)
+                        .padding(.bottom, 3)
                         // The rows say the same.
                         .accessibilityHidden(true)
                     if makers.isIdle {
                         text("macOS reports no processor power for any app.", colors)
                     } else {
                         VStack(spacing: 0) {
-                            ForEach(makers.rows) { HeatMakerRow(row: $0).equatable() }
+                            // As on the board: the bar above shows everything else.
+                            ForEach(makers.rows.filter { !$0.isEverythingElse }) { HeatMakerRow(row: $0).equatable() }
                         }
                     }
                 } else {
@@ -178,16 +179,14 @@ struct FanDetails: View {
                     VStack(spacing: 0) {
                         ForEach(reading.fans) { fan in
                             row("\(fan.name), slowest to fastest", fan.range)
-                            row("\(fan.name), now", fan.share)
                         }
-                        row("Control", "By macOS").help(FanControlPolicy.readOnlyExplanation)
                     }
                 }
                 PanelCard(destination: Self.destination, title: "What you hear") {
                     VStack(spacing: 0) { ForEach(reading.zones, id: \.name) { row($0.name, $0.value) } }
                 }
                 PanelCard(destination: Self.destination, title: "Reading the chart") {
-                    Text(Self.explanation).cutaway(Cutaway.Typography.body).lineSpacing(3)
+                    Text(Self.explanation).cutaway(Cutaway.Typography.body).boardLines()
                         .foregroundStyle(Cutaway.colors(for: Self.destination).secondTextOnCard).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -237,7 +236,7 @@ struct InsteadOfFans: View {
         let colors = Cutaway.colors(for: Self.destination), shown = feed.shown
         PanelCard(destination: Self.destination, title: "Instead of fans") {
             Text("When this Mac gets hot, macOS slows the processor a little until it cools down.")
-                .cutaway(Cutaway.Typography.body).lineSpacing(3).foregroundStyle(colors.secondTextOnCard)
+                .cutaway(Cutaway.Typography.body).boardLines().foregroundStyle(colors.secondTextOnCard)
                 .fixedSize(horizontal: false, vertical: true).padding(.bottom, 2)
             VStack(spacing: 0) {
                 ReadingRow(destination: Self.destination, name: "Hottest now", value: Self.hottest(shown)).accessibilityElement(children: .combine)

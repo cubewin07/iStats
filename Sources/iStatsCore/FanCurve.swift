@@ -126,9 +126,10 @@ public enum FanNoiseZone: String, Sendable, CaseIterable {
     case audible
     case loud
 
-    /// Share of the fan's own range where you begin to hear it, and where it is loud.
-    static let audibleShare = 0.30
-    static let loudShare = 0.55
+    /// Share of the fan's own range where you begin to hear it, and where it is loud: 3,000 and 4,500 RPM for the fan of the
+    /// boards, which runs from 1,350 to 5,900 RPM.
+    static let audibleShare = 1_650.0 / 4_550
+    static let loudShare = 3_150.0 / 4_550
     /// The same limits for a fan that does not report its range.
     static let usualLimits = (audible: 3_000.0, loud: 4_500.0)
 
