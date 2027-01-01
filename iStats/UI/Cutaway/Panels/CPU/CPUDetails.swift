@@ -37,7 +37,7 @@ struct CPUDetails: View {
             HStack(spacing: 16) {
                 ForEach(parts, id: \.name) { ShareKey(destination: Self.destination, ink: $0.ink, name: $0.name, value: "\($0.value)%") }
             }
-            .padding(.top, 3)
+            .padding(.top, 5)
         }
     }
 
@@ -46,16 +46,16 @@ struct CPUDetails: View {
         let values = [("1 min", load.oneMinute), ("5 min", load.fiveMinute), ("15 min", load.fifteenMinute)]
         return PanelCard(destination: Self.destination, title: "Waiting line", term: .loadAverage, note: cores == 1 ? "1 core" : "\(cores) cores") {
             LoadCells(load: load.oneMinute, cores: cores).equatable()
-            HStack(spacing: 20) {
+            HStack(spacing: 18) {
                 ForEach(values, id: \.0) { name, value in
-                    HStack(spacing: 4) {
+                    HStack(spacing: 2.5) {
                         Text(name).cutaway(Cutaway.Typography.body).foregroundStyle(colors.secondTextOnCard)
                         Text(value.isFinite ? String(format: "%.2f", value) : "—").cutaway(Cutaway.Typography.appValue).foregroundStyle(colors.text)
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.top, 5)
+            .padding(.top, 7)
             if let words = PanelSentences.waitingLine(load.oneMinute, cores: cores) {
                 Text(words).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
                     .fixedSize(horizontal: false, vertical: true)

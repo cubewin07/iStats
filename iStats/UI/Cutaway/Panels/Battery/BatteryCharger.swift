@@ -150,7 +150,7 @@ struct BatteryCharger: View {
                             .saturation(isPaused ? CutawayPalette.pausedCardSaturation : 1).padding(.top, 1)
                     }
                     (Text(verdict.title + ". ").font(Cutaway.Typography.bodyStrong.font) + Text(verdict.text).font(Cutaway.Typography.body.font))
-                        .foregroundStyle(colors.text).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(colors.text).boardLines().fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 6)
                 .accessibilityElement(children: .combine)

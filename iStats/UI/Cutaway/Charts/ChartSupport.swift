@@ -443,7 +443,7 @@ struct ChartCaption: View {
         HStack(spacing: 0) {
             Text(start).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
             Spacer(minLength: 8)
-            if !followsPointer { Text(now).cutaway(style).foregroundStyle(isStrong ? colors.text : colors.secondTextOnCard) }
+            if !followsPointer { Text(now).cutaway(style).offset(y: -0.5).foregroundStyle(isStrong ? colors.text : colors.secondTextOnCard) }
         }
         .lineLimit(1)
         .overlay {
@@ -455,6 +455,7 @@ struct ChartCaption: View {
                         let shown = moment.flatMap { plot.contains($0) ? $0 : nil }
                         return [.init(text: shown.map { ChartText.ago(plot.end - $0) } ?? now, style: style, isQuiet: !isStrong)]
                     }, scrub: scrub, isTrailing: true)
+                    .offset(y: -1)
             }
         }
         .accessibilityHidden(true)

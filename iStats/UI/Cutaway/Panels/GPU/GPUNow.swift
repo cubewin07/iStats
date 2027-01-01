@@ -58,7 +58,7 @@ struct GPUNow: View {
     private var missing: some View {
         PanelCard(destination: Self.destination, title: Self.title) {
             Text("This list comes back with the reading. iStats keeps asking \(Self.often(preferences.refreshInterval)).")
-                .cutaway(Cutaway.Typography.body).lineSpacing(3)
+                .cutaway(Cutaway.Typography.body).boardLines()
                 .foregroundStyle(Cutaway.colors(for: Self.destination).secondTextOnCard).fixedSize(horizontal: false, vertical: true)
             MissingReadingButtons(
                 destination: Self.destination, tryAgain: { coordinator.triggerImmediateSample(for: .gpu) }, copyDiagnostics: coordinator.copyDiagnostics)

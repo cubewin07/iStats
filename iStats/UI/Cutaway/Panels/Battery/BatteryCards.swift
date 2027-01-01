@@ -90,7 +90,7 @@ struct CardText: View {
     var isSmall = false
 
     var body: some View {
-        Text(text).cutaway(isSmall ? Cutaway.Typography.small : Cutaway.Typography.body).lineSpacing(3)
+        Text(text).cutaway(isSmall ? Cutaway.Typography.small : Cutaway.Typography.body).boardLines(isSmall ? 2 : 3)
             .foregroundStyle(Cutaway.colors(for: BatteryCards.destination).secondTextOnCard)
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }

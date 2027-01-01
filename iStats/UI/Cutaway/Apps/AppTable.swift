@@ -125,7 +125,7 @@ struct AppTable: View {
                 Button { feed.sort(by: column.reading) } label: {
                     Text(column.title).cutaway(Cutaway.Typography.smallStrong)
                         .foregroundStyle(isSelected ? colors.text : colors.secondTextOnCard)
-                        .fixedSize()
+                        .fixedSize().offset(x: 0.5)
                         .frame(width: column.width, height: 28, alignment: .trailing)
                         .overlay(alignment: .bottom) {
                             if isSelected { Capsule().fill(colors.accent).frame(height: 2).padding(.bottom, 1) }
@@ -227,7 +227,7 @@ private struct AppTableRow: View, Equatable {
                         .cutaway(isSorted ? Cutaway.Typography.smallNumberStrong : Cutaway.Typography.smallNumber)
                         .foregroundStyle(isSorted ? colors.text : colors.secondTextOnCard)
                         .lineLimit(1).minimumScaleFactor(0.92)
-                        .padding(.trailing, 3)
+                        .padding(.trailing, 2.5).offset(y: -0.5)
                         .frame(width: column.width, height: 24, alignment: .trailing)
                         .background(alignment: .leading) {
                             if isSorted, app.fill > 0 {

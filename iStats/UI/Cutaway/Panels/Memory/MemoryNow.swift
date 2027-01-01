@@ -63,7 +63,7 @@ struct MemoryNow: View {
         PanelCard(destination: Self.destination, title: "What is filling it", note: feed.apps.map { "Apps, \($0)" }) {
             if let filling = feed.filling {
                 MemoryBlocks(filling: filling).equatable()
-                Text(filling.sentence).cutaway(Cutaway.Typography.small)
+                Text(filling.sentence).cutaway(Cutaway.Typography.small).boardLines(2)
                     .foregroundStyle(Cutaway.colors(for: Self.destination).secondTextOnCard)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)

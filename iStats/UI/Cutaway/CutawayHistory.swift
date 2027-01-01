@@ -63,7 +63,7 @@ struct HistoryRangePicker: View {
                 Button { select(range) } label: {
                     Text(Self.title(range)).cutaway(Cutaway.Typography.smallStrong)
                         .foregroundStyle(isSelected || contrast == .increased ? colors.text : colors.controlText)
-                        .lineLimit(1)
+                        .lineLimit(1).offset(x: 0.5)
                         .frame(maxWidth: .infinity, minHeight: 28)
                         .background {
                             if isSelected {
@@ -153,7 +153,7 @@ struct HistoryCard: View {
                 HStack(alignment: .center, spacing: 8) {
                     ChartNumbers(
                         destination: destination, spacing: 8, parts: { Self.numbers(reading, at: $0 ?? pin.moment(pins)) }, scrub: scrub)
-                        .offset(y: -2.5)
+                        .offset(y: -4.5)
                     if reading.channels.count > 1 {
                         ForEach(reading.channels.indices, id: \.self) { chip($0, reading.channels[$0]).offset(y: 1) }
                     }
@@ -317,7 +317,7 @@ struct HistoryCard: View {
                     .frame(height: 17)
             }
             .lineLimit(1)
-            .padding(.horizontal, 8).padding(.vertical, 7)
+            .padding(.horizontal, 8).padding(EdgeInsets(top: 7.5, leading: 0, bottom: 7.5, trailing: 0))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { if item == pin { RoundedRectangle(cornerRadius: 11).fill(colors.track) } }
             .contentShape(RoundedRectangle(cornerRadius: 11))
