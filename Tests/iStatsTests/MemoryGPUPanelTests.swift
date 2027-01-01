@@ -23,7 +23,7 @@ final class MemoryGPUPanelTests: XCTestCase {
             XCTAssertEqual(MemoryReading.text(reading.used), used, line: line)
             XCTAssertEqual(frame.bar.items.first { $0.destination == Self.memoryPanel }?.text, percent, line: line)
             XCTAssertEqual("\(Int((hour.points.last?.value ?? 0).rounded()))%", percent, line: line)
-            XCTAssertEqual(now.apps, apps, line: line)
+            XCTAssertEqual(now.filling?.total, apps, line: line)
             XCTAssertEqual(reading.cells?[.apps].map { MemoryReading.text($0.bytes) }, apps, line: line)
             XCTAssertEqual(details.reading?.rows.first?.value, reading.cells?[.wired].map { MemoryReading.text($0.bytes) }, line: line)
             for block in filling.blocks where !block.isOthers {
@@ -117,7 +117,7 @@ final class MemoryGPUPanelTests: XCTestCase {
         PictureCostTests.pause(0.8)
         let pointer = try XCTUnwrap(DrawingGallery.views(ChartPointerView.self, in: window.contentView).first)
         func note() -> [String] { DrawingGallery.views(ChartNumbersView.self, in: window.contentView).map(\.text) }
-        XCTAssertEqual(note(), ["In use, last hour"])
+        XCTAssertEqual(note(), ["Last hour"])
         let before = CutawayPanelTests.drawings(in: window)
         for step in 1...24 {
             pointer.point(atX: CGFloat(step) * 15)
@@ -129,7 +129,7 @@ final class MemoryGPUPanelTests: XCTestCase {
         XCTAssertNotNil(try XCTUnwrap(note().first).range(of: #"^(29|30|31) min ago \d+%$"#, options: .regularExpression), "\(note())")
         pointer.leave()
         PictureCostTests.pause(0.05)
-        XCTAssertEqual(note(), ["In use, last hour"])
+        XCTAssertEqual(note(), ["Last hour"])
     }
 
     // MARK: - Memory: what fills it
@@ -168,7 +168,8 @@ final class MemoryGPUPanelTests: XCTestCase {
     func testAppsThatAddUpToMoreAreExplained() throws {
         let apps = [Self.app("Ant", gigabytes: 9), Self.app("Bee", gigabytes: 4)]
         let filling = try XCTUnwrap(MemoryFilling(apps: apps, total: 8 << 30, grown: [:], watched: 3600, end: 0) { _ in [] })
-        XCTAssertEqual(filling.sentence, "No app grew much in the last hour. Part of it is compressed or on the SSD.")
+        XCTAssertEqual(filling.sentence, "No app grew much in the last hour. The 13.0 GB include what is compressed or on the SSD.")
+        XCTAssertEqual(filling.total, "13.0 GB", "the heading counts what the blocks show")
         XCTAssertEqual(filling.blocks.map(\.value), ["9.0 GB", "4.0 GB"])
     }
 
@@ -218,7 +219,7 @@ final class MemoryGPUPanelTests: XCTestCase {
             "Others, ", "Safari grew by 0.8 GB",
         ], in: try await CutawayPanelTests.spoken(CutawayShellTests.panel(Self.memoryPanel, Self.board()), Self.memoryPanel))
         expect([
-            "Swap", "0.6 of 2.0 GB", "0 B/s to the SSD, 12 KB/s back to memory", "How memory is held", "Wired", "Wired, 3.9 GB",
+            "Swap", "0.6 of 2.0 GB", "0 KB/s to the SSD, 12 KB/s back to memory", "How memory is held", "Wired", "Wired, 3.9 GB",
             "Compressed, 3.7 GB", "Active pages, 14.2 GB", "Inactive pages, 13.6 GB",
         ], in: try await CutawayPanelTests.spoken(CutawayShellTests.panel(Self.memoryPanel, Self.board(), tab: .detail), Self.memoryPanel))
     }
@@ -301,12 +302,12 @@ final class MemoryGPUPanelTests: XCTestCase {
         let date = Date().addingTimeInterval(1)
         coordinator.handleReadings([.memory(Sample(value: Self.memory(apps: 17), timestamp: date)), .gpu(Sample(value: Self.gpu(load: 60, memory: 9), timestamp: date))])
         PictureCostTests.pause(0.1)
-        XCTAssertEqual(now.apps, "15.8 GB")
+        XCTAssertEqual(now.filling?.total, "15.8 GB")
         XCTAssertEqual(picture.reading?.cells?[.apps].map { MemoryReading.text($0.bytes) }, "15.8 GB")
         XCTAssertEqual(gpu.reading?.percent, 22)
         XCTAssertEqual(chip.chip?.memory, "2.1 of 27 GB")
         see(true)
-        XCTAssertEqual(now.apps, "17.0 GB")
+        XCTAssertEqual(now.filling?.total, "17.0 GB")
         XCTAssertEqual(picture.reading?.cells?[.apps].map { MemoryReading.text($0.bytes) }, "17.0 GB")
         XCTAssertEqual(gpu.reading?.percent, 60)
         XCTAssertEqual(chip.chip?.memory, "9.0 of 27 GB")

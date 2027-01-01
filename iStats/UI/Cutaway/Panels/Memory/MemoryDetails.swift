@@ -38,12 +38,12 @@ struct MemoryDetails: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 4) {
-                        Text("\(reading.out ?? "—") out").cutaway(Cutaway.Typography.smallNumber)
+                        Text("\(reading.out ?? "—") out").cutaway(Cutaway.Typography.small)
                         SwapArrow().stroke(lineWidth: 1).frame(width: 34, height: 8)
                     }
                     HStack(spacing: 4) {
                         SwapArrow().stroke(lineWidth: 1).frame(width: 34, height: 8).scaleEffect(x: -1)
-                        Text("\(reading.back ?? "—") back").cutaway(Cutaway.Typography.smallNumber)
+                        Text("\(reading.back ?? "—") back").cutaway(Cutaway.Typography.small)
                     }
                 }
                 .foregroundStyle(colors.secondTextOnCard).lineLimit(1).minimumScaleFactor(0.85)

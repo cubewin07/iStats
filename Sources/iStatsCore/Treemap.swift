@@ -27,9 +27,12 @@ public enum Treemap {
 
     /// Fills `rect` exactly, largest first and everything else last. Items too small for a block of their own join
     /// everything else.
-    /// - Parameter other: An amount that belongs to no item, such as what iStats may not read.
+    /// - Parameters:
+    ///   - other: An amount that belongs to no item, such as what iStats may not read.
+    ///   - preferred: A small block grows to this size, as on the boards, where its neighbours can give the room.
+    ///   - gap: The part of every block that stays empty at its right and lower edge, so that a full row is as wide as drawn.
     public static func blocks(
-        items: [Item], other: Double = 0, in rect: CGRect, smallest: CGSize = smallestSize
+        items: [Item], other: Double = 0, in rect: CGRect, smallest: CGSize = smallestSize, preferred: CGSize = .zero, gap: CGFloat = 0
     ) -> [Block] {
         guard rect.width.isFinite, rect.height.isFinite, rect.width > 0, rect.height > 0 else { return [] }
         let items = items.filter { $0.value.isFinite && $0.value > 0 }
@@ -50,13 +53,23 @@ public enum Treemap {
         while count > 0 {
             let rest = items.dropFirst(count).reduce(other) { $0 + $1.value }
             let values = items.prefix(count).map(\.value) + (rest > 0 ? [rest] : [])
-            let frames = squarify(values, in: rect, smallest: smallest)
-            if frames.allSatisfy({ $0.width >= smallest.width && $0.height >= smallest.height }) {
+            func isReadable(_ frames: [CGRect]) -> Bool {
+                frames.allSatisfy { $0.width >= smallest.width && $0.height >= smallest.height }
+            }
+            var frames = squarify(values, in: rect, smallest: smallest), isToScale = true
+            if preferred != .zero || gap > 0 {
+                let roomy = squarify(values, in: rect, smallest: smallest, preferred: preferred, gap: gap)
+                if isReadable(roomy) {
+                    isToScale = zip(frames, roomy).allSatisfy { abs($0.width - $1.width) <= gap + 0.5 && abs($0.height - $1.height) <= gap + 0.5 }
+                    frames = roomy
+                }
+            }
+            if isReadable(frames) {
                 if count < fewestNames, let column = columnBesideRest(items, other: other, in: rect, smallest: smallest), column.count > count + 1 {
                     return column
                 }
                 return zip(values, frames).enumerated().map { index, block in
-                    Block(id: index < count ? items[index].id : nil, value: block.0, frame: block.1, isToScale: true)
+                    Block(id: index < count ? items[index].id : nil, value: block.0, frame: block.1, isToScale: isToScale)
                 }
             }
             count -= 1
@@ -114,7 +127,8 @@ public enum Treemap {
 
     /// The squarified layout of Bruls, Huizing and van Wijk. All values must be above 0.
     /// - Parameter smallest: A row thinner than this takes one more block, even if a square is then further away.
-    private static func squarify(_ values: [Double], in rect: CGRect, smallest: CGSize) -> [CGRect] {
+    /// - Parameter preferred: See `blocks`. It changes the edges, never which blocks stand together.
+    private static func squarify(_ values: [Double], in rect: CGRect, smallest: CGSize, preferred: CGSize = .zero, gap: CGFloat = 0) -> [CGRect] {
         var frames: [CGRect] = []
         var free = rect
         var start = 0
@@ -135,15 +149,18 @@ public enum Treemap {
             let row = values[start..<end]
             let sum = row.reduce(0, +)
             let isWide = free.width >= free.height
-            let thickness = end == values.count ? (isWide ? free.width : free.height) : CGFloat(sum * scale / side)
+            let room = isWide ? free.width : free.height, least = isWide ? preferred.width : preferred.height
+            var thickness = room
+            if end < values.count {
+                thickness = CGFloat(sum * scale / side) + gap
+                if least > 0, room >= least * 2 { thickness = min(max(thickness, least), room - least) }
+            }
             let far = isWide ? free.minX + thickness : free.minY + thickness
             let from = isWide ? free.minY : free.minX
             let to = isWide ? free.maxY : free.maxX
-            var done = 0.0
+            let edges = Self.edges(Array(row), from: from, to: to, least: isWide ? preferred.height : preferred.width)
             var near = from
-            for (offset, value) in row.enumerated() {
-                done += value
-                let edge = offset == row.count - 1 ? to : from + (to - from) * CGFloat(done / sum)
+            for edge in edges {
                 frames.append(isWide
                     ? CGRect(x: free.minX, y: near, width: far - free.minX, height: edge - near)
                     : CGRect(x: near, y: free.minY, width: edge - near, height: far - free.minY))
@@ -155,6 +172,28 @@ public enum Treemap {
             start = end
         }
         return frames
+    }
+
+    /// The far edge of each block along a row. Blocks below `least` grow to it, if the whole row has room for that.
+    private static func edges(_ row: [Double], from: CGFloat, to: CGFloat, least: CGFloat) -> [CGFloat] {
+        let sum = row.reduce(0, +), length = to - from
+        var lengths: [CGFloat] = row.map { value in length * CGFloat(value / sum) }
+        if least > 0, length >= least * CGFloat(row.count) {
+            // The smallest come first: what they need more than their share, the larger ones give.
+            var left = length, rest = sum
+            for index in row.indices.sorted(by: { row[$0] < row[$1] }) {
+                lengths[index] = max(least, left * CGFloat(row[index] / rest))
+                left -= lengths[index]
+                rest -= row[index]
+            }
+        }
+        var near = from
+        var edges: [CGFloat] = lengths.map { length in
+            near += length
+            return near
+        }
+        edges[edges.count - 1] = to
+        return edges
     }
 
     /// Whether a row is too thin for its blocks to be read, and one more block would help without making any too short.
