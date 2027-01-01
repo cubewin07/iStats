@@ -601,7 +601,12 @@ final class CutawayShellTests: XCTestCase {
             let size = CGSize(width: 400, height: 300)
             let image = try XCTUnwrap(CardImage.draw(.init(destination: Self.cpu, radius: 24, height: nil, isDark: isDark, scale: 1), size: size))
             let data = try XCTUnwrap(image.dataProvider?.data) as Data
-            func column(_ x: Int) -> [UInt8] { (0..<image.height).flatMap { data[($0 * image.bytesPerRow + x * 4)..<($0 * image.bytesPerRow + x * 4 + 4)] } }
+            func column(_ x: Int) -> [UInt8] {
+                (0..<image.height).flatMap { y -> Data in
+                    let start: Int = y * image.bytesPerRow + x * 4
+                    return data[start..<(start + 4)]
+                }
+            }
             func row(_ y: Int) -> [UInt8] { Array(data[(y * image.bytesPerRow)..<(y * image.bytesPerRow + image.width * 4)]) }
             func difference(_ a: [UInt8], _ b: [UInt8]) -> Int { zip(a, b).map { abs(Int($0) - Int($1)) }.max() ?? 255 }
             XCTAssertLessThanOrEqual(difference(column(106), column(200)), 1)

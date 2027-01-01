@@ -118,8 +118,8 @@ final class TextAudit {
             }
         }
         let scale = CGFloat(Self.scale)
-        // A row of pixels alone is a colour of the panel itself.
-        return entries.indices.filter { count[$0] > 12 && box[$0].y1 - box[$0].y0 > 1 }.map { id in
+        // A row or column of pixels alone is a colour of the panel itself, or the soft edge of another box.
+        return entries.indices.filter { count[$0] > 12 && box[$0].y1 - box[$0].y0 > 1 && box[$0].x1 - box[$0].x0 > 1 }.map { id in
             let entry = entries[id], box = box[id]
             // Without the soft pixels at the edges.
             let whole = max(1, (entry.size.width * scale - 2) * (entry.size.height * scale - 2))
