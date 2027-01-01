@@ -9,6 +9,12 @@ public enum Cutaway {
 
     static let launchArgument = "-iStatsCutaway"
 
+    /// The boards draw letters as thin as they are. macOS thickens light letters, most of all on displays with 1x, and
+    /// SwiftUI has no way to turn that off for one text. So this is a default of the process: it is never stored, touches no
+    /// other app, and a choice the user made for the whole Mac goes before it.
+    /// Core Graphics reads it once, with the first text, so call it before there is one.
+    static func drawLettersAsOnTheBoards(in defaults: UserDefaults = .standard) { defaults.register(defaults: ["AppleFontSmoothing": 0]) }
+
     /// Read once. The old interface stays the default until task 10.23.
     public static let isEnabled = isRequested(arguments: ProcessInfo.processInfo.arguments)
 
@@ -51,6 +57,10 @@ public enum Cutaway {
 
     /// Views use these, never a literal size. Digits are tabular wherever they change.
     public enum Typography {
+        /// The large numbers and their units. The boards show them in the plain design, because the browser that drew them has no
+        /// rounded one, and that is what was approved.
+        fileprivate static let numbers = Font.Design.default
+
         public struct Style: Sendable {
             public let size: CGFloat
             public let weight: Font.Weight
@@ -59,15 +69,19 @@ public enum Cutaway {
             /// Space between letters in points, for `.tracking`.
             public let tracking: CGFloat
 
+            /// What the boards take away between the letters of every text that has no tightness of its own.
+            fileprivate static let boardTracking: CGFloat = -0.08
+
+            /// - Parameter tightness: Nil for the spacing of the boards.
             fileprivate init(
                 _ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default,
-                tabular: Bool = false, tightness: CGFloat = 0
+                tabular: Bool = false, tightness: CGFloat? = nil
             ) {
                 self.size = size
                 self.weight = weight
                 self.design = design
                 self.isTabular = tabular
-                self.tracking = -size * tightness
+                self.tracking = tightness.map { -size * $0 } ?? Self.boardTracking
             }
 
             public var font: Font {
@@ -76,15 +90,15 @@ public enum Cutaway {
             }
         }
 
-        public static let mainNumber = Style(62, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+        public static let mainNumber = Style(62, .semibold, design: numbers, tabular: true, tightness: 0.035)
         /// The main number of the Temperature panel.
-        public static let mainNumberCompact = Style(56, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+        public static let mainNumberCompact = Style(56, .semibold, design: numbers, tabular: true, tightness: 0.035)
         /// "RPM" or "GB" beside the main number.
-        public static let mainUnit = Style(22, .medium, design: .rounded, tightness: 0.01)
+        public static let mainUnit = Style(22, .medium, design: numbers, tightness: 0.01)
         /// "%" or "W" beside the main number.
-        public static let mainUnitSymbol = Style(32, .medium, design: .rounded, tightness: 0.01)
+        public static let mainUnitSymbol = Style(32, .medium, design: numbers, tightness: 0.01)
         /// The reading above a History chart.
-        public static let chartNumber = Style(22, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+        public static let chartNumber = Style(22, .semibold, design: numbers, tabular: true, tightness: 0.035)
         public static let panelTitle = Style(14, .semibold)
         public static let cardTitle = Style(13, .semibold)
         public static let body = Style(13)
@@ -162,16 +176,16 @@ public enum Cutaway {
 /// Sizes of the boards that no style above has.
 extension Cutaway.Typography {
     /// The two speeds of the Network picture (`big` in `part3.js`) and their unit.
-    static let trafficNumber = Style(48, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+    static let trafficNumber = Style(48, .semibold, design: numbers, tabular: true, tightness: 0.035)
     static let trafficUnit = Style(15, .medium)
     /// The charge inside the battery (`num(pn, 38)` in `part4.js`) and the time beside it.
-    static let chargeNumber = Style(38, .semibold, design: .rounded, tabular: true, tightness: 0.035)
+    static let chargeNumber = Style(38, .semibold, design: numbers, tabular: true, tightness: 0.035)
     static let chargeTime = Style(16, .semibold)
     /// The name of a drive, its sizes, and the read and write speeds with their unit (`part3.js`).
     static let driveName = Style(14, .semibold)
     static let driveSize = Style(17, .semibold)
-    static let driveRate = Style(21, .semibold, design: .rounded)
-    static let driveRateUnit = Style(12, .semibold, design: .rounded)
+    static let driveRate = Style(21, .semibold, design: numbers)
+    static let driveRateUnit = Style(12, .semibold, design: numbers)
 
     /// The time and charge pointed at, below the battery (`{{bt.lab}}`).
     static let smallNumberStrong = Style(12, .semibold, tabular: true)
@@ -192,8 +206,8 @@ extension Cutaway.Typography {
     /// A name in a narrow part, such as the mini's storage.
     static let partNameNarrow = Style(12, .medium, tightness: 0.03)
     /// Temperature of a part, largest first: as large as fits.
-    static let partNumbers = [24, 21, 17, 14].map { Style($0, .semibold, design: .rounded, tabular: true, tightness: 0.02) }
-    static let partNumberSmall = Style(13.5, .semibold, design: .rounded, tabular: true, tightness: 0.02)
+    static let partNumbers = [24, 21, 17, 14].map { Style($0, .semibold, design: numbers, tabular: true, tightness: 0.02) }
+    static let partNumberSmall = Style(13.5, .semibold, design: numbers, tabular: true, tightness: 0.02)
     static let batteryNumber = Style(14, .semibold, tabular: true)
     /// A part without a sensor, and the line above the Mac.
     static let machineLabel = Style(11, tightness: 0.018)
@@ -207,11 +221,11 @@ extension Cutaway.Typography {
 /// Sizes of `big`, `num`, `lab` and the fans in `part4.js` and `part5.js`.
 extension Cutaway.Typography {
     /// The load, the amounts and the hottest part, largest first. A part takes the first that fits.
-    static let openedNumbers = [34, 28, 26, 25, 22, 21, 19, 17].map { Style($0, .semibold, design: .rounded, tightness: 0.03) }
+    static let openedNumbers = [34, 28, 26, 25, 22, 21, 19, 17].map { Style($0, .semibold, design: numbers, tightness: 0.03) }
     /// The charge, and the watts of a Mac without a battery.
-    static let openedCharge = Style(34, .semibold, design: .rounded, tightness: 0.035)
-    static let openedWatts = Style(26, .semibold, design: .rounded, tightness: 0.035)
-    static let openedWattsLow = Style(18, .semibold, design: .rounded, tightness: 0.035)
+    static let openedCharge = Style(34, .semibold, design: numbers, tightness: 0.035)
+    static let openedWatts = Style(26, .semibold, design: numbers, tightness: 0.035)
+    static let openedWattsLow = Style(18, .semibold, design: numbers, tightness: 0.035)
     /// The app, "of 36 GB", "4.6 W" and "No reading".
     static let openedNote = Style(11, tabular: true)
     static let openedSpeed = Style(15, .semibold, tabular: true)
@@ -291,9 +305,9 @@ extension Cutaway {
 
 extension Cutaway.Typography {
     /// The speed on a fan's card (`card` in `part3.js`) and the watts of a part (`part5.js`).
-    static let cardNumber = Style(20, .semibold, design: .rounded, tabular: true, tightness: 0.02)
+    static let cardNumber = Style(20, .semibold, design: numbers, tabular: true, tightness: 0.02)
     /// "No fans" beside its sentence.
-    static let mainWords = Style(46, .semibold, design: .rounded, tightness: 0.035)
+    static let mainWords = Style(46, .semibold, design: numbers, tightness: 0.035)
 
     /// A zone beside the fan curve (`zt` in `part3.js`).
     static let smallMedium = Style(12, .medium)
@@ -345,7 +359,7 @@ extension Cutaway.Typography {
     /// The time that quitting an app buys, on its button (`part4.js`).
     static let gain = Style(12, .semibold, tabular: true)
     /// The watts of the charger and the health of the battery (`part4.js`).
-    static let batteryCardNumber = Style(34, .semibold, design: .rounded, tabular: true, tightness: 0.03)
+    static let batteryCardNumber = Style(34, .semibold, design: numbers, tabular: true, tightness: 0.03)
 
     static let ofBatteryPanel = [gain, batteryCardNumber]
 }
