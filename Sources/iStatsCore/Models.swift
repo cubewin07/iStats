@@ -395,9 +395,11 @@ public enum NetworkConnectionType: String, Sendable, Equatable, Codable, CaseIte
     }
 
     /// Infers connection type from interface device name.
-    public static func infer(from interfaceName: String) -> NetworkConnectionType {
+    /// - Parameter wifiInterfaces: The names of the Wi-Fi interfaces, if known. On most Macs `en0` is Wi-Fi, but on some
+    ///   desktops it is the Ethernet port.
+    public static func infer(from interfaceName: String, wifiInterfaces: Set<String>? = nil) -> NetworkConnectionType {
         if interfaceName.hasPrefix("en") {
-            return interfaceName == "en0" ? .wifi : .ethernet
+            return (wifiInterfaces?.contains(interfaceName) ?? (interfaceName == "en0")) ? .wifi : .ethernet
         }
         if interfaceName.hasPrefix("utun") || interfaceName.hasPrefix("ipsec") || interfaceName.hasPrefix("ppp") {
             return .vpn
@@ -511,12 +513,19 @@ public struct NetworkSample: Sendable, Equatable, Codable {
     /// Only known without a network. Nil otherwise.
     public let isWiFiOff: Bool?
 
+    /// What the sums count. The traffic of a VPN also passes through the Wi-Fi or Ethernet below it, so it is left out,
+    /// unless there is nothing else.
+    private var counted: [InterfaceThroughput] {
+        let own = interfaces.filter { $0.type != .vpn }
+        return own.isEmpty ? interfaces : own
+    }
+
     public var totalBytesInPerSec: Double {
-        interfaces.reduce(0.0) { $0 + $1.bytesInPerSec }
+        counted.reduce(0.0) { $0 + $1.bytesInPerSec }
     }
 
     public var totalBytesOutPerSec: Double {
-        interfaces.reduce(0.0) { $0 + $1.bytesOutPerSec }
+        counted.reduce(0.0) { $0 + $1.bytesOutPerSec }
     }
 
     /// The interface chosen in Settings, if this Mac still has it.
@@ -525,11 +534,11 @@ public struct NetworkSample: Sendable, Equatable, Codable {
     }
 
     public var totalBytesIn: UInt64 {
-        interfaces.reduce(0) { $0 + $1.totalBytesIn }
+        counted.reduce(0) { $0 + $1.totalBytesIn }
     }
 
     public var totalBytesOut: UInt64 {
-        interfaces.reduce(0) { $0 + $1.totalBytesOut }
+        counted.reduce(0) { $0 + $1.totalBytesOut }
     }
 
     public init(

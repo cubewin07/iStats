@@ -440,6 +440,15 @@ public struct MachineMap: Sendable, Equatable {
 
     public func part(_ category: MetricCategory) -> Part? { parts.first { $0.category == category } }
 
+    /// Where the heat pipe may be drawn. With fewer fans than in the picture it ends behind the GPU
+    /// instead of leading to an empty place. Nil without a fan.
+    public func heatPipeArea(fanCount: Int?) -> CGRect? {
+        let all = CGRect(origin: .zero, size: size)
+        guard let fanCount, fanCount < fans.count else { return all }
+        guard fanCount > 0 else { return nil }
+        return all.divided(atDistance: part(.gpu)?.pane.frame.midX ?? outline.frame.midX, from: .minXEdge).slice
+    }
+
     /// The Mac in the Overview picture. Every Mac gets one, the same as `MachineLayout.of`.
     public static func overview(_ family: MachineFamily, hasBattery: Bool) -> MachineMap {
         switch family.drawn(hasBattery: hasBattery) {

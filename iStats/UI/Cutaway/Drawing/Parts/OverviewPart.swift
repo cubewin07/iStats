@@ -34,9 +34,11 @@ struct OverviewArt: PictureArt {
             }
         }
 
-        if let pipe = map.heatPipe {
+        if let pipe = map.heatPipe, let area = map.heatPipeArea(fanCount: places.fanCount) {
             painter.faint(if: off.contains(.fan)) {
-                painter.dimmed(if: isPaused) { painter.stroke(pipe.path.cgPath(y: places.y), tone(finish.heatPipe), width: pipe.width, cap: .round) }
+                painter.within(CGPath(rect: area, transform: nil)) {
+                    painter.dimmed(if: isPaused) { painter.stroke(pipe.path.cgPath(y: places.y), tone(finish.heatPipe), width: pipe.width, cap: .round) }
+                }
             }
         }
         for fan in places.fans {

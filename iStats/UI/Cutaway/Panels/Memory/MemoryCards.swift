@@ -50,12 +50,7 @@ struct DetailRow: View {
 
     var body: some View {
         let colors = Cutaway.colors(for: destination)
-        HStack(spacing: 5) {
-            HStack(spacing: 5) {
-                Text(name).cutaway(Cutaway.Typography.body).foregroundStyle(colors.secondTextOnCard).fixedSize()
-                if let term { ExplainButton(term: term, color: colors.text) }
-            }
-            Spacer(minLength: 8)
+        ReadingRow(destination: destination, name: name, term: term, keepsName: true) {
             Text(value).cutaway(Cutaway.Typography.bodyNumber).foregroundStyle(colors.text).truncationMode(.tail)
                 .help(copies ?? "")
                 .accessibilityLabel("\(name), \(value)")
@@ -71,7 +66,5 @@ struct DetailRow: View {
                 .accessibilityLabel("Copy \(name)")
             }
         }
-        .lineLimit(1)
-        .frame(height: 28)
     }
 }

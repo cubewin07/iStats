@@ -57,6 +57,8 @@ public struct RawNetworkConnectivity: Sendable, Equatable {
     public let probeSnapshot: NetworkProbeSnapshot?
     /// Only looked up without a network. Nil otherwise, and on a Mac without Wi-Fi.
     public let isWiFiOff: Bool?
+    /// The names of the Wi-Fi interfaces. Nil if macOS does not say.
+    public let wifiInterfaces: Set<String>?
 
     public init(
         primaryInterface: String? = nil,
@@ -67,7 +69,8 @@ public struct RawNetworkConnectivity: Sendable, Equatable {
         isPathSatisfied: Bool? = nil,
         isConstrained: Bool = false,
         probeSnapshot: NetworkProbeSnapshot? = nil,
-        isWiFiOff: Bool? = nil
+        isWiFiOff: Bool? = nil,
+        wifiInterfaces: Set<String>? = nil
     ) {
         self.primaryInterface = primaryInterface
         self.routerIPv4 = routerIPv4
@@ -78,6 +81,7 @@ public struct RawNetworkConnectivity: Sendable, Equatable {
         self.isConstrained = isConstrained
         self.probeSnapshot = probeSnapshot
         self.isWiFiOff = isWiFiOff
+        self.wifiInterfaces = wifiInterfaces
     }
 }
 
@@ -270,13 +274,14 @@ public struct HostNetworkInfoProvider: NetworkInfoProvider {
             primaryInterface = monitorSnapshot.activeInterfaceName
         }
 
-        var interfaceIPs: [String: String] = [:]
+        var interfaceIPs: [String: String] = [:], ethernetLike: Set<String> = []
         var ifap: UnsafeMutablePointer<ifaddrs>? = nil
         if getifaddrs(&ifap) == 0, let first = ifap {
             defer { freeifaddrs(ifap) }
             var cur: UnsafeMutablePointer<ifaddrs>? = first
             while let p = cur {
                 let name = String(cString: p.pointee.ifa_name)
+                if name.hasPrefix("en") { ethernetLike.insert(name) }
                 if let addr = p.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET) {
                     var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                     if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
@@ -310,7 +315,8 @@ public struct HostNetworkInfoProvider: NetworkInfoProvider {
             isPathSatisfied: monitorSnapshot.isPathSatisfied,
             isConstrained: monitorSnapshot.isConstrained,
             probeSnapshot: monitorSnapshot.probe,
-            isWiFiOff: isWiFiOff
+            isWiFiOff: isWiFiOff,
+            wifiInterfaces: Self.wifiInterfaces(among: ethernetLike)
         )
     }
 
@@ -372,6 +378,21 @@ public struct HostNetworkInfoProvider: NetworkInfoProvider {
         let isOff = CWWiFiClient.shared().interface().map { !$0.powerOn() }
         wifiSwitch = (isOff, Date())
         return isOff
+    }
+
+    nonisolated(unsafe) private static var knownWiFi: (among: Set<String>, names: Set<String>?)?
+
+    /// Which of the `en` interfaces are Wi-Fi. Asked again only when one comes or goes: a name keeps its kind.
+    private static func wifiInterfaces(among names: Set<String>) -> Set<String>? {
+        wifiCacheLock.lock()
+        defer { wifiCacheLock.unlock() }
+        if let known = knownWiFi, known.among == names { return known.names }
+        let all = (SCNetworkInterfaceCopyAll() as? [SCNetworkInterface]) ?? []
+        let wifi = all.filter { SCNetworkInterfaceGetInterfaceType($0) == kSCNetworkInterfaceTypeIEEE80211 }
+            .compactMap { SCNetworkInterfaceGetBSDName($0) as String? }
+        let found = all.isEmpty ? nil : Set(wifi)
+        knownWiFi = (names, found)
+        return found
     }
 
     private static func queryWiFiTelemetryDirect() -> WiFiLinkTelemetry? {
@@ -614,14 +635,14 @@ public final class NetworkSampler: Sampler, @unchecked Sendable {
                     totalBytesIn: currentSessionIn,
                     totalBytesOut: currentSessionOut,
                     ipv4Address: ip,
-                    type: NetworkConnectionType.infer(from: name),
+                    type: NetworkConnectionType.infer(from: name, wifiInterfaces: connectivity.wifiInterfaces),
                     isConnected: counter.isUp && counter.isRunning
                 )
             )
         }
 
         let primaryIP = primaryIface != nil ? connectivity.interfaceIPs[primaryIface!] : nil
-        let primaryType = primaryIface != nil ? NetworkConnectionType.infer(from: primaryIface!) : nil
+        let primaryType = primaryIface != nil ? NetworkConnectionType.infer(from: primaryIface!, wifiInterfaces: connectivity.wifiInterfaces) : nil
         let resolvedPathSatisfied = connectivity.isPathSatisfied ?? (primaryIface != nil && primaryIP != nil)
         let isPrimaryTrafficFlowing = (priorPrimaryTrafficIntervals >= 1)
             && (primaryPacketsInDelta > 0 && primaryPacketsOutDelta > 0)

@@ -703,7 +703,10 @@ final class CutawayShellTests: XCTestCase {
         return bitmap
     }
 
-    static func write<V: View>(_ view: V, size: CGSize, isDark: Bool, scale: CGFloat = 2, to url: URL) throws {
+    /// `ISTATS_PICTURE_SCALE=1` writes every picture as a 1x display shows it.
+    static var pictureScale: CGFloat { ProcessInfo.processInfo.environment["ISTATS_PICTURE_SCALE"].flatMap(Double.init).map { CGFloat($0) } ?? 2 }
+
+    static func write<V: View>(_ view: V, size: CGSize, isDark: Bool, scale: CGFloat = pictureScale, to url: URL) throws {
         let settle = Double(ProcessInfo.processInfo.environment["ISTATS_SETTLE"] ?? "") ?? 0.4
         let bitmap = try bitmap(view, size: size, isDark: isDark, scale: scale, settle: settle)
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: url)

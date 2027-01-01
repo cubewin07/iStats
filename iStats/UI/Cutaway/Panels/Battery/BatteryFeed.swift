@@ -227,7 +227,7 @@ final class BatteryPanelModel: ObservableObject {
             let latest = PowerMoment(timestamp: date.timeIntervalSince1970, total: total, cpu: appWatts, gpu: gpuWatts)
             power = PowerReading(
                 total: total, cpu: appWatts, gpu: gpuWatts, moments: minute.hour + [latest].compactMap { $0 },
-                day: PowerDay(minutes: minute.totals, latest: total, at: date), now: date)
+                day: DayRange(minute.totals, latest: total, at: date), now: date)
             let largest = apps.filter { $0.energyWatts > 0 }.sorted { $0.energyWatts != $1.energyWatts ? $0.energyWatts > $1.energyWatts : $0.id < $1.id }
             busiest = largest.prefix(QuitGains.shownApps).map { usage in
                 let points = coordinator.appHistory.apps.first { $0.id == usage.id }?.minutePoints(at: date) ?? []

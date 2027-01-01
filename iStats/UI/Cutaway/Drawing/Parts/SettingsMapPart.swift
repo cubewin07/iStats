@@ -32,9 +32,9 @@ struct SettingsMapArt: PictureArt {
                 painter.fill(Painter.rounded(CGRect(x: hinge.minX, y: hinge.minY - 6, width: hinge.width, height: hinge.height + 6), 3), finish.hinge)
             }
         }
-        if let pipe = map.heatPipe {
+        if let pipe = map.heatPipe, let area = map.heatPipeArea(fanCount: places.fanCount) {
             painter.faint(if: !watched.contains(.fan)) {
-                painter.stroke(pipe.path.cgPath(y: { $0 }), finish.heatPipe, width: pipe.width, cap: .round)
+                painter.within(CGPath(rect: area, transform: nil)) { painter.stroke(pipe.path.cgPath(y: { $0 }), finish.heatPipe, width: pipe.width, cap: .round) }
             }
         }
 

@@ -54,6 +54,22 @@ final class TreemapTests: XCTestCase {
         XCTAssertTrue(blocks.allSatisfy(\.isToScale))
     }
 
+    func testALargeRestLeavesRoomForThreeNames() {
+        // A full Mac with much that iStats may not read, and one with many small apps. Before, one or no app had a name.
+        let area = CGRect(x: 0, y: 0, width: 372, height: 146), smallest = CGSize(width: 92, height: 40)
+        for (values, other) in [([6.2, 3.1, 2.4, 1.3, 0.9], 12.1), (Array(repeating: 1.0, count: 40), 0), ([1.4, 1.2, 0.8, 0.7, 0.6], 10)] {
+            let blocks = Treemap.blocks(items: items(values), other: other, in: area, smallest: smallest)
+            XCTAssertEqual(blocks.map(\.id), ["000", "001", "002", nil], "\(values)")
+            assertCovers(blocks, area, "\(values)")
+            for block in blocks {
+                XCTAssertGreaterThanOrEqual(block.frame.width, smallest.width - 1e-9)
+                XCTAssertGreaterThanOrEqual(block.frame.height, smallest.height - 1e-9)
+            }
+            XCTAssertGreaterThanOrEqual(blocks[0].frame.height, blocks[1].frame.height)
+            XCTAssertGreaterThanOrEqual(blocks[1].frame.height, blocks[2].frame.height)
+        }
+    }
+
     func testATinyRestDoesNotHideTheOneBigApp() {
         let blocks = Treemap.blocks(items: items([1_000, 1, 1]), in: rect)
         XCTAssertEqual(blocks.map(\.id), ["000", nil])

@@ -58,12 +58,15 @@ struct ReadingRow<Value: View>: View {
     let destination: PanelDestination
     let name: String
     var term: MetricTerm?
+    /// A long value gives way instead of the name.
+    var keepsName = false
     @ViewBuilder let value: Value
 
     var body: some View {
         let colors = Cutaway.colors(for: destination)
         HStack(spacing: 4) {
             Text(name).cutaway(Cutaway.Typography.body).foregroundStyle(colors.secondTextOnCard).truncationMode(.middle)
+                .fixedSize(horizontal: keepsName, vertical: false)
             if let term { ExplainButton(term: term, color: colors.text) }
             Spacer(minLength: 8)
             value

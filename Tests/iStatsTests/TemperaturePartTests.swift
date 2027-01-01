@@ -29,7 +29,7 @@ final class TemperaturePartTests: XCTestCase {
         XCTAssertEqual(reading.shown(.battery, on: laptop), .cpu, "It has no reading")
         XCTAssertEqual(reading.sentence(for: .cpu), "CPU, hottest of 3 sensors")
         XCTAssertEqual(reading.sentence(for: .gpu), "GPU, 1 sensor")
-        XCTAssertEqual(reading.details(for: .cpu, .celsius), ["CPU Performance Core 1. 47° to 71° today.", "47° to 71° today."])
+        XCTAssertEqual(reading.details(for: .cpu, .celsius), ["Performance core 1. 47° to 71° today.", "47° to 71° today."])
         XCTAssertEqual(reading.details(for: .cpu, .fahrenheit).last, "117° to 160° today.")
         XCTAssertEqual(reading.details(for: .gpu, .celsius), [])
     }

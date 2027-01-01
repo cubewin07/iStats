@@ -88,7 +88,7 @@ struct PowerReading: Equatable {
     /// The latest reading of each. A missing one is never 0.
     let current: Values
     /// The lowest and highest today, or since iStats began to read.
-    let day: PowerDay?
+    let day: DayRange?
 
     struct Values: Equatable {
         var total: Double?
@@ -120,7 +120,7 @@ struct PowerReading: Equatable {
     /// - Parameters:
     ///   - total: What the whole Mac uses (`PowerSample.powerDrawWatts`).
     ///   - cpu: What the apps use. Left out, it is part of the rest, like a GPU without a reading.
-    init(total: Double?, cpu: Double?, gpu: Double?, moments: [PowerMoment], day: PowerDay?, now: Date) {
+    init(total: Double?, cpu: Double?, gpu: Double?, moments: [PowerMoment], day: DayRange?, now: Date) {
         self.now = now
         let start = now.timeIntervalSince1970 - PowerHour.seconds
         self.moments = moments.filter { $0.timestamp >= start - Self.longestGap && $0.timestamp <= now.timeIntervalSince1970 }
@@ -417,13 +417,13 @@ extension PowerReading {
         }
         return PowerReading(
             total: 12.6 * scale, cpu: hasCPU ? 7.1 * scale : nil, gpu: hasGPU ? 1.4 * scale : nil, moments: moments,
-            day: day.map { PowerDay(range: $0.lowerBound * scale...$0.upperBound * scale, since: since) }, now: BoardMoment.now)
+            day: day.map { DayRange(range: $0.lowerBound * scale...$0.upperBound * scale, since: since) }, now: BoardMoment.now)
     }
 
     static func level(_ total: Double?, cpu: Double?, gpu: Double?, minutes: Int = 60) -> PowerReading {
         let end = BoardMoment.now.timeIntervalSince1970
         let moments = (0..<minutes).reversed().compactMap { PowerMoment(timestamp: end - Double($0) * 60, total: total, cpu: cpu, gpu: gpu) }
-        return PowerReading(total: total, cpu: cpu, gpu: gpu, moments: moments, day: total.map { PowerDay(range: $0...$0) }, now: BoardMoment.now)
+        return PowerReading(total: total, cpu: cpu, gpu: gpu, moments: moments, day: total.map { DayRange(range: $0...$0) }, now: BoardMoment.now)
     }
 }
 

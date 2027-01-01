@@ -1,15 +1,28 @@
 import Foundation
 
-/// The lowest and highest reading of today, as far as iStats was reading.
+/// The lowest and highest reading of today, as far as iStats was reading (`design.md` §8, "Words for time").
 public struct DayRange: Sendable, Equatable {
     public private(set) var range: ClosedRange<Double>
     /// The middle of the minute with the highest reading.
-    public private(set) var highestAt: Date
+    public private(set) var highestAt: Date?
     /// The minute of the first reading today, or nil if iStats has been reading since midnight.
     public let since: Date?
 
     /// The first reading after midnight may be this late: the display sleeps, and then iStats reads less often.
     static let latestStart: TimeInterval = 120
+
+    public init(range: ClosedRange<Double>, since: Date? = nil) {
+        self.range = range
+        self.since = since
+    }
+
+    /// - Parameter latest: The reading on show, which must lie inside the range. It is enough without any minute.
+    public init?(_ minutes: [BucketPoint], latest: Double?, at now: Date, calendar: Calendar = .current) {
+        let latest = latest.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        guard var day = DayRange(minutes, at: now, calendar: calendar) ?? latest.map({ DayRange(range: $0...$0, since: now) }) else { return nil }
+        if let latest { day.include(latest, at: now) }
+        self = day
+    }
 
     /// - Parameter minutes: One bucket per minute, oldest first. Those from before midnight do not count.
     public init?(_ minutes: [BucketPoint], at now: Date, calendar: Calendar = .current) {

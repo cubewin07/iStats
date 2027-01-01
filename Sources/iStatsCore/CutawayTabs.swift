@@ -65,7 +65,7 @@ public struct BottomBarReading: Equatable, Sendable {
     }
 
     /// The order of the boards, with GPU beside Memory. The old interface keeps that of `MetricCategory.allCases`.
-    static let order: [MetricCategory] = [.cpu, .memory, .gpu, .thermal, .fan, .network, .disk, .power]
+    public static let order: [MetricCategory] = [.cpu, .memory, .gpu, .thermal, .fan, .network, .disk, .power]
 
     /// Overview first, then the enabled categories. A Mac without a battery has no item for Power.
     public static func destinations(enabled: Set<MetricCategory>, hasBattery: Bool) -> [PanelDestination] {

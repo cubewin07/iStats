@@ -108,6 +108,9 @@ final class NetworkDiskPanelTests: XCTestCase {
         XCTAssertEqual(offline.delay, "Offline")
         XCTAssertNil(offline.address)
         XCTAssertEqual(offline.uses.map(\.mark), [.notGood, .notGood, .notGood])
+        XCTAssertEqual(offline.uses.first?.words, "offline")
+        XCTAssertEqual(now(.noAnswer).uses.map(\.words), ["no answer", "no answer", "no answer"], "The network itself is there")
+        XCTAssertEqual(now(.vpn).totals.value, "8.2 GB down, 1.1 GB up", "The traffic of a VPN counts once")
         XCTAssertEqual(now(.wifiOff).sentence, "Wi-Fi is turned off, so there is nothing to measure.")
     }
 
@@ -412,11 +415,13 @@ final class NetworkDiskPanelTests: XCTestCase {
         let kind: NetworkConnectionType = state == .ethernet ? .ethernet : state == .vpn ? .vpn : .wifi
         let used = kind == .ethernet ? "en5" : kind == .vpn ? "utun3" : "en0"
         func interface(_ name: String, _ address: String?, isConnected: Bool = true) -> InterfaceThroughput {
-            let isUsed = name == used && !isOffline
+            // The traffic of a VPN goes through Wi-Fi as well.
+            let isUsed = (name == used || kind == .vpn && name == "en0") && !isOffline
             return InterfaceThroughput(
                 interfaceName: name, bytesInPerSec: isUsed ? down * 1e6 : 0, bytesOutPerSec: isUsed ? up * 1e6 : 0,
                 // The highest speed seen comes from the totals.
-                totalBytesIn: name == used ? 8_200_000_000 - UInt64(age * 21e6) : 0, totalBytesOut: name == used ? 1_100_000_000 : 0,
+                totalBytesIn: name == used || kind == .vpn && name == "en0" ? 8_200_000_000 - UInt64(age * 21e6) : 0,
+                totalBytesOut: name == used || kind == .vpn && name == "en0" ? 1_100_000_000 : 0,
                 ipv4Address: isOffline ? nil : address, isConnected: isConnected && !(isOffline && name == "en0"))
         }
         let health: NetworkConnectionHealth = switch state {

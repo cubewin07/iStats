@@ -203,7 +203,7 @@ struct EmptyStateCard: View {
 
     var body: some View {
         let colors = Cutaway.colors(for: destination)
-        PanelCard(destination: destination, title: state.title) {
+        PanelCard(destination: destination, title: PanelSentences.sentenceCased(state.title)) {
             Text(state.reason).cutaway(Cutaway.Typography.body).lineSpacing(3).foregroundStyle(colors.secondTextOnCard)
                 .fixedSize(horizontal: false, vertical: true)
             if state.offersSettings {
@@ -227,8 +227,8 @@ struct MissingReadingButtons: View {
     var body: some View {
         let colors = Cutaway.colors(for: destination)
         HStack(spacing: 7) {
-            button("Try Again", colors.button, colors.buttonText, tryAgain)
-            button(didCopy ? "Copied" : "Copy Diagnostics", colors.track, colors.text) {
+            button("Try again", colors.button, colors.buttonText, tryAgain)
+            button(didCopy ? "Copied" : "Copy diagnostics", colors.track, colors.text) {
                 copyDiagnostics()
                 didCopy = true
             }

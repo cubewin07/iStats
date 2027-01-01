@@ -166,7 +166,7 @@ struct MenuBarPage: View {
 
     private var categories: some View {
         HStack(spacing: 11) {
-            ForEach(MetricCategory.allCases.filter { $0 != .fan || state.hasFans }) { category in
+            ForEach(BottomBarReading.order.filter { $0 != .fan || state.hasFans }) { category in
                 let isSelected = category == shownCategory, name = category.displayName(hasBattery: state.hasBattery)
                 Button { self.category = category } label: {
                     SettingsMapContent.icon(category, state.hasBattery).view(.categoryTile)

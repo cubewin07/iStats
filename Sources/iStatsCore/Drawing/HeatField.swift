@@ -57,6 +57,7 @@ public struct HeatField: Sendable, Equatable {
     public let hottest: Double
     public let coolest: Double
     private let bumps: [Bump]
+    private let sensors: [CGPoint]
 
     /// A round rise or dip that fades out over `spread`.
     private struct Bump: Sendable, Equatable {
@@ -83,6 +84,7 @@ public struct HeatField: Sendable, Equatable {
               spread > 0, size.width > 0, size.height > 0 else { return nil }
         let coolest = min(Self.edgeCelsius, lowest)
         self.size = size
+        sensors = readings.map(\.point)
         self.hottest = hottest
         self.coolest = coolest
 
@@ -126,7 +128,13 @@ public struct HeatField: Sendable, Equatable {
         }
         level = Self.firstLine
         while level <= hottest - 2 {
-            lines.append(HeatContour(celsius: level, rings: grid.rings(at: level)))
+            // A line around a place without a sensor would show an edge that nobody measured.
+            let rings = grid.rings(at: level).filter { ring in
+                let xs = ring.map(\.x), ys = ring.map(\.y)
+                guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return false }
+                return sensors.contains { left <= $0.x && $0.x <= right && top <= $0.y && $0.y <= bottom }
+            }
+            lines.append(HeatContour(celsius: level, rings: rings))
             level += Self.lineStep
         }
         return HeatContours(bands: bands, lines: lines)

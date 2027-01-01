@@ -103,6 +103,8 @@ struct MemoryReading: Equatable {
 
     /// "15.8" and "GB". Memory is counted in units of 1024 and sold as GB.
     static func parts(_ bytes: UInt64, digits: Int? = nil) -> (number: String, unit: String) {
+        // Nothing at all, beside amounts in GB.
+        guard bytes > 0 else { return ("0", "GB") }
         let digits = digits ?? (bytes >= 1 << 30 ? 1 : 0)
         let text = Units.formatBytes(bytes, standard: .iec, fractionDigits: digits).replacingOccurrences(of: "iB", with: "B")
         let parts = text.split(separator: " ").map(String.init)

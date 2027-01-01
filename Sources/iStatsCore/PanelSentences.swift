@@ -506,6 +506,15 @@ public enum PanelSentences {
         }
     }
 
+    /// "GPU is turned off" for "GPU Is Turned Off". Names such as GPU, SoC and the letter of a core stay as they are.
+    public static func sentenceCased(_ title: String) -> String {
+        title.split(separator: " ", omittingEmptySubsequences: false).enumerated().map { index, word in
+            let letters = word.filter(\.isLetter)
+            guard index > 0, letters.count > 1, letters.dropFirst().allSatisfy(\.isLowercase) else { return String(word) }
+            return word.lowercased()
+        }.joined(separator: " ")
+    }
+
     /// Memory is counted in units of 1024, like the numbers beside these sentences.
     private static let gigabyte = 1_073_741_824.0
     private static func gigabytes(_ bytes: Double) -> String { String(format: "%.1f GB", bytes / gigabyte) }

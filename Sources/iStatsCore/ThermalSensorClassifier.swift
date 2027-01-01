@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Specific hardware subcomponents tracked within the Temperature category.
 public enum MetricSource: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -61,9 +62,21 @@ extension MetricSource {
 
 /// Pure utility classifying hardware sensors into standard `MetricSource` groups.
 public enum ThermalSensorClassifier {
+    /// The answers so far. A Mac has a few dozen sensors whose names never change, and every reading asks several
+    /// times for each of them.
+    private static let known = OSAllocatedUnfairLock(initialState: [String: MetricSource?]())
+
     /// Classifies a raw sensor reading by its hardware channel name.
     public static func classify(_ sensor: SensorReading) -> MetricSource? {
-        let name = sensor.name
+        known.withLock { known in
+            if let source = known[sensor.name] { return source }
+            let source = source(named: sensor.name)
+            known[sensor.name] = .some(source)
+            return source
+        }
+    }
+
+    private static func source(named name: String) -> MetricSource? {
         if name.contains("Peak") {
             return .peak
         }

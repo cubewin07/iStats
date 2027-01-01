@@ -221,6 +221,20 @@ final class MachineLayoutTests: XCTestCase {
         }
     }
 
+    func testTheHeatPipeEndsInTheMiddleWithoutTheSecondFan() throws {
+        for map in [MachineMap.overviewMacBookPro, .settingsMacBookPro, .overviewMacStudio, .settingsMacStudio, .overviewIMac, .settingsIMac] {
+            let all = CGRect(origin: .zero, size: map.size)
+            XCTAssertEqual(map.heatPipeArea(fanCount: nil), all)
+            XCTAssertEqual(map.heatPipeArea(fanCount: 2), all)
+            XCTAssertNil(map.heatPipeArea(fanCount: 0))
+            let half = try XCTUnwrap(map.heatPipeArea(fanCount: 1))
+            XCTAssertLessThan(half.maxX, map.fans[1].frame.minX)
+            XCTAssertGreaterThan(half.maxX, map.fans[0].frame.maxX)
+            let gpu = try XCTUnwrap(map.part(.gpu)).pane.frame
+            XCTAssertTrue(gpu.minX < half.maxX && half.maxX < gpu.maxX, "The end is not hidden: \(half) \(gpu)")
+        }
+    }
+
     func testEveryFamilyHasItsOwnMaps() {
         for (family, overview, settings) in [
             (MachineFamily.macBookPro, MachineMap.overviewMacBookPro, MachineMap.settingsMacBookPro),

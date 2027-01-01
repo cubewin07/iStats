@@ -20,6 +20,13 @@ final class PanelSentencesTests: XCTestCase {
 
     // MARK: - Overview
 
+    func testSentenceCaseKeepsNames() {
+        for (title, words) in [
+            ("GPU Is Turned Off", "GPU is turned off"), ("No Reading Yet", "No reading yet"), ("SoC Hot Spot A", "SoC hot spot A"),
+            ("Storage Flash (NAND)", "Storage flash (NAND)"), ("Battery (Sensor 1)", "Battery (sensor 1)"), ("Chipset / SoC", "Chipset / SoC"), ("", "")
+        ] { XCTAssertEqual(PanelSentences.sentenceCased(title), words) }
+    }
+
     func testAllWellOnlyWithEveryReading() {
         let readings = PanelSentences.Readings(cpu: cpu(20), memory: memory(.normal))
         XCTAssertEqual(PanelSentences.overview(readings, watching: [.cpu, .memory]).text, "All running well.")

@@ -226,9 +226,9 @@ final class CutawayHeatPanelTests: XCTestCase {
     func testTemperatureRendersWhateverMacOSReports() async throws {
         let many = (1...60).map { ("CPU Performance Core \($0)", 40 + Double($0) / 3) }
         for (name, driver, words) in [
-            ("one", Self.board(sensors: [("CPU Package", 58)]), ["CPU Package, 58°"]), ("none", Self.board(sensors: [("Heatsink", 41), ("Ambient", 30)]), ["Other sensors"]),
-            ("60", Self.board(sensors: many), ["Find a sensor", "60 sensors", "CPU Performance Core 60, 60°"]),
-            ("fahrenheit", Self.board(unit: .fahrenheit), ["Warm from 167°, hot from 194°.", "CPU Performance Cluster 1, 136°"]),
+            ("one", Self.board(sensors: [("CPU Package", 58)]), ["CPU package, 58°"]), ("none", Self.board(sensors: [("Heatsink", 41), ("Ambient", 30)]), ["Other sensors"]),
+            ("60", Self.board(sensors: many), ["Find a sensor", "60 sensors", "Performance core 60, 60°"]),
+            ("fahrenheit", Self.board(unit: .fahrenheit), ["Warm from 167°, hot from 194°.", "Performance cluster 1, 136°"]),
         ] {
             for tab in [PopoverTab.overview, .detail] {
                 let spoken = try await CutawayPanelTests.spoken(CutawayShellTests.panel(Self.thermal, driver, tab: tab), Self.thermal)

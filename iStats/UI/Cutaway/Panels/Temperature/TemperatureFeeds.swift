@@ -251,7 +251,7 @@ struct SensorGroups: Equatable {
                 source: source,
                 sensors: order.sorted(own.map { ($0.id, $0.sensor.celsius) }).compactMap { id in
                     byID[id].map {
-                        Sensor(id: id, name: id, text: TemperatureReading.degrees($0.celsius, unit), exact: Self.exact($0.celsius, unit))
+                        Sensor(id: id, name: TemperatureReading.sensorName(id), text: TemperatureReading.degrees($0.celsius, unit), exact: Self.exact($0.celsius, unit))
                     }
                 },
                 limits: "Warm from \(TemperatureReading.degrees(limits.warm, unit)), hot from \(TemperatureReading.degrees(limits.hot, unit)).\(level)"

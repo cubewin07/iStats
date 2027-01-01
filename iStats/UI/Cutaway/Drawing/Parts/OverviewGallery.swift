@@ -36,7 +36,7 @@ extension OverviewReading {
         reading.disk = .reading(Disk(freeBytes: 334_000_000_000, usedShare: 0.62))
         reading.alerts = [.disk]
         func watts(_ total: Double, _ cpu: Double, _ gpu: Double, _ today: ClosedRange<Double>) -> Part<Power> {
-            PowerShares(total: total, cpu: cpu, gpu: gpu).map { .reading(.watts($0, day: PowerDay(range: today))) } ?? .missing
+            PowerShares(total: total, cpu: cpu, gpu: gpu).map { .reading(.watts($0, day: DayRange(range: today))) } ?? .missing
         }
         switch family {
         case .macBookAir:
