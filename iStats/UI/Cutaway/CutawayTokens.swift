@@ -346,7 +346,7 @@ extension Cutaway.Typography {
 
 extension Cutaway.Typography {
     /// What an app uses, on its block (`treemap` in `part0.js`): the largest, the second, and all others.
-    static let blockNumbers = [22, 15, 13].map { Style($0, .semibold, tabular: true, tightness: 0.01) }
+    static let blockNumbers = [22, 15, 13].map { Style($0, .semibold, tightness: 0.01) }
 
     static let ofMemoryAndGPU = blockNumbers
 }

@@ -514,7 +514,7 @@ struct BatteryPicture: View {
                     node(layout.charger, reading?.chargerName ?? "Charger", reading?.chargerDetails(clock: clock) ?? ["—"])
                         .accessibilitySortPriority(8)
                     if let watts = reading?.chargerWatts {
-                        strong(watts).place(layout.linkWatts, alignment: .center)
+                        strong(watts).place(layout.linkWatts, alignment: .center).offset(x: -0.5)
                             .accessibilityLabel("\(watts) from the charger to this Mac").accessibilitySortPriority(7)
                     }
                     node(layout.mac, "This Mac", [reading?.macWatts.map { BatteryReading.watts($0) + " in use" } ?? (reading?.flow == .unclear ? "Not known" : "—")])
