@@ -60,8 +60,10 @@ struct FanLayout: Hashable {
 
     /// The names of the zones, each below the line where the zone ends. They never touch.
     func zone(_ zone: FanNoiseZone) -> CGRect {
-        let step: CGFloat = 15
-        let quiet = min(y(share: audible) + 5, bottom - 15), heard = min(y(share: loud) + 5, quiet - step), loudest = min(top + 5, heard - step)
+        // A low picture or a fan with a small range has little room: no name may lie on another, or on the headline above.
+        let step: CGFloat = 15, highest = top + 7
+        let quiet = max(min(y(share: audible) + 5, bottom - 13), highest + step)
+        let heard = max(highest, min(y(share: loud) + 5, quiet - step)), loudest = min(top + 5, heard - step)
         let y = zone == .quiet ? quiet : zone == .audible ? heard : loudest
         return CGRect(x: 22, y: y, width: 376, height: 16)
     }
@@ -76,7 +78,8 @@ struct FanLayout: Hashable {
         let end = zone == .quiet ? audible : loud
         var rows = [row.minY]
         // Above the line of its zone, if that is not where another name stands.
-        if !isLeading, zone != .loud { rows.append(y(share: end) - 19) }
+        let above = y(share: end) - 19
+        if !isLeading, zone != .loud, FanNoiseZone.allCases.allSatisfy({ $0 == zone || abs(self.zone($0).minY - above) >= 15 }) { rows.append(above) }
         for y in rows {
             for step in 0..<(isLeading ? 1 : 5) {
                 let x = isLeading ? row.minX : row.maxX - width - CGFloat(step) * 50
@@ -550,7 +553,7 @@ struct FanCards: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(PanelSentences.sentenceCased(fan.name)).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard).frame(height: 16)
                 Text(speed).cutaway(Cutaway.Typography.cardNumber).foregroundStyle(isPaused ? colors.secondTextOnCard : colors.text).frame(height: 23)
-                Text(FanGauge.words(fan)).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.secondTextOnCard).frame(height: 16)
+                Text(FanGauge.words(fan)).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard).frame(height: 16)
             }
             .lineLimit(1)
             .padding(EdgeInsets(top: 13.5, leading: 85, bottom: 0, trailing: 10))
@@ -705,9 +708,15 @@ extension GalleryPart {
         guard stage.showsDrawing else { return texts }
         func add(_ text: GalleryText?) { if let text { texts.append(text) } }
         for zone in FanNoiseZone.allCases {
-            add(.written("zone \(zone.title)", zone.title, Style.smallMedium, in: layout.zone(zone), color: \.secondTextOnLight))
+            let marker = reading?.marker(layout)
+            if let place = layout.free(zone, width: Style.smallMedium.width(of: zone.title), isLeading: true, plot: reading?.plot), !FanLayout.isCovered(place, by: marker) {
+                add(.written("zone \(zone.title)", zone.title, Style.smallMedium, in: place, color: \.secondTextOnLight))
+            }
             guard let plot = reading?.plot, zone != .loud else { continue }
-            add(.written("limit of \(zone.title)", FanPictureReading.limit(zone == .quiet ? plot.audible : plot.loud), Style.smallNumber, in: layout.zone(zone), .trailing))
+            let limit = FanPictureReading.limit(zone == .quiet ? plot.audible : plot.loud)
+            if let place = layout.free(zone, width: Style.smallNumber.width(of: limit), isLeading: false, plot: plot), !FanLayout.isCovered(place, by: marker) {
+                add(.written("limit of \(zone.title)", limit, Style.smallNumber, in: place, .trailing))
+            }
         }
         if !layout.isCompact {
             for celsius in FanPicture.ticks {
@@ -757,7 +766,7 @@ extension GalleryPart {
             texts += [
                 .written("name of a fan", fan.name, Style.small, in: line(13.5, 16), color: \.secondTextOnCard),
                 .written("speed of a fan", FanPictureReading.rpm(Double(fan.rpm)), Style.cardNumber, in: line(29.5, 23), color: isPaused ? \.secondTextOnCard : \.text),
-                .written("share of a fan", FanGauge.words(fan), Style.smallNumber, in: line(52.5, 16), color: \.secondTextOnCard),
+                .written("share of a fan", FanGauge.words(fan), Style.small, in: line(52.5, 16), color: \.secondTextOnCard),
             ].compactMap { $0 }
         }
         return GalleryCase(

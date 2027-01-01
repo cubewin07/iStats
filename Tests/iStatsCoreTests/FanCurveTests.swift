@@ -93,11 +93,12 @@ final class FanCurveTests: XCTestCase {
     // MARK: - Zones
 
     func testZonesFollowTheFansOwnRange() {
-        let limits = FanNoiseZone.limits(minRPM: 1_200, maxRPM: 7_200)
+        // The board: 3,000 and 4,500 RPM for a fan of 1,350 to 5,900 RPM.
+        let limits = FanNoiseZone.limits(minRPM: 1_350, maxRPM: 5_900)
         XCTAssertEqual(limits.audible, 3_000, accuracy: 1e-9)
         XCTAssertEqual(limits.loud, 4_500, accuracy: 1e-9)
         XCTAssertEqual(FanNoiseZone(rpm: 2_500, minRPM: 1_000, maxRPM: 4_000), .audible)
-        XCTAssertEqual(FanNoiseZone(rpm: 2_700, minRPM: 1_000, maxRPM: 4_000), .loud)
+        XCTAssertEqual(FanNoiseZone(rpm: 3_100, minRPM: 1_000, maxRPM: 4_000), .loud)
     }
 
     func testZonesWithoutAUsableRange() {

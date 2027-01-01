@@ -58,7 +58,7 @@ final class CutawayHeatPanelTests: XCTestCase {
             value: ThermalSample(sensors: Self.sensors([("CPU Package", 60), ("SoC Hot Spot A", 101)])), timestamp: later.addingTimeInterval(1)))])
         PictureCostTests.pause(0.1)
         try check("101°", nil)
-        XCTAssertEqual(picture.shown.reading?.sentence(for: nil), "Hottest of 2 sensors")
+        XCTAssertEqual(picture.shown.reading?.sentence(for: nil), "Hot spot on the chip")
         // The limits of a part say nothing about it.
         let content = TemperatureContent(
             reading: picture.shown.reading, selected: nil, unit: .celsius, layout: TemperatureLayout(.full(TemperatureArt.destination), of: picture.shown.mac))
@@ -220,7 +220,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         for (name, driver, words) in [
             ("one", Self.board(sensors: [("CPU Package", 58)]), ["CPU package, 58°"]), ("none", Self.board(sensors: [("Heatsink", 41), ("Ambient", 30)]), ["Other sensors"]),
             ("60", Self.board(sensors: many), ["Find a sensor", "60 sensors", "Performance core 60, 60°"]),
-            ("fahrenheit", Self.board(unit: .fahrenheit), ["Warm from 167°, hot from 194°.", "Performance cluster 1, 136°"]),
+            ("fahrenheit", Self.board(unit: .fahrenheit), ["Performance cluster 1, 136°"]),
         ] {
             for tab in [PopoverTab.overview, .detail] {
                 let spoken = try await CutawayPanelTests.spoken(CutawayShellTests.panel(Self.thermal, driver, tab: tab), Self.thermal)

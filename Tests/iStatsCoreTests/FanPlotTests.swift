@@ -13,10 +13,10 @@ final class FanPlotTests: XCTestCase {
     private func fan(_ rpm: Int, _ low: Int? = 1200, _ high: Int? = 7200) -> FanReading { FanReading(name: "Fan", rpm: rpm, minRPM: low, maxRPM: high) }
 
     func testZonesFollowTheRangeOfTheFan() {
-        let known = FanPlot(curve: FanCurve(), fans: [fan(2000)], since: now)
+        let known = FanPlot(curve: FanCurve(), fans: [fan(2000, 1350, 5900)], since: now)
         XCTAssertEqual(known.audible, 3000, accuracy: 0.01)
         XCTAssertEqual(known.loud, 4500, accuracy: 0.01)
-        XCTAssertEqual(known.top, 7500)
+        XCTAssertEqual(FanPlot(curve: FanCurve(), fans: [fan(2000)], since: now).top, 7500)
         let unknown = FanPlot(curve: FanCurve(), fans: [fan(2000, nil, nil)], since: now)
         XCTAssertEqual([unknown.audible, unknown.loud, unknown.top], [3000, 4500, 6000])
         XCTAssertNil(unknown.range)
