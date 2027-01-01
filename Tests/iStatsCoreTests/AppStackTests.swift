@@ -62,6 +62,19 @@ final class AppStackTests: XCTestCase {
         XCTAssertEqual(stack.moments[0].everythingElse, 0)
     }
 
+    /// With every panel closed iStats reads the apps every 30 seconds. The minute must not have holes because of that.
+    func testReadingsOverThirtySecondsFillTheMinute() throws {
+        var history = AppHistory()
+        for end in [0, 30] { history.record([TestApps.app("a", cpu: 50)], at: at(Double(end)), seconds: 30) }
+        for end in stride(from: 32, through: 50, by: 2) { history.record([TestApps.app("a", cpu: 50)], at: at(Double(end)), seconds: 2) }
+        var tones = AppTones()
+        let stack = try XCTUnwrap(AppStack.make(history: history, reading: .cpu, span: .minute, tones: &tones, at: at(50)))
+        let times = stack.moments.map(\.timestamp).filter { $0 > at(-10).timeIntervalSince1970 }
+        let covered = zip(times, times.dropFirst()).filter { $1 - $0 <= 5 }.reduce(0) { $0 + $1.1 - $1.0 }
+        XCTAssertGreaterThan(covered, 54, "90% of the width has a fill")
+        XCTAssertEqual(stack.moments.allSatisfy { $0.values == [50] }, true)
+    }
+
     func testNothingReadGivesNil() {
         var tones = AppTones()
         XCTAssertNil(AppStack.make(history: AppHistory(), reading: .cpu, span: .minute, tones: &tones, at: at(0)))
