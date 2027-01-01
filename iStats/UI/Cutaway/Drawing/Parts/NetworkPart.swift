@@ -151,6 +151,11 @@ struct NetworkReading: Equatable {
     var standard = Units.ByteUnitStandard.si
 
     static let seconds: TimeInterval = 300
+
+    /// iStats asks every five seconds while the panel is open, and rarely otherwise. An older answer is not one for now.
+    static func isStale(_ sample: Sample<NetworkSample>) -> Bool {
+        sample.value.probe.map { sample.timestamp.timeIntervalSince($0.timestamp) > 20 } ?? false
+    }
 }
 
 extension NetworkReading {
@@ -171,7 +176,7 @@ extension NetworkReading {
         let health = NetworkConnectionEvaluator.fallbackHealth(for: sample.value)
         let route: Route
         if !health.isPathSatisfied { route = sample.value.isWiFiOff == true ? .wifiOff : .notConnected }
-        else if health.isProbing { route = .checking }
+        else if health.isProbing || NetworkReading.isStale(sample) { route = .checking }
         else if health.status == .disconnected { route = .noInternet }
         else { route = .online(delayMs: health.latencyMs) }
         let kind = chosen?.type ?? sample.value.primaryType ?? (sample.value.wifiDetails != nil ? .wifi : .other)

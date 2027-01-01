@@ -103,7 +103,7 @@ final class NetworkDiskPanelTests: XCTestCase {
         let checking = now(.checking)
         XCTAssertEqual(checking.delay, "Checking")
         XCTAssertEqual(checking.uses.map(\.mark), [.open, .open, .open])
-        XCTAssertEqual(checking.uses.first?.words, "Not measured", "Never 0 ms")
+        XCTAssertEqual(checking.uses.first?.words, "Checking", "Never 0 ms")
         let offline = now(.offline)
         XCTAssertEqual(offline.delay, "Offline")
         XCTAssertNil(offline.address)

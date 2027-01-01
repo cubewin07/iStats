@@ -92,9 +92,19 @@ public struct BottomBarReading: Equatable, Sendable {
             return tile.secondaryText.flatMap { $0.split(separator: " ").first.map(String.init) } ?? "—"
         case (.fan, .fan(let sample)) where sample.value.fans.isEmpty: return "None"
         case (.thermal, _): return tile.headline + "°"
+        case (.network, .network(let sample)): return speed(sample.value, units)
         case (.fan, _), (.network, _): return tile.headline
         default: return tile.headline + "%"
         }
+    }
+
+    /// "↓ 12", "↓ 1.1" and "↓ 0.02": always in MB/s, or in Mbps, because there is no room for a unit that changes.
+    private static func speed(_ network: NetworkSample, _ units: OverviewUnitPreferences) -> String {
+        let bytes = network.totalBytesInPerSec
+        guard bytes.isFinite, bytes >= 0 else { return "—" }
+        let base = units.byteUnitStandard == .si || units.networkUnit == .bitsPerSecond ? 1000.0 : 1024.0
+        let value = bytes * (units.networkUnit == .bitsPerSecond ? 8 : 1) / (base * base)
+        return "↓ " + (value < 0.005 ? "0" : String(format: value < 0.095 ? "%.2f" : value < 9.95 ? "%.1f" : "%.0f", value))
     }
 
     private static func percent(_ value: Double) -> String {
