@@ -243,7 +243,7 @@ struct FanLine: Hashable {
             ends: (first.x > 0 ? first.x : nil, last.x < 420 ? last.x : nil))
         for stretch in measured { painter.line(path(stretch), colors, x: x, width: 2.5, opacity: 0.5) }
         for stretch in guessed { painter.line(path(stretch), colors, x: x, width: 2.5, opacity: 0.5, dash: [1, 6]) }
-        if !used.isEmpty { painter.line(path(used), colors, x: x, width: 6, glow: (15, CutawayPalette.fanGlow(dark: painter.isDark))) }
+        if !used.isEmpty { painter.line(path(used), colors, x: x, width: 6, glow: (15, CGFloat(CutawayPalette.fanGlow(dark: painter.isDark)))) }
     }
 }
 
