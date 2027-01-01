@@ -32,6 +32,13 @@ struct PictureStage: Equatable, Sendable {
     /// Below the drawing, so that a shadow can fade out. Only the light may be seen there.
     static let bleed: CGFloat = 40
 
+    /// The drawing stays until the page has covered it.
+    func keepingDrawing(_ keeps: Bool) -> PictureStage {
+        var stage = self
+        stage.showsDrawing = showsDrawing || keeps
+        return stage
+    }
+
     /// The size of `LayeredPicture`.
     var size: CGSize { CGSize(width: Cutaway.Size.panelWidth, height: height + Self.bleed) }
 

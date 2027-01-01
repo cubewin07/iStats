@@ -331,7 +331,7 @@ struct OverviewLive: Hashable {
                     path.addLine(to: CGPoint(x: place(last).x, y: rect.maxY))
                     path.addLine(to: CGPoint(x: place(first).x, y: rect.maxY))
                     path.closeSubpath()
-                    let above = min(1, max(0, clear - path.boundingBoxOfPath.minY) / 14), strength = painter.isDark ? 1 - 0.65 * above : 1
+                    let above = min(1, max(0, clear - path.boundingBoxOfPath.minY) / 14), strength = painter.isDark ? 1 - 0.7 * above : 1
                     painter.fillDown(path, tone(category == .network ? finish.traffic : finish.wave).map { ($0.position, $0.color.withAlpha($0.color.alpha * strength)) })
                 }
             }
@@ -407,7 +407,14 @@ struct OverviewLive: Hashable {
     private func drawCharge(_ curve: CalmCurve, _ now: Date, _ percent: Double, _ ahead: ChargeAhead, _ finish: CutawayPalette.OpenedPart, _ painter: Painter) {
         let rect = pane.rect, window = ChargeWindow(now: now), isLow = rect.height < 100
         // On a low screen all words are in one line above the curve, and the marker is smaller.
-        let top = rect.minY + (isLow ? 37 : rect.height / 3)
+        // A line that runs at the very top keeps clear of the words.
+        let isHigh: Bool
+        switch ahead {
+        case .stays: isHigh = percent > 90
+        case .fills: isHigh = true
+        case .empties, .unknown: isHigh = false
+        }
+        let top = rect.minY + (isLow ? 37 : rect.height / 3 + (isHigh ? 8 : 0))
         func place(_ share: Double, _ charge: Double) -> CGPoint {
             CGPoint(x: rect.minX + share * ChargeWindow.hours / Self.shownHours * rect.width, y: top + (100 - charge) / 100 * (rect.maxY - top))
         }
@@ -461,13 +468,14 @@ enum OverviewWatts {
     }
 
     /// Like `flex` in the drawing: shares of the room, but none narrower than its words. What one gains the others lose.
-    static func widths(_ watts: [Double], least: [CGFloat], room: CGFloat) -> [CGFloat] {
+    /// - Parameter padding: Of each bar, left and right together. Only what is left of the room is shared out.
+    static func widths(_ watts: [Double], least: [CGFloat], padding: [CGFloat], room: CGFloat) -> [CGFloat] {
         var fixed: Set<Int> = []
         while true {
-            let free = room - fixed.reduce(0) { $0 + least[$1] }
+            let free = watts.indices.reduce(room) { $0 - (fixed.contains($1) ? least[$1] : padding[$1]) }
             let sum = watts.indices.filter { !fixed.contains($0) }.reduce(0) { $0 + max(0, watts[$1]) }
             func width(_ index: Int) -> CGFloat {
-                fixed.contains(index) ? least[index] : sum > 0 ? free * max(0, watts[index]) / sum : least[index]
+                fixed.contains(index) ? least[index] : sum > 0 ? padding[index] + free * max(0, watts[index]) / sum : least[index]
             }
             let tight = watts.indices.filter { !fixed.contains($0) && width($0) < least[$0] }
             guard !tight.isEmpty else { return watts.indices.map(width) }

@@ -37,10 +37,10 @@ final class FanFeed: ObservableObject {
     }
 
     private static func reading(_ fan: Sample<FanSample>, _ coordinator: MetricsCoordinator) -> FanPictureReading {
-        let now = fan.timestamp, curve = coordinator.fanCurve
+        let now = fan.timestamp, heat = coordinator.fanHeat
         // Without a recent temperature the marker would stand at a heat that is long gone.
-        let celsius = coordinator.latestThermal.flatMap { abs($0.timestamp.timeIntervalSince(now)) <= HistorySeries.longestGap ? $0.value.peakTemperatureCelsius : nil }
-        let plot = FanPlot(curve: curve, fans: fan.value.fans, since: now.addingTimeInterval(-FanPictureReading.used))
+        let celsius = heat.date.flatMap { abs($0.timeIntervalSince(now)) <= HistorySeries.longestGap ? heat.celsius : nil }
+        let plot = FanPlot(curve: coordinator.fanCurve, fans: fan.value.fans, celsius: celsius)
         var sentence: (first: String, second: String)?
         if let fastest = fan.value.fans.map(\.rpm).max(), plot.zone(rpm: Double(fastest)) == .loud,
            let app = coordinator.latestProcesses?.value.apps.max(by: { $0.energyWatts < $1.energyWatts }), app.energyWatts > 0 {
@@ -53,7 +53,7 @@ final class FanFeed: ObservableObject {
             sentence = PanelSentences.loudFans(
                 heat: minutes.sorted { $0.key < $1.key }.map { ChartPoint(timestamp: $0.key, value: $0.value) }, app: coordinator.appHistory[app.id], at: now)
         }
-        return FanPictureReading(fan.value, celsius: celsius, plot: plot, usual: celsius.flatMap { curve.speed(at: $0) }, sentence: sentence)
+        return FanPictureReading(fan.value, celsius: celsius, plot: plot, sentence: sentence)
     }
 }
 
@@ -87,6 +87,7 @@ final class FanNowFeed: ObservableObject {
     private let coordinator: MetricsCoordinator
     private let watch: PanelWatch
     private var tones = AppTones()
+    private var ranking = AppRanking()
 
     init(coordinator: MetricsCoordinator) {
         self.coordinator = coordinator
@@ -109,13 +110,14 @@ final class FanNowFeed: ObservableObject {
         let now = latest.timestamp, history = coordinator.appHistory
         guard let stack = AppStack.make(history: history, reading: .processorPower, span: .minute, tones: &tones, at: now) else { return nil }
         let running = Dictionary(latest.value.apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let named = stack.layers.map { layer -> HeatMakers.Row in
+        let found = stack.layers.map { layer -> HeatMakers.Row in
             let app = running[layer.id]
             let minutes = history[layer.id].flatMap { PanelSentences.busyMinutes($0.minutePoints(at: now), at: now) }
             return .init(
                 id: layer.id, name: layer.name, note: minutes.flatMap { $0 > 1 ? "busy for \($0) min" : nil }, path: app?.appPath ?? history[layer.id]?.appPath,
                 isSystem: app?.owner == .system, ink: .tone(layer.tone), watts: app?.energyWatts ?? 0)
         }
+        let named = ranking.order(found.map { ($0.id, $0.watts) }, at: now.timeIntervalSince1970).compactMap { id in found.first { $0.id == id } }
         // From the same reading as the rows, so that they add up.
         let rest = latest.value.apps.reduce(0) { $0 + $1.energyWatts } - named.reduce(0) { $0 + $1.watts }
         return HeatMakers(rows: named + [
@@ -160,7 +162,7 @@ struct FanDetailsReading: Equatable {
         fans = sample.value.fans.enumerated().map { index, fan in
             let range = fan.minRPM.flatMap { low in fan.maxRPM.map { (low, $0) } }.flatMap { $0.1 > $0.0 ? $0 : nil }
             return Fan(
-                id: index, name: fan.name, speed: rpm(fan.rpm) + " RPM", share: FanGauge.words(fan),
+                id: index, name: PanelSentences.sentenceCased(fan.name), speed: rpm(fan.rpm) + " RPM", share: FanGauge.words(fan),
                 range: range.map { "\(rpm($0.0)) to \(rpm($0.1)) RPM" } ?? "Not reported",
                 // The line ends with the reading beside it.
                 points: points(index).filter { $0.timestamp < now } + [ChartPoint(timestamp: now, value: Double(fan.rpm))])
@@ -197,7 +199,7 @@ final class FanDetailsFeed: ObservableObject {
         guard let sample = coordinator.latestFan, !sample.value.fans.isEmpty else { return }
         let now = sample.timestamp, speeds = coordinator.fanSpeeds
         let next = FanDetailsReading(
-            sample, plot: FanPlot(curve: coordinator.fanCurve, fans: sample.value.fans, since: now),
+            sample, plot: FanPlot(curve: coordinator.fanCurve, fans: sample.value.fans, celsius: coordinator.fanHeat.celsius),
             day: DayRange(
                 coordinator.bucketedScalarHistory(
                     for: .fanMaxRPM, duration: DayRange.duration(at: now), bucketWidth: MinuteSeries.bucketSeconds, referenceDate: now),

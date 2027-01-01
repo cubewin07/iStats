@@ -405,10 +405,20 @@ struct PillToggleStyle: ToggleStyle {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.accessibilityDifferentiateWithoutColor) private var showsSigns
 
-        var body: some View {
-            Button { isOn.toggle() } label: {
+        /// One that cannot be used is an empty outline: faded, knob and track would have nearly the same grey.
+        @ViewBuilder
+        private var track: some View {
+            if isEnabled {
                 Capsule(style: .circular)
                     .fill(isOn ? tint.fill : Cutaway.color(light: CutawayPalette.switchOff(dark: false), dark: CutawayPalette.switchOff(dark: true)))
+            } else {
+                Capsule(style: .circular).strokeBorder(settingsColors.secondTextOnCard.opacity(0.55), lineWidth: 1.5)
+            }
+        }
+
+        var body: some View {
+            Button { isOn.toggle() } label: {
+                track
                     .frame(width: Cutaway.SettingsSize.toggle.width, height: Cutaway.SettingsSize.toggle.height)
                     .overlay {
                         if showsSigns {
@@ -417,14 +427,17 @@ struct PillToggleStyle: ToggleStyle {
                         }
                     }
                     .overlay(alignment: isOn ? .trailing : .leading) {
-                        Circle().fill(Color(CutawayPalette.switchKnob)).knobShadow().padding(2)
+                        if isEnabled {
+                            Circle().fill(Color(CutawayPalette.switchKnob)).knobShadow().padding(2)
+                        } else {
+                            Circle().fill(settingsColors.secondTextOnCard.opacity(0.55)).padding(4)
+                        }
                     }
                     .workingOutline(settingsColors.text, works: isEnabled)
                     .contentShape(Capsule())
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isOn)
             }
             .buttonStyle(.plain)
-            .steppedBack(!isEnabled)
             .accessibilityRepresentation { Toggle("", isOn: $isOn).toggleStyle(.switch) }
         }
     }

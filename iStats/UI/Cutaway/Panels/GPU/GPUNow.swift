@@ -39,11 +39,14 @@ struct GPUNow: View {
         let colors = Cutaway.colors(for: Self.destination)
         return PanelCard(destination: Self.destination, title: Self.title, note: "Last minute") {
             if let minute = feed.minute {
-                if minute.rows.isEmpty {
-                    Text("No app has used the graphics chip in the last minute.").cutaway(Cutaway.Typography.body)
-                        .foregroundStyle(colors.secondTextOnCard).fixedSize(horizontal: false, vertical: true)
-                } else {
+                if !minute.rows.isEmpty {
                     VStack(spacing: 0) { ForEach(minute.rows) { GPUAppRow(row: $0, maximum: minute.maximum, end: minute.end) } }
+                }
+                if minute.rows.isEmpty || minute.isMostlyUnnamed {
+                    Text(minute.isMostlyUnnamed
+                        ? "macOS names no app for most of the work of the last minute."
+                        : "No app has used the graphics chip in the last minute.")
+                        .cutaway(Cutaway.Typography.body).foregroundStyle(colors.secondTextOnCard).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 WaitingShapes(destination: Self.destination)
@@ -58,7 +61,7 @@ struct GPUNow: View {
     private var missing: some View {
         PanelCard(destination: Self.destination, title: Self.title) {
             Text("This list comes back with the reading. iStats keeps asking \(Self.often(preferences.refreshInterval)).")
-                .cutaway(Cutaway.Typography.body).lineSpacing(3)
+                .cutaway(Cutaway.Typography.body).boardLines()
                 .foregroundStyle(Cutaway.colors(for: Self.destination).secondTextOnCard).fixedSize(horizontal: false, vertical: true)
             MissingReadingButtons(
                 destination: Self.destination, tryAgain: { coordinator.triggerImmediateSample(for: .gpu) }, copyDiagnostics: coordinator.copyDiagnostics)

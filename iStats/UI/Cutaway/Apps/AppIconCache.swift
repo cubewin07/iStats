@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// The icons in the app lists. Each is loaded once, away from the main thread, and kept while a panel shows apps.
 @MainActor
@@ -17,7 +18,8 @@ final class AppIconCache {
     typealias Load = @Sendable (_ appPath: String) async -> CGImage?
 
     private struct Entry {
-        let image: CGImage
+        /// Nil for an app without an icon of its own, so that it is not looked for again.
+        let image: CGImage?
         var lastUse: Int
     }
 
@@ -54,6 +56,7 @@ final class AppIconCache {
     /// Loads the icon unless it is there or on its way.
     func icon(for appPath: String) async -> CGImage? {
         if let image = loadedIcon(for: appPath) { return image }
+        if entries[appPath] != nil { return nil }
         if let task = loading[appPath] { return await task.value }
         let load = self.load
         let task = Task(priority: .userInitiated) { await load(appPath) }
@@ -63,7 +66,7 @@ final class AppIconCache {
         guard loading[appPath] == task else { return image }
         loading[appPath] = nil
         // Without a panel nothing would release it again.
-        if let image, demand > 0 || pendingRelease != nil { store(image, for: appPath) }
+        if demand > 0 || pendingRelease != nil { store(image, for: appPath) }
         return image
     }
 
@@ -99,7 +102,7 @@ final class AppIconCache {
         await IconLoader.shared.load(appPath, side: pixels)
     }
 
-    private func store(_ image: CGImage, for appPath: String) {
+    private func store(_ image: CGImage?, for appPath: String) {
         if entries.count >= limit, let oldest = entries.min(by: { $0.value.lastUse < $1.value.lastUse })?.key {
             entries[oldest] = nil
         }
@@ -112,10 +115,20 @@ final class AppIconCache {
 private actor IconLoader {
     static let shared = IconLoader()
 
-    /// Drawn at once at the size needed: the `NSImage` from macOS keeps every size up to 1,024 pixels.
+    /// What macOS gives for an app without an icon of its own, by size: an empty white grid.
+    private var blank: [Int: CFData] = [:]
+
+    /// Nil for an app without an icon of its own.
     func load(_ appPath: String, side: Int = AppIconCache.pixelSize) -> CGImage? {
+        let blank = self.blank[side] ?? Self.draw(NSWorkspace.shared.icon(for: .applicationBundle), side)?.dataProvider?.data
+        self.blank[side] = blank
+        let icon = Self.draw(NSWorkspace.shared.icon(forFile: appPath), side)
+        return blank != nil && icon?.dataProvider?.data == blank ? nil : icon
+    }
+
+    /// Drawn at once at the size needed: the `NSImage` from macOS keeps every size up to 1,024 pixels.
+    private static func draw(_ icon: NSImage, _ side: Int) -> CGImage? {
         autoreleasepool {
-            let icon = NSWorkspace.shared.icon(forFile: appPath)
             var area = NSRect(x: 0, y: 0, width: side, height: side)
             guard let image = icon.cgImage(forProposedRect: &area, context: nil, hints: nil),
                   let context = CGContext(

@@ -251,6 +251,13 @@ private struct Words {
         add("note", note, Style.openedNote, x: 11 + end, y: y + 0.4, height: height, right: right, .trailing)
     }
 
+    /// The name of an app if it fits whole, or its last word: "Chrome" for "Google Chrome". Three letters and dots name nothing.
+    func appName(_ name: String?, beside title: String, right: CGFloat) -> String? {
+        let room = pane.width - 11 - right - Style.partName.width(of: title) - 6
+        return [name, name?.split(separator: " ").last.map(String.init)].compactMap { $0 }
+            .first { $0.count > 1 && Style.openedNote.width(of: $0) <= room }
+    }
+
     /// The largest size up to `size` at which a number fits.
     func number(_ text: String, _ size: CGFloat, right: CGFloat = 5) -> Style.Style {
         let styles = Style.openedNumbers.filter { $0.size <= size }
@@ -301,7 +308,8 @@ private struct Words {
         let isNarrow = pane.width < 80, isShort = pane.height < 72, isWide = pane.width > 90
         let top: CGFloat = isShort ? 5 : 9
         // The GPU says its watts below the number. Only a wide one has room for the app as well.
-        words.title(name, note: isGPU ? (isWide ? load.app : nil) : isNarrow ? nil : load.app, y: top, height: isShort ? 14 : 15, right: 11 + lamp)
+        let app = isGPU ? (isWide ? load.app : nil) : isNarrow ? nil : load.app
+        words.title(name, note: words.appName(app, beside: name, right: 11 + lamp), y: top, height: isShort ? 14 : 15, right: 11 + lamp)
         if isShort {
             words.add("number", percent, words.number(percent, pane.height < 48 ? 19 : 25), y: top + 14, height: pane.height - top - 14 - 3, right: 5)
         } else if isGPU {
@@ -559,7 +567,7 @@ private struct Words {
             let words = isShort ? Style.openedNote.width(of: part.kind == .rest ? "The rest" : part.name) + 4 + Style.smallStrong.width(of: part.text) : number
             return max(isTall ? 66 : 62, words + padding(index) + 7)
         }
-        let widths = OverviewWatts.widths(parts.map(\.watts), least: least, room: pane.width - 2 * inset - 3 * CGFloat(parts.count - 1))
+        let widths = OverviewWatts.widths(parts.map(\.watts), least: least, padding: parts.indices.map { 2 * padding($0) }, room: pane.width - 2 * inset - 3 * CGFloat(parts.count - 1))
         var left = inset, bars: [OverviewWatts.Bar] = []
         for (index, part) in parts.enumerated() {
             let bar = CGRect(x: pane.minX + left, y: pane.maxY - bottom - height, width: widths[index], height: height)

@@ -80,6 +80,8 @@ struct MemoryFilling: Equatable {
     }
 
     let blocks: [Block]
+    /// All blocks together, such as "15.8 GB".
+    let total: String
     /// What the largest app used over the last hour.
     let line: [ChartPoint]
     let end: TimeInterval
@@ -89,6 +91,8 @@ struct MemoryFilling: Equatable {
     static let gap: CGFloat = 4
     /// Holds an icon beside a short name and "1.3 GB".
     private static let smallest = CGSize(width: 92, height: 40)
+    /// What the smallest block of the board takes, with its gap.
+    private static let preferred = CGSize(width: 102, height: 58)
 
     struct Grown: Equatable {
         let name: String
@@ -105,8 +109,10 @@ struct MemoryFilling: Equatable {
         // One gap more, which every block leaves at its right and its lower edge.
         let room = CGRect(x: 0, y: 0, width: Self.size.width + Self.gap, height: Self.size.height + Self.gap)
         let found = Treemap.blocks(
-            items: known.values.map { .init(id: $0.id, value: Double($0.memoryBytes)) }, other: max(0, all - sum), in: room, smallest: Self.smallest)
+            items: known.values.map { .init(id: $0.id, value: Double($0.memoryBytes)) }, other: max(0, all - sum), in: room,
+            smallest: Self.smallest, preferred: Self.preferred, gap: Self.gap)
         guard !known.isEmpty, !found.isEmpty else { return nil }
+        self.total = AppText.value(max(sum, all), of: .memory)
         blocks = found.map { block in
             let app = block.id.flatMap { known[$0] }, growth = app.flatMap { grown[$0.id] }
             let x = block.frame.minX.rounded(), y = block.frame.minY.rounded()
@@ -119,8 +125,9 @@ struct MemoryFilling: Equatable {
         self.line = blocks.first.flatMap { $0.isOthers || $0.frame.height < 120 ? nil : line($0.id) } ?? []
         self.end = end
         let words = PanelSentences.growth(grown.values.sorted { $0.name < $1.name }.map { ($0.name, $0.growth) }, watched: watched)
-        // macOS counts what an app has compressed or moved to the SSD as its own, but not as memory of the apps.
-        sentence = sum > all * 1.05 ? words + " Part of it is compressed or on the SSD." : words
+        // macOS counts what an app has compressed or moved to the SSD as its own, but not as memory of the apps. So the
+        // blocks can hold more than "Apps" in the picture says.
+        sentence = sum > all * 1.05 ? words + " The \(self.total) include what is compressed or on the SSD." : words
     }
 }
 
@@ -129,8 +136,6 @@ struct MemoryFilling: Equatable {
 final class MemoryNowFeed: ObservableObject {
     @Published private(set) var hour: MemoryHour?
     @Published private(set) var filling: MemoryFilling?
-    /// "15.8 GB", the same as in the picture.
-    @Published private(set) var apps: String?
 
     private let coordinator: MetricsCoordinator
     private var memory: Sample<MemorySample>?
@@ -164,8 +169,6 @@ final class MemoryNowFeed: ObservableObject {
         if isMemory, let memory {
             let next = readHour(memory)
             if next != hour { hour = next }
-            let text = total.map { MemoryReading.text($0) }
-            if text != apps { apps = text }
         }
         guard let processes else { return }
         let next = fill(processes, total: total)
@@ -226,7 +229,13 @@ struct MemoryDetailsReading: Equatable {
         swap = Self.swap(sample.swapUsed, of: sample.swapTotal)
         swapShare = total > 0 ? min(1, Double(sample.swapUsed) / Double(total)) : 0
         func rate(_ value: Double?) -> String? {
-            value.flatMap { $0.isFinite && $0 >= 0 ? Units.formatCompactRate($0, unit: .bytesPerSecond, standard: standard) : nil }
+            value.flatMap { value in
+                guard value.isFinite, value >= 0 else { return nil }
+                // Bytes would be a unit of their own for next to nothing.
+                let base = standard == .si ? 1000.0 : 1024.0, unit = standard == .si ? "KB/s" : "KiB/s"
+                return value < base / 2 ? (value > 0 ? "<1 \(unit)" : "0 \(unit)")
+                    : Units.formatCompactRate(max(value, base), unit: .bytesPerSecond, standard: standard)
+            }
         }
         out = rate(sample.swapOutBytesPerSec)
         back = rate(sample.swapInBytesPerSec)

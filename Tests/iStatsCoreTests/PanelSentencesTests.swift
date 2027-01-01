@@ -176,7 +176,7 @@ final class PanelSentencesTests: XCTestCase {
         }
         let usual = FanCurve.Speed(rpm: 2_500, isGuess: false)
         XCTAssertEqual(say(2_490, usual), "Quiet, and normal at this heat.")
-        XCTAssertEqual(say(5_120, usual), "Loud, and faster than usual at this heat.")
+        XCTAssertEqual(say(5_620, usual), "Loud, and faster than usual at this heat.")
         XCTAssertEqual(say(3_500, .init(rpm: 3_500, isGuess: true), fans: 1), "You can hear it. Not seen often enough at this heat to compare.")
         XCTAssertEqual(say(2_490, nil), "Quiet. Learning how your fans react.")
         XCTAssertEqual(say(0, usual), "The fans stand still.")

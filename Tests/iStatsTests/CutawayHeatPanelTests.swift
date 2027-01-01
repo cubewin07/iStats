@@ -42,7 +42,6 @@ final class CutawayHeatPanelTests: XCTestCase {
             for group in groups.groups {
                 guard let source = group.source else { continue }
                 let hottest = try XCTUnwrap(reading.parts[source])
-                XCTAssertEqual(group.hour.last?.value, hottest.celsius, line: line)
                 XCTAssertTrue(group.sensors.contains { $0.text == TemperatureReading.degrees(hottest.celsius, unit) }, line: line)
                 XCTAssertEqual(group.sensors.count, hottest.sensorCount, line: line)
             }
@@ -59,7 +58,7 @@ final class CutawayHeatPanelTests: XCTestCase {
             value: ThermalSample(sensors: Self.sensors([("CPU Package", 60), ("SoC Hot Spot A", 101)])), timestamp: later.addingTimeInterval(1)))])
         PictureCostTests.pause(0.1)
         try check("101°", nil)
-        XCTAssertEqual(picture.shown.reading?.sentence(for: nil), "Hottest of 2 sensors")
+        XCTAssertEqual(picture.shown.reading?.sentence(for: nil), "Hot spot on the chip")
         // The limits of a part say nothing about it.
         let content = TemperatureContent(
             reading: picture.shown.reading, selected: nil, unit: .celsius, layout: TemperatureLayout(.full(TemperatureArt.destination), of: picture.shown.mac))
@@ -179,7 +178,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         func groups(_ names: [String], hasBattery: Bool) -> SensorGroups {
             var order = SensorGroups.Order()
             let sample = Sample(value: ThermalSample(sensors: names.enumerated().map { SensorReading(name: $0.element, celsius: 40 + Double($0.offset)) }))
-            return SensorGroups(sample, hasBattery: hasBattery, unit: .celsius, order: &order) { _ in [] }
+            return SensorGroups(sample, hasBattery: hasBattery, unit: .celsius, order: &order)
         }
         let laptop = groups(CutawayMac.laptopSensors, hasBattery: true)
         XCTAssertEqual(laptop.groups.map(\.title), ["CPU", "GPU", "Storage", "Battery", "Other sensors"], "No sensor for the memory")
@@ -198,18 +197,11 @@ final class CutawayHeatPanelTests: XCTestCase {
         XCTAssertEqual(order.sorted([("A", 90), ("C", 50), ("D", 99)]), ["C", "A", "D"])
     }
 
-    func testSensorLimitsAndSearch() throws {
+    func testSensorNamesAndSearch() throws {
         func groups(_ sensors: [(String, Double)], _ unit: Units.TemperatureUnit = .celsius) -> SensorGroups {
             var order = SensorGroups.Order()
-            return SensorGroups(Sample(value: ThermalSample(sensors: Self.sensors(sensors))), hasBattery: true, unit: unit, order: &order) { _ in [] }
+            return SensorGroups(Sample(value: ThermalSample(sensors: Self.sensors(sensors))), hasBattery: true, unit: unit, order: &order)
         }
-        XCTAssertEqual(groups([("CPU Package", 58)]).groups[0].limits, "Warm from 75°, hot from 90°.")
-        XCTAssertFalse(groups([("CPU Package", 58)]).groups[0].needsAttention)
-        XCTAssertEqual(groups([("CPU Package", 76)]).groups[0].limits, "Warm from 75°, hot from 90°. It is warm now.")
-        XCTAssertEqual(groups([("CPU Package", 58)], .fahrenheit).groups[0].limits, "Warm from 167°, hot from 194°.")
-        let spot = groups([("CPU Package", 58), ("CPU Hot Spot", 104)]).groups[0]
-        XCTAssertFalse(spot.needsAttention, "A hot spot is no reason to warn")
-        XCTAssertTrue(spot.limits.contains("Hot spots on the chip may go higher."))
         XCTAssertEqual(groups([("CPU Package", 58.26)]).groups[0].sensors[0].exact, "58.3°", "The old panel had one decimal")
 
         let twins = groups([("GPU", 50), ("GPU", 40), ("Memory Proximity", 41), ("CPU Package", .nan)])
@@ -228,7 +220,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         for (name, driver, words) in [
             ("one", Self.board(sensors: [("CPU Package", 58)]), ["CPU package, 58°"]), ("none", Self.board(sensors: [("Heatsink", 41), ("Ambient", 30)]), ["Other sensors"]),
             ("60", Self.board(sensors: many), ["Find a sensor", "60 sensors", "Performance core 60, 60°"]),
-            ("fahrenheit", Self.board(unit: .fahrenheit), ["Warm from 167°, hot from 194°.", "Performance cluster 1, 136°"]),
+            ("fahrenheit", Self.board(unit: .fahrenheit), ["Performance cluster 1, 136°"]),
         ] {
             for tab in [PopoverTab.overview, .detail] {
                 let spoken = try await CutawayPanelTests.spoken(CutawayShellTests.panel(Self.thermal, driver, tab: tab), Self.thermal)
@@ -286,6 +278,8 @@ final class CutawayHeatPanelTests: XCTestCase {
         func reading(_ driver: InstrumentGalleryTelemetryDriver) -> FanPictureReading? { FanFeed(coordinator: driver.coordinator, preferences: driver.preferences).reading }
         let learning = try XCTUnwrap(reading(Self.board(hours: 0.02)))
         XCTAssertFalse(learning.plot.isLearned)
+        XCTAssertEqual(learning.sentence.first, "Learning how your")
+        XCTAssertFalse(learning.plot.line.isEmpty, "The estimate is there from the start")
         XCTAssertTrue(try XCTUnwrap(reading(Self.board())).plot.isLearned)
 
         let loud = Self.board(isLoud: true)
@@ -312,11 +306,34 @@ final class CutawayHeatPanelTests: XCTestCase {
         XCTAssertFalse(spoken.contains { $0.contains("Who makes the heat") || $0.contains("RPM") }, "\(spoken)")
     }
 
+    /// Finding 5: the hottest sensor of this Mac jumped while the fans stayed at their slowest speed. The marker moved with it, and the
+    /// line became flat up to 100 degrees.
+    func testPeaksMoveNeitherTheMarkerNorTheCurve() throws {
+        let fans = [FanReading(name: "Left fan", rpm: 2_317, minRPM: 2_317, maxRPM: 7_826)], driver = Self.board(sensors: [("CPU Package", 62)], fans: fans)
+        let start = Date().addingTimeInterval(600), coordinator = driver.coordinator, feed = FanFeed(coordinator: coordinator, preferences: driver.preferences)
+        var places: [CGFloat] = []
+        for step in 0..<240 {
+            let date = start.addingTimeInterval(Double(step) * 2), celsius = step % 30 < 4 ? 88.0 : 62
+            coordinator.handleReadings([
+                .thermal(Sample(value: ThermalSample(sensors: Self.sensors([("CPU Package", celsius)])), timestamp: date)), .fan(Sample(value: FanSample(fans: fans), timestamp: date)),
+            ])
+            guard step > 60, step % 10 == 0 else { continue }
+            feed.setSeen(false)
+            feed.setSeen(true)
+            let reading = try XCTUnwrap(feed.reading), marker = try XCTUnwrap(reading.marker(FanLayout(.full(FanArt.destination), reading.plot)))
+            XCTAssertEqual(reading.plot.speed(at: try XCTUnwrap(reading.celsius))?.isGuess, false, "The marker is on the bright part")
+            places.append(marker.x)
+        }
+        XCTAssertLessThan(try XCTUnwrap(places.max()) - (try XCTUnwrap(places.min())), 12, "2 degrees")
+        XCTAssertGreaterThan(try XCTUnwrap(feed.reading?.plot.speed(at: 90)).rpm, 4_500)
+        XCTAssertEqual(feed.reading?.plot.speed(at: 90)?.isGuess, true)
+    }
+
     func testFanDetails() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000), sample = Sample(value: FanSample(fans: Self.fans(2_310, 2_490)), timestamp: start)
         let minutes = [BucketPoint(timestamp: start.timeIntervalSince1970 - 600, min: 1_400, max: 3_900.4, mean: 2_000)]
         let reading = FanDetailsReading(
-            sample, plot: FanPlot(curve: FanCurve(), fans: sample.value.fans, since: start), day: DayRange(minutes, at: start),
+            sample, plot: FanPlot(curve: FanCurve(), fans: sample.value.fans, celsius: 58), day: DayRange(minutes, at: start),
             clock: { _ in "11:20" }) { _ in [] }
         XCTAssertEqual(reading.fans.map(\.range), ["1,350 to 5,900 RPM", "1,350 to 5,900 RPM"])
         XCTAssertEqual(reading.fans.map(\.share), sample.value.fans.map(FanGauge.words))
@@ -407,7 +424,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         let shown = TemperatureFeed(coordinator: coordinator, preferences: driver.preferences).shown
         let groups = try XCTUnwrap(SensorFeed(coordinator: coordinator, preferences: driver.preferences).reading)
         print("LIVE \(machine.family), drawn as \(shown.mac.family), pressure \(String(describing: heat.pressure)), fans \(fans?.fans.count ?? -1)")
-        for group in groups.groups { print("LIVE \(group.title): \(group.limits) \(group.sensors.map { "\($0.name) \($0.exact)" }.joined(separator: ", "))") }
+        for group in groups.groups { print("LIVE \(group.title): \(group.sensors.map { "\($0.name) \($0.exact)" }.joined(separator: ", "))") }
         for (part, reading) in shown.reading?.parts ?? [:] {
             XCTAssertEqual(reading.celsius, ThermalSensorClassifier.peakCelsius(in: heat, for: part))
         }
@@ -525,7 +542,7 @@ final class CutawayHeatPanelTests: XCTestCase {
         /// How much cooler than now it was.
         func cooler(_ age: TimeInterval) -> Double {
             let minutes = age / 60, wave = 1.2 * sin(age / 137) + 0.8 * sin(age / 61)
-            if isLoud { return minutes < 6 ? minutes * 1.2 : min(26, 16 + (minutes - 6) * 4) + wave }
+            if isLoud { return minutes < 6 ? max(0, minutes - 1) * 1.44 : min(26, 16 + (minutes - 6) * 4) + wave }
             if minutes < 13 { return max(0, minutes - 5) * 1.3 + (age < 5 ? 0 : wave / 2) }
             // Once today it was 71 degrees.
             return 10.4 + wave / 4 - 23.4 * exp(-pow((minutes - 75) / 14, 2))

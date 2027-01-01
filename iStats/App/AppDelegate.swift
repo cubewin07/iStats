@@ -5,6 +5,13 @@ import iStatsCore
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     public private(set) var menuBarController: MenuBarController?
 
+    public func applicationWillFinishLaunching(_ notification: Notification) {
+        if Cutaway.isEnabled {
+            Cutaway.drawLettersAsOnTheBoards()
+            PreferencesStore.useUnitsOfTheBoards()
+        }
+    }
+
     public func applicationDidFinishLaunching(_ notification: Notification) {
         if Self.isRealLaunch { quitOlderCopies() }
 

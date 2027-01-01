@@ -17,7 +17,7 @@ struct PanelCard<Content: View>: View {
         let colors = Cutaway.colors(for: destination)
         VStack(alignment: .leading, spacing: 4) {
             if let title {
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     Text(title).cutaway(Cutaway.Typography.cardTitle).foregroundStyle(colors.text).accessibilityAddTraits(.isHeader)
                     if let term { ExplainButton(term: term, color: colors.text) }
                     Spacer(minLength: 8)
@@ -29,7 +29,7 @@ struct PanelCard<Content: View>: View {
                     }
                 }
                 .lineLimit(1)
-                .frame(minHeight: 22)
+                .frame(minHeight: 20)
             }
             content
         }
@@ -204,7 +204,7 @@ struct EmptyStateCard: View {
     var body: some View {
         let colors = Cutaway.colors(for: destination)
         PanelCard(destination: destination, title: PanelSentences.sentenceCased(state.title)) {
-            Text(state.reason).cutaway(Cutaway.Typography.body).lineSpacing(3).foregroundStyle(colors.secondTextOnCard)
+            Text(state.reason).cutaway(Cutaway.Typography.body).boardLines().foregroundStyle(colors.secondTextOnCard)
                 .fixedSize(horizontal: false, vertical: true)
             if state.offersSettings {
                 PillButton(title: "Open Settings…", fill: colors.button, text: colors.buttonText, height: 32, inset: 16, action: openSettings)

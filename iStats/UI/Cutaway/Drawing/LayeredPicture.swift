@@ -104,11 +104,9 @@ final class KeptImageView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// Not used on screen, where the layer holds the image. Only for a view that is drawn into a bitmap.
-    override func draw(_ dirtyRect: NSRect) {
-        guard let image else { return }
-        NSGraphicsContext.current?.cgContext.draw(image, in: bounds)
-    }
+    /// The layer holds the image. With `draw(_:)` AppKit would replace it by a picture of its own (see `CardGround`).
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {}
 
     func show(_ newImage: CGImage?, scale: CGFloat) {
         guard newImage !== image else { return }

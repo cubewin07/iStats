@@ -76,6 +76,7 @@ struct DiskNow: View {
                         },
                         format: { DiskUsers.text($0, standard) }, spoken: { "\(AppText.value($0, of: .disk, standard: standard))" },
                         select: { openApp($0) })
+                        .padding(.top, 4)
                 } else {
                     Text(feed.users != nil ? "No app reads or writes right now." : moment == .paused ? "Paused before the apps were read." : "Reading the apps…")
                         .cutaway(Cutaway.Typography.body).foregroundStyle(Cutaway.colors(for: Self.destination).secondTextOnCard).frame(minHeight: 30)
@@ -160,10 +161,10 @@ private struct DriveCardView: View {
                     .init(name: "Free", value: 1 - drive.used, ink: nil),
                 ],
                 format: { "\(Int(($0 * 100).rounded()))%" })
-                .padding(.vertical, 8)
+                .padding(EdgeInsets(top: 8, leading: 0, bottom: 10, trailing: 0))
                 // The sentence says the same.
                 .accessibilityHidden(true)
-            Text(drive.sentence).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
+            Text(drive.sentence).cutaway(Cutaway.Typography.small).boardLines(2).foregroundStyle(colors.secondTextOnCard)
             if let words {
                 Text(words).cutaway(Cutaway.Typography.small).foregroundStyle(colors.text).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }

@@ -13,12 +13,17 @@ struct CPUMinute: Equatable {
         let path: String?
         let isSystem: Bool
         let ink: ChartInk
+        /// Its place in the values of a moment.
+        let layer: Int
 
         var isEverythingElse: Bool { id.isEmpty }
     }
 
+    /// Largest first, and everything else last.
     let rows: [Row]
-    /// Oldest first, with one value for each row. A few are from just before the minute.
+    /// From the bottom of the chart up, where an app keeps its place.
+    let layers: [Row]
+    /// Oldest first, with one value for each layer. A few are from just before the minute.
     let moments: [StackedCurve.Moment]
     /// The same with a moment without values wherever nothing was recorded for a while.
     let drawn: [StackedCurve.Moment]
@@ -28,17 +33,21 @@ struct CPUMinute: Equatable {
 
     static let longestGap = HistorySeries.longestGap
 
-    init?(_ stack: AppStack, apps: [AppUsage], interval: TimeInterval) {
+    /// - Parameter order: Of the ids. Left out, that of the chart.
+    init?(_ stack: AppStack, order: [String] = [], apps: [AppUsage], interval: TimeInterval) {
         guard !stack.moments.isEmpty else { return nil }
         let running = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        rows = stack.layers.map { layer in
+        let named = stack.layers.enumerated().map { index, layer -> Row in
             let app = running[layer.id]
             let note = app.map { app in
                 app.owner == .system ? "part of macOS" : app.parts.count == 1 ? "1 process" : "\(app.parts.count) processes"
             }
             return Row(
-                id: layer.id, name: layer.name, note: note, path: app?.appPath, isSystem: app?.owner == .system, ink: .tone(layer.tone))
-        } + [Row(id: "", name: "Everything else", note: nil, path: nil, isSystem: false, ink: .everythingElse)]
+                id: layer.id, name: layer.name, note: note, path: app?.appPath, isSystem: app?.owner == .system, ink: .tone(layer.tone), layer: index)
+        }
+        let rest = [Row(id: "", name: "Everything else", note: nil, path: nil, isSystem: false, ink: .everythingElse, layer: named.count)]
+        layers = named + rest
+        rows = order.compactMap { id in named.first { $0.id == id } } + named.filter { !order.contains($0.id) } + rest
         moments = stack.moments.map { StackedCurve.Moment(timestamp: $0.timestamp, values: $0.values + [$0.everythingElse]) }
         before = stack.minuteBefore.map { $0.values + [$0.everythingElse] }
 
@@ -53,6 +62,7 @@ struct CPUMinute: Equatable {
 
     /// What a row says at a moment, or now. Nil where nothing was recorded.
     func value(_ row: Int, at moment: TimeInterval?) -> Double? {
+        let row = rows[row].layer
         guard let moment else { return moments.last?.values[row] }
         return moments.min { abs($0.timestamp - moment) < abs($1.timestamp - moment) }
             .flatMap { abs($0.timestamp - moment) <= Self.longestGap / 2 ? $0.values[row] : nil }
@@ -61,9 +71,23 @@ struct CPUMinute: Equatable {
     /// The change since a minute ago, in whole percent. Nil if that is not known, or too small to say.
     func change(_ row: Int) -> Int? {
         guard let before, let now = moments.last else { return nil }
+        let row = rows[row].layer
         // From the numbers as they are written, so that they add up.
         let change = Int(now.values[row].rounded()) - Int(before[row].rounded())
         return change == 0 ? nil : change
+    }
+}
+
+extension CPUMinute {
+    /// The same for the rows and for the sentence above them.
+    @MainActor
+    static func stack(_ coordinator: MetricsCoordinator, interval: TimeInterval, tones: inout AppTones, at date: Date) -> AppStack? {
+        AppStack.make(
+            history: coordinator.appHistory, reading: .cpu, span: .minute, leadIn: 30,
+            totals: AppStack.cpuTotals(
+                coordinator.cpuHistory.filter { date.timeIntervalSince($0.timestamp) < 150 }, interval: interval,
+                until: date.timeIntervalSince1970),
+            tones: &tones, at: date)
     }
 }
 
@@ -97,14 +121,8 @@ final class CPUMinuteFeed: ObservableObject {
 
     private func update() {
         guard isSeen, let latest else { return }
-        let interval = preferences.refreshInterval
-        let stack = AppStack.make(
-            history: coordinator.appHistory, reading: .cpu, span: .minute, leadIn: 30,
-            totals: AppStack.cpuTotals(
-                coordinator.cpuHistory.filter { latest.timestamp.timeIntervalSince($0.timestamp) < 150 }, interval: interval,
-                until: latest.timestamp.timeIntervalSince1970),
-            tones: &tones, at: latest.timestamp)
-        let next = stack.flatMap { CPUMinute($0, apps: latest.value.apps, interval: MetricsCoordinator.defaultProcessIntervals.panelOpen) }
+        let stack = CPUMinute.stack(coordinator, interval: preferences.refreshInterval, tones: &tones, at: latest.timestamp)
+        let next = stack.flatMap { CPUMinute($0, order: coordinator.rankBusiest($0), apps: latest.value.apps, interval: MetricsCoordinator.defaultProcessIntervals.panelOpen) }
         if next != minute { minute = next }
     }
 }

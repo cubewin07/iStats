@@ -19,11 +19,11 @@ struct CPUNow: View {
     static let title = "Busiest apps, last minute"
 
     var body: some View {
-        PanelCard(destination: CPUCards.destination, title: Self.title, term: .cpuUsage, note: "100% is one core") {
+        PanelCard(destination: CPUCards.destination, title: Self.title, term: .appWork, note: "100% is one core") {
             if let minute = feed.minute {
                 VStack(spacing: 0) {
                     StackedMinute(
-                        destination: CPUCards.destination, layers: minute.rows.map { .init(name: $0.name, ink: $0.ink) }, moments: minute.drawn,
+                        destination: CPUCards.destination, layers: minute.layers.map { .init(name: $0.name, ink: $0.ink) }, moments: minute.drawn,
                         longestGap: CPUMinute.longestGap, maximum: minute.maximum, end: minute.moments.last?.timestamp,
                         name: "CPU use of the apps", format: Self.text, scrub: scrub)
                     ForEach(Array(minute.rows.enumerated()), id: \.element.id) { index, row in
@@ -77,7 +77,7 @@ struct CPUAppRow: View {
                     if row.isEverythingElse { AppIcon(.everythingElse, side: 20) } else { AppIcon(path: row.path, isSystem: row.isSystem, side: 20) }
                 }
                 .saturation(isPaused ? CutawayPalette.pausedCardSaturation : 1)
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(row.name).cutaway(Cutaway.Typography.bodyMedium).foregroundStyle(colors.text).truncationMode(.tail)
                     if let note = row.note {
                         Text(note).cutaway(Cutaway.Typography.smallNumber).foregroundStyle(colors.secondTextOnCard).layoutPriority(1)

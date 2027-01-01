@@ -7,6 +7,7 @@ struct PanelSearchField: View {
     let prompt: String
     @Binding var query: String
     let isSearching: FocusState<Bool>.Binding
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let colors = Cutaway.colors(for: destination)
@@ -17,6 +18,8 @@ struct PanelSearchField: View {
                 .background(alignment: .leading) {
                     if query.isEmpty {
                         Text(prompt).cutaway(Cutaway.Typography.body).foregroundStyle(colors.controlText).fixedSize()
+                            // A little quieter than the icon, as browsers draw the words of an empty field.
+                            .opacity(colorScheme == .dark ? 0.87 : 1)
                             .accessibilityHidden(true)
                     }
                 }

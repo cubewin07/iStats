@@ -210,7 +210,7 @@ struct CategoryPage: View {
             SentenceRow(options: [.historyRange(category)]) {
                 SentenceText("Open history on the last", isSpoken: false)
                 PillMenu("Open history on the last", selection: Binding(
-                    get: { store.historyRange(for: category) }, set: { store.setHistoryRange($0, for: category) }
+                    get: { store.chosenHistoryRange(for: category) ?? HistoryFeed.defaultRange }, set: { store.setHistoryRange($0, for: category) }
                 ), options: HistoryTimeRange.allCases.map { .init($0, HistoryRangePicker.span($0)) })
             }
             if category == .network { NetworkToWatch(store: store, coordinator: coordinator, sight: sight) }

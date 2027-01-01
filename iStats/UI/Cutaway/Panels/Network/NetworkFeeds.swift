@@ -77,11 +77,15 @@ struct NetworkNowReading: Equatable {
         case .wifiOff: sentence = "Wi-Fi is turned off, so there is nothing to measure."
         case .notConnected: sentence = "This Mac has no network, so there is nothing to measure."
         case .noInternet: sentence = past ?? "The network is there, but the internet does not answer."
-        case .checking: sentence = past ?? "The first check is on its way."
+        case .checking: sentence = past ?? "The next check is on its way."
         case .online: sentence = past ?? "This network does not answer the checks. That says nothing about its speed."
         }
 
-        let fitness = ConnectionFitness(health: health, fastestDownload: fastestDownload)
+        // An answer from some time ago says nothing about now.
+        let isStale = route == .checking && !health.isProbing
+        let fitness = isStale
+            ? ConnectionFitness(latencyMs: nil, lossPercent: nil, jitterMs: nil, fastestDownload: fastestDownload)
+            : ConnectionFitness(health: health, fastestDownload: fastestDownload)
         func use(_ name: String, _ verdict: ConnectionFitness.Verdict, _ good: String) -> Use {
             let mark: Use.Mark = switch verdict {
             case .good: .good
@@ -90,7 +94,10 @@ struct NetworkNowReading: Equatable {
             }
             // The network is there: "offline" would say something else than the lines above.
             let isSilent = verdict == .notGood(.offline) && route == .noInternet
-            return Use(name: name, words: verdict == .good ? good : isSilent ? "no answer" : PanelSentences.fitness(verdict), mark: mark)
+            // Until there are enough checks to tell, and not for good.
+            let isComing = verdict == .unknown && (route == .checking || health.latencyMs != nil)
+            return Use(
+                name: name, words: verdict == .good ? good : isSilent ? "no answer" : isComing ? "Checking" : PanelSentences.fitness(verdict), mark: mark)
         }
         let loss = health.packetLossPercent
         let speed = Units.rateComponents(fastestDownload ?? 0, unit: unit, standard: standard)
@@ -162,7 +169,7 @@ struct NetworkConnectionReading: Equatable {
         func rank(_ one: InterfaceThroughput) -> Int {
             one.interfaceName == used ? 0 : one.isConnected == false ? 3 : one.ipv4Address != nil ? 1 : 2
         }
-        interfaces = net.interfaces.sorted {
+        interfaces = Self.telling(net.interfaces, used: used).sorted {
             (rank($0), $0.interfaceName) < (rank($1), $1.interfaceName)
         }.map { one in
             let value: String
@@ -175,6 +182,18 @@ struct NetworkConnectionReading: Equatable {
             }
             return Row(name: "\(Self.kind(of: one)), \(one.interfaceName)", value: value)
         }
+    }
+
+    /// A Mac has many connections inside itself that never carry anything for the user. Shown are the one in use, those
+    /// with an address, and one of each kind that has a name of its own.
+    static func telling(_ all: [InterfaceThroughput], used: String?) -> [InterfaceThroughput] {
+        func total(_ one: InterfaceThroughput) -> UInt64 { one.totalBytesIn &+ one.totalBytesOut }
+        let shown = all.filter { $0.interfaceName == used || $0.ipv4Address != nil }
+        let known = Set(shown.map { kind(of: $0) })
+        let others = Dictionary(grouping: all.filter { $0.type != .other || kind(of: $0) == "AirDrop" }, by: { kind(of: $0) })
+            .filter { !known.contains($0.key) }
+            .compactMap { $0.value.min { (total($1), $0.interfaceName) < (total($0), $1.interfaceName) } }
+        return shown + others
     }
 
     /// "↓ 12.4  ↑ 1.8 MB/s": both in the unit of the faster one, or they could not be compared at a glance.

@@ -50,7 +50,7 @@ struct MemoryNow: View {
     }
 
     static func note(_ hour: MemoryHour, at moment: TimeInterval?) -> [ChartNumbers.Part] {
-        guard let moment else { return [.init(text: "In use, last hour", style: Cutaway.Typography.small, isQuiet: true)] }
+        guard let moment else { return [.init(text: "Last hour", style: Cutaway.Typography.small, isQuiet: true)] }
         let value = HistorySeries.near(moment, in: hour.points).min { abs($0.timestamp - moment) < abs($1.timestamp - moment) }
             .flatMap { abs($0.timestamp - moment) <= MemoryHour.longestGap / 2 ? $0.value : nil }
         return [
@@ -60,10 +60,10 @@ struct MemoryNow: View {
     }
 
     private var filling: some View {
-        PanelCard(destination: Self.destination, title: "What is filling it", note: feed.apps.map { "Apps, \($0)" }) {
+        PanelCard(destination: Self.destination, title: "What is filling it", note: feed.filling.map { "Apps, \($0.total)" }) {
             if let filling = feed.filling {
                 MemoryBlocks(filling: filling).equatable()
-                Text(filling.sentence).cutaway(Cutaway.Typography.small)
+                Text(filling.sentence).cutaway(Cutaway.Typography.small).boardLines(2)
                     .foregroundStyle(Cutaway.colors(for: Self.destination).secondTextOnCard)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
@@ -174,8 +174,13 @@ private struct MemoryBlock: View {
         .accessibilityHint(block.isOthers ? "Shows all apps" : "Shows details")
     }
 
-    /// A low and narrow block has no room for an icon beside the badge.
-    private var showsIcon: Bool { !(block.isLow && block.badge != nil && block.frame.width < 144) }
+    /// In a low block the icon stands beside the words. It gives way to a badge or to a name that would be cut.
+    private var showsIcon: Bool {
+        guard block.isLow else { return true }
+        if block.badge != nil, block.frame.width < 144 { return false }
+        let room = block.frame.width - 2 * 10 - 20 - 8
+        return Cutaway.Typography.small.width(of: block.name) <= room
+    }
 
     @ViewBuilder
     private var content: some View {

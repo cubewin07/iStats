@@ -128,7 +128,8 @@ struct StackedMinute: View {
                 let color = shown.inks[layer].color(for: shown.destination, dark: painter.isDark, isPaused: shown.isPaused)
                 let isQuiet = shown.inks[layer] == .everythingElse
                 painter.fillDown(path, [
-                    (0, color.withAlpha(isQuiet ? 0.7 : 1)), (1, color.withAlpha(isQuiet ? 0.3 : painter.isDark ? 0.72 : 0.86)),
+                    // A little stronger at the foot than on the board in the dark: real readings are often low and wide.
+                    (0, color.withAlpha(isQuiet ? 0.7 : 1)), (1, color.withAlpha(isQuiet ? (painter.isDark ? 0.5 : 0.3) : painter.isDark ? 0.72 : 0.86)),
                 ])
             }
         }

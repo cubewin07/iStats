@@ -83,8 +83,15 @@ struct ChipReading: Equatable {
 }
 
 extension ChipReading {
+    /// The app at the top of the list, and what the whole Mac used over the same seconds, if that is known.
+    struct Busiest: Equatable {
+        let name: String
+        let cpuPercent: Double
+        let total: Double?
+    }
+
     /// - Parameter history: Oldest first, the newest being `sample`.
-    init(sample: Sample<CPUSample>, history: [Sample<CPUSample>], busiest: (name: String, cpuPercent: Double)? = nil) {
+    init(sample: Sample<CPUSample>, history: [Sample<CPUSample>], busiest: Busiest? = nil) {
         let cpu = sample.value
         let recent = history.filter {
             let age = sample.timestamp.timeIntervalSince($0.timestamp)
@@ -102,7 +109,7 @@ extension ChipReading {
         performancePercent = cpu.performanceUsage
         efficiencyClockHz = cpu.efficiencyClockHz
         performanceClockHz = cpu.performanceClockHz
-        sentence = PanelSentences.cpu(cpu, busiest: busiest)
+        sentence = PanelSentences.cpu(cpu, busiest: busiest.map { ($0.name, $0.cpuPercent) }, total: busiest?.total)
     }
 
     func detail(ofCore index: Int) -> String {
@@ -136,7 +143,9 @@ final class ChipFeed: ObservableObject {
     private let coordinator: MetricsCoordinator
     private var subscriptions: Set<AnyCancellable> = []
     private var latest: Sample<CPUSample>?
-    private var busiest: (name: String, cpuPercent: Double)?
+    private var tones = AppTones()
+    /// The first of the busiest apps below the picture, and what all of the Mac used over the same seconds.
+    private var busiest: ChipReading.Busiest?
     private var isSeen = true
 
     init(coordinator: MetricsCoordinator) {
@@ -149,8 +158,7 @@ final class ChipFeed: ObservableObject {
         coordinator.$latestProcesses.sink { [weak self] in
             guard let self else { return }
             let isFirst = busiest == nil
-            busiest = $0?.value.apps.max { $0.cpuPercent < $1.cpuPercent }.map { ($0.name, $0.cpuPercent) }
-                ?? $0?.value.topCPU.first.map { ($0.name, $0.cpuPercent) }
+            busiest = $0.flatMap { self.findBusiest(at: $0.timestamp) } ?? $0?.value.topCPU.first.map { .init(name: $0.name, cpuPercent: $0.cpuPercent, total: nil) }
             // An opened panel names the app at once. This changes the sentence only, not the picture.
             if isFirst, busiest != nil { update() }
         }.store(in: &subscriptions)
@@ -170,6 +178,14 @@ final class ChipFeed: ObservableObject {
         guard seen != isSeen else { return }
         isSeen = seen
         update()
+    }
+
+    private func findBusiest(at date: Date) -> ChipReading.Busiest? {
+        guard let stack = CPUMinute.stack(coordinator, interval: coordinator.preferencesStore.refreshInterval, tones: &tones, at: date),
+              let now = stack.moments.last, let first = coordinator.rankBusiest(stack).first,
+              let index = stack.layers.firstIndex(where: { $0.id == first })
+        else { return nil }
+        return .init(name: stack.layers[index].name, cpuPercent: now.values[index], total: now.total)
     }
 
     private func update() {

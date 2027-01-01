@@ -51,10 +51,45 @@ public struct AppTones: Sendable, Equatable {
     }
 }
 
+/// The places of the apps in a list beside a chart: largest first, but not another order with every reading.
+/// Keep one per open panel.
+public struct AppRanking: Sendable, Equatable {
+    /// Seconds between two changes of the order, so that a row can be read and clicked.
+    public static let pause: TimeInterval = 6
+
+    private var places: [String] = []
+    private var sortedAt = -TimeInterval.infinity
+    private var askedAt = -TimeInterval.infinity
+
+    public init() {}
+
+    /// The ids in order. Asking twice at the same moment gives the same answer, so two views can share one ranking.
+    public mutating func order(_ values: [(id: String, value: Double)], at time: TimeInterval) -> [String] {
+        let sizes = Dictionary(values.map { ($0.id, $0.value) }, uniquingKeysWith: { first, _ in first })
+        guard time != askedAt || Set(places) != Set(sizes.keys) else { return places }
+        askedAt = time
+        func isLarger(_ one: String, _ other: String) -> Bool { (sizes[one] ?? 0) > (sizes[other] ?? 0) }
+        places = places.filter { sizes[$0] != nil }
+        if zip(places, places.dropFirst()).contains(where: { isLarger($1, $0) }), time - sortedAt >= Self.pause || time < sortedAt {
+            // Equal ones keep their places.
+            places = places.enumerated().sorted {
+                let one = sizes[$0.element] ?? 0, other = sizes[$1.element] ?? 0
+                return one != other ? one > other : $0.offset < $1.offset
+            }.map(\.element)
+            sortedAt = time
+        }
+        // A newcomer goes where its size belongs.
+        for (id, _) in values where !places.contains(id) {
+            places.insert(id, at: places.firstIndex { isLarger(id, $0) } ?? places.count)
+        }
+        return places
+    }
+}
+
 /// The top three apps and everything else, for each moment that was read.
 public struct AppStack: Sendable, Equatable {
     public enum Span: Sendable, Equatable {
-        /// The last minute, as read.
+        /// The last minute, as read. A reading over a long time counts for all of it.
         case minute
         /// The last hour, one average per minute.
         case hour
@@ -103,7 +138,7 @@ public struct AppStack: Sendable, Equatable {
             .compactMap { id in assigned[id].map { Layer(id: id, name: history[id]?.name ?? id, tone: $0) } }
             .sorted { $0.tone < $1.tone }
 
-        let moments = grid.moments.map { moment in
+        let moments = grid.moments.flatMap { moment -> [Moment] in
             let values = layers.map { moment.values[$0.id] ?? 0 }
             let named = values.reduce(0, +)
             let inside = totals.filter {
@@ -112,11 +147,23 @@ public struct AppStack: Sendable, Equatable {
             let total = inside.isEmpty ? nil : inside.reduce(0) { $0 + $1.value } / Double(inside.count)
             // The two are not read at the same instant, so the apps can add up to a little more than the total.
             let rest = (total ?? moment.values.values.reduce(0, +)) - named
-            return Moment(
-                timestamp: moment.timestamp, values: values, everythingElse: max(0, rest), isElsePartial: total == nil
-            )
+            return (span == .minute ? Self.times(moment) : [moment.timestamp]).map {
+                Moment(timestamp: $0, values: values, everythingElse: max(0, rest), isElsePartial: total == nil)
+            }
         }
         return AppStack(layers: layers, moments: moments)
+    }
+
+    /// Seconds between two readings while a panel shows apps.
+    private static let step: TimeInterval = 2
+
+    /// With every panel closed one reading covers 30 seconds. It is their average, so it is shown for each of them, not as
+    /// one moment at their end with nothing before it.
+    private static func times(_ moment: AppGrid.Moment) -> [TimeInterval] {
+        let length = moment.end - moment.start
+        guard length.isFinite, length > step * 2 else { return [moment.timestamp] }
+        let count = Int((length / step).rounded())
+        return (0..<count).map { moment.timestamp - Double(count - 1 - $0) * step }
     }
 }
 

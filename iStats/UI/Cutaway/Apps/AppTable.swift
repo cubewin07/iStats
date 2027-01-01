@@ -125,7 +125,7 @@ struct AppTable: View {
                 Button { feed.sort(by: column.reading) } label: {
                     Text(column.title).cutaway(Cutaway.Typography.smallStrong)
                         .foregroundStyle(isSelected ? colors.text : colors.secondTextOnCard)
-                        .fixedSize()
+                        .fixedSize().offset(x: 0.5)
                         .frame(width: column.width, height: 28, alignment: .trailing)
                         .overlay(alignment: .bottom) {
                             if isSelected { Capsule().fill(colors.accent).frame(height: 2).padding(.bottom, 1) }
@@ -163,6 +163,8 @@ struct AppTable: View {
 /// The five columns, with the widths of the board.
 enum AppColumns {
     static let gap: CGFloat = 3
+    /// Between a value and the right edge of its column.
+    static let inset: CGFloat = 2.5
     static let all: [(reading: AppReading, title: String, width: CGFloat)] = [
         (.cpu, "CPU", 44), (.memory, "Memory", 53), (.graphics, "GPU", 38), (.disk, "Disk", 47), (.processorPower, "Power", 48),
     ]
@@ -177,6 +179,8 @@ private struct AppTableRow: View, Equatable {
         let isSystem: Bool
         /// In the order of the columns.
         let values: [String]
+        /// How far the name may reach into the first column, whose values are short. A sorted column needs all of its width.
+        let roomForName: CGFloat
         let sorted: AppReading
         /// How much of the sorted cell is filled, in points.
         let fill: CGFloat
@@ -192,6 +196,8 @@ private struct AppTableRow: View, Equatable {
                 row.isGone ? "—" : AppText.value($0.reading.value(of: app), of: $0.reading, standard: standard, width: .column)
             }
             sorted = order.reading
+            let first = AppColumns.all[0], used = Cutaway.Typography.smallNumber.width(of: String(values[0].map { $0.isNumber ? "0" : $0 }))
+            roomForName = first.reading == order.reading ? 0 : max(0, (first.width - AppColumns.inset - used - 6).rounded(.down))
             isGone = row.isGone
             let value = order.reading.value(of: app), width = AppColumns.all.first { $0.reading == order.reading }?.width ?? 0
             // At least 4%, so that a small share can be seen. No use has no fill.
@@ -218,8 +224,11 @@ private struct AppTableRow: View, Equatable {
             HStack(spacing: AppColumns.gap) {
                 HStack(spacing: 8) {
                     AppIcon(path: app.path, isSystem: app.isSystem)
-                    Text(app.name).cutaway(Cutaway.Typography.body).foregroundStyle(colors.text).lineLimit(1).truncationMode(.tail)
+                    Text(app.name).cutaway(Cutaway.Typography.body).foregroundStyle(colors.text)
+                        // Cut in the middle, because parts of macOS often begin with the same words.
+                        .lineLimit(1).minimumScaleFactor(0.9).truncationMode(.middle)
                 }
+                .padding(.trailing, -app.roomForName)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(Array(AppColumns.all.enumerated()), id: \.offset) { index, column in
                     let isSorted = column.reading == app.sorted
@@ -227,7 +236,7 @@ private struct AppTableRow: View, Equatable {
                         .cutaway(isSorted ? Cutaway.Typography.smallNumberStrong : Cutaway.Typography.smallNumber)
                         .foregroundStyle(isSorted ? colors.text : colors.secondTextOnCard)
                         .lineLimit(1).minimumScaleFactor(0.92)
-                        .padding(.trailing, 3)
+                        .padding(.trailing, AppColumns.inset).offset(y: -0.5)
                         .frame(width: column.width, height: 24, alignment: .trailing)
                         .background(alignment: .leading) {
                             if isSorted, app.fill > 0 {
@@ -273,6 +282,7 @@ struct AppIcon: View {
     var side: CGFloat = 22
 
     @State private var image: CGImage?
+    @State private var hasNone = false
     @Environment(\.displayScale) private var displayScale
 
     init(path: String?, isSystem: Bool, side: CGFloat = 22) {
@@ -302,24 +312,31 @@ struct AppIcon: View {
                     image = isLarge
                         ? await AppIconCache.largeIcon(for: path, pixels: Int(side * Self.edge * 2))
                         : await AppIconCache.shared.icon(for: path)
+                    hasNone = image == nil && !Task.isCancelled
                 }
+                // macOS would give a blank picture for an app without an icon of its own.
+                .overlay { if hasNone { tile(.macOS) } }
             } else {
-                ZStack {
-                    if let tile = Self.tile { Image(decorative: tile, scale: 1).resizable().interpolation(.high) }
-                    Group {
-                        switch plain {
-                        case .macOS: PartIcon.macOS.view(.onTile(side: side))
-                        case .everythingElse: PartIcon.everythingElse.view(.onTile(side: side))
-                        // The boards have no command line tool.
-                        case .tool: Image(systemName: "terminal").font((side > 30 ? Cutaway.Typography.mainUnit : Cutaway.Typography.headerIcon).font)
-                        }
-                    }
-                    .foregroundStyle(Color(PaletteContrast.white))
-                }
+                tile(plain)
             }
         }
         .frame(width: side, height: side)
         .accessibilityHidden(true)
+    }
+
+    private func tile(_ plain: Plain) -> some View {
+        ZStack {
+            if let tile = Self.tile { Image(decorative: tile, scale: 1).resizable().interpolation(.high) }
+            Group {
+                switch plain {
+                case .macOS: PartIcon.macOS.view(.onTile(side: side))
+                case .everythingElse: PartIcon.everythingElse.view(.onTile(side: side))
+                // The boards have no command line tool.
+                case .tool: Image(systemName: "terminal").font((side > 30 ? Cutaway.Typography.mainUnit : Cutaway.Typography.headerIcon).font)
+                }
+            }
+            .foregroundStyle(Color(PaletteContrast.white))
+        }
     }
 
     /// 26 pt for a visible icon of 22 pt, the size `AppIconCache` keeps.

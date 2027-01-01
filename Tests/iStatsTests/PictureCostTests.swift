@@ -283,7 +283,7 @@ final class PictureCostTests: XCTestCase {
         let history = (0...60).map { age in
             Sample(value: cpu(tick: tick - 60 + age, cores: cores, efficiency: efficiency, fixed: fixed), timestamp: now.addingTimeInterval(Double(age - 60)))
         }
-        return ChipReading(sample: history[60], history: history, busiest: ("Xcode", 900))
+        return ChipReading(sample: history[60], history: history, busiest: .init(name: "Xcode", cpuPercent: 900, total: nil))
     }
 }
 

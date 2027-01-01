@@ -33,9 +33,9 @@ struct ShareKey: View {
         let colors = Cutaway.colors(for: destination)
         HStack(spacing: 6) {
             ChartInkDot(ink: ink, destination: destination)
-            HStack(spacing: 4) {
+            HStack(spacing: 5.5) {
                 Text(name).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
-                Text(value).cutaway(Cutaway.Typography.smallNumberStrong).foregroundStyle(colors.text)
+                Text(value).cutaway(Cutaway.Typography.smallStrong).foregroundStyle(colors.text)
             }
         }
         .lineLimit(1).fixedSize()

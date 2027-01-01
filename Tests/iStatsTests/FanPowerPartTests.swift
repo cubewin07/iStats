@@ -22,12 +22,16 @@ final class FanPowerPartTests: XCTestCase {
         XCTAssertNil(Reading.learned([], at: 50, seen: nil).words(pointedAt: nil, isPaused: false, unit: .celsius))
     }
 
-    /// Without a range nothing is promised for a heat that was never seen, and while learning not at all.
-    func testPointingWhereNothingIsKnown() {
-        let few = Reading.learned([Reading.fan("Fan", 2400, nil)], at: 61, seen: 42...78)
-        XCTAssertEqual(few.words(pointedAt: 90, isPaused: false, unit: .celsius)?.speed, "not known yet")
-        let learning = Reading.learned([Reading.fan("Fan", 2400)], at: 61, seen: nil)
-        XCTAssertEqual(learning.words(pointedAt: 90, isPaused: false, unit: .celsius)?.lead, "Now, at 61°:")
+    /// The dashed part is an estimate, for a heat that was never seen and while learning. It can be pointed at, and says "about".
+    func testPointingAtTheEstimate() {
+        for fan in [Reading.fan("Fan", 2400), Reading.fan("Fan", 2400, nil)] {
+            for seen in [42.0...78, nil] as [ClosedRange<Double>?] {
+                let words = Reading.learned([fan], at: 61, seen: seen).words(pointedAt: 90, isPaused: false, unit: .celsius)
+                XCTAssertEqual(words?.lead, "If it reaches 90°:")
+                XCTAssertTrue(words?.speed.hasPrefix("about ") ?? false, words?.speed ?? "-")
+                XCTAssertEqual(words?.zone, "Loud")
+            }
+        }
     }
 
     func testTheSentenceIsBrokenInTwo() {
@@ -58,6 +62,29 @@ final class FanPowerPartTests: XCTestCase {
         XCTAssertNil(Reading.learned([Reading.fan("Fan", 6000)], at: nil, seen: 40...90).marker(layout))
         // Hotter than the scale: at its end.
         XCTAssertEqual(try XCTUnwrap(Reading.learned([Reading.fan("Fan", 6000)], at: 112, seen: 40...90).marker(layout)).x, 400, accuracy: 0.01)
+    }
+
+    /// The fans of a real Mac at rest speed, standing, loud, past their range, and without one. The zones are where the board has them, an
+    /// idle fan is where the board's curve begins, and nothing leaves the picture.
+    func testThePictureOfRealFans() throws {
+        let mac = 2_317...7_826
+        for (name, rpm, range, heat) in [
+            ("idle", 2_317, mac, 58), ("rest", 0, mac, 41), ("loud", 7_400, mac, 92), ("past", 8_300, mac, 97), ("no range", 2_400, nil, 61), ("fast without range", 9_000, nil, 90),
+        ] as [(String, Int, ClosedRange<Int>?, Double)] {
+            for seen in [heat - 8...heat + 2, nil] as [ClosedRange<Double>?] {
+                let reading = Reading.learned([Reading.fan("Fan", rpm, range)], at: heat, seen: seen, speed: { _ in Double(rpm) }), layout = FanLayout(full, reading.plot)
+                XCTAssertEqual(layout.y(share: layout.loud), 177, accuracy: 0.01, name)
+                XCTAssertEqual(layout.y(share: layout.audible), 224, accuracy: 0.01, name)
+                let marker = try XCTUnwrap(reading.marker(layout))
+                XCTAssertEqual(marker.y, layout.y(share: reading.plot.height(rpm: Double(rpm))), accuracy: 2, "\(name): the marker agrees with the reading")
+                for celsius in stride(from: 25.0, through: 105, by: 1) {
+                    let speed = try XCTUnwrap(reading.plot.speed(at: celsius)).rpm, y = reading.point(celsius, speed, layout).y
+                    XCTAssertTrue((130...308).contains(y), "\(name): \(y) at \(celsius)")
+                }
+            }
+        }
+        let idle = Reading.learned([Reading.fan("Fan", 2_317, mac)], at: 58, seen: 48...66, speed: { _ in 2_317 }), layout = FanLayout(full, idle.plot)
+        XCTAssertEqual(try XCTUnwrap(idle.marker(layout)).y, 318 - 1_350.0 / 6_000 * 188, accuracy: 0.1, "The board's slowest speed")
     }
 
     func testPointingCoversTheScale() {

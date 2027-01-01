@@ -149,7 +149,7 @@ private struct SettingsSidebarColumn: View {
     // MARK: Search
 
     private var search: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             PartIcon.search.view(.search)
             TextField("", text: $query)
                 .background(alignment: .leading) {

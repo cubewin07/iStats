@@ -64,7 +64,7 @@ struct ReadingRow<Value: View>: View {
 
     var body: some View {
         let colors = Cutaway.colors(for: destination)
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             Text(name).cutaway(Cutaway.Typography.body).foregroundStyle(colors.secondTextOnCard).truncationMode(.middle)
                 .fixedSize(horizontal: keepsName, vertical: false)
             if let term { ExplainButton(term: term, color: colors.text) }

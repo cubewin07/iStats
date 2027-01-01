@@ -19,7 +19,7 @@ struct TabBar: View {
                     Text(CutawayTabs.title(tab, for: category))
                         .cutaway(isSelected ? Cutaway.Typography.bodyStrong : Cutaway.Typography.bodyMedium)
                         .foregroundStyle(isSelected || contrast == .increased ? colors.text : colors.secondTextOnCard)
-                        .lineLimit(1)
+                        .lineLimit(1).offset(x: 0.5)
                         .frame(maxWidth: .infinity, minHeight: 28)
                         .background {
                             if isSelected {

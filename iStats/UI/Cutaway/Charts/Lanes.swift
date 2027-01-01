@@ -166,7 +166,7 @@ struct Lanes: View {
         var spans: [Span] = []
         for (minute, value) in values.enumerated() {
             guard let value, value / busiest >= 0.05 else { continue }
-            let share = value / busiest, strength = share > 0.6 ? 1 : share > 0.25 ? 0.6 : 0.3
+            let share = value / busiest, strength = share > 0.6 ? 1 : share > 0.3 ? 0.6 : 0.3
             if let last = spans.last, last.minutes.upperBound == minute - 1, last.strength == strength {
                 spans[spans.count - 1] = Span(minutes: last.minutes.lowerBound...minute, strength: strength)
             } else {

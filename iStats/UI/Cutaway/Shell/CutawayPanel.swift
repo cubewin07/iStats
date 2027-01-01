@@ -87,26 +87,16 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
             ) { EmptyView() }
                 .frame(height: height, alignment: .top)
                 .accessibilityHidden(true)
-            picture(stage)
-                .frame(height: picturePart + (stage.showsDrawing ? PictureStage.bleed : 0), alignment: .top)
-                .clipped()
-                .accessibilityElement(children: .contain)
-                .accessibilitySortPriority(2)
-            VStack(spacing: 0) {
-                if let strip = state.strip {
-                    StripView(
-                        destination: destination, strip: strip, resume: actions.togglePause, act: act,
-                        hide: { $0.forEach(coordinator.dismissAlert) })
-                }
-                if let category = destination.category, !tabs.isEmpty {
-                    TabBar(category: category, tabs: tabs, selected: tab, select: select)
-                }
-                cardArea
-                BottomBar(destination: destination, hasBattery: state.hasBattery, feed: feed.bar, select: actions.go)
+            MovingEdge(edge: picturePart) { edge in
+                let isMoving = abs(edge - picturePart) > 0.5
+                picture(stage.keepingDrawing(isMoving && edge > picturePart))
+                    // While the edge moves, nothing of the drawing may be read through the cards.
+                    .frame(height: edge + (stage.showsDrawing && !isMoving ? PictureStage.bleed : 0), alignment: .top)
+                    .clipped()
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(2)
+                page.padding(.top, edge)
             }
-            .padding(.top, picturePart)
-            .accessibilityElement(children: .contain)
-            .accessibilitySortPriority(1)
             PanelHeader(
                 destination: destination, name: state.name, isPaused: state.isPaused, isPinned: isPinned, hasBattery: state.hasBattery,
                 actions: actions)
@@ -126,6 +116,24 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
         }
     }
 
+    /// Everything below the picture.
+    private var page: some View {
+        VStack(spacing: 0) {
+            if let strip = state.strip {
+                StripView(
+                    destination: destination, strip: strip, resume: actions.togglePause, act: act,
+                    hide: { $0.forEach(coordinator.dismissAlert) })
+            }
+            if let category = destination.category, !tabs.isEmpty {
+                TabBar(category: category, tabs: tabs, selected: tab, select: select)
+            }
+            cardArea
+            BottomBar(destination: destination, hasBattery: state.hasBattery, feed: feed.bar, select: actions.go)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(1)
+    }
+
     /// The panel stays visible behind the card, but dimmed. A click on it closes the card.
     private func appCard(height: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
@@ -142,7 +150,7 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
                     .environment(\.isChartPaused, state.moment == .paused)
                     // Another app is another card.
                     .id(card.openedKey)
-                    .transition(.move(edge: .bottom))
+                    .transition(.modifier(active: SlidDown(share: 1), identity: SlidDown(share: 0)))
             }
         }
         .frame(width: Cutaway.Size.panelWidth, height: height, alignment: .bottom)
@@ -241,6 +249,40 @@ struct CutawayPanel<Picture: View, Cards: View>: View {
 
     private func neighbor(_ offset: Int) -> PanelDestination {
         destination.neighbor(offset: offset, in: state.destinations.compactMap(\.category))
+    }
+}
+
+/// The edge between the picture and the page while a tab changes.
+///
+/// It gives the place of every step to the layout, and the parts themselves do not animate. Left to SwiftUI, the glass of
+/// the cards (an AppKit layer) is in its new place at once while the words follow, and the cards of both tabs fade into
+/// each other, so that two texts stand on one spot.
+private struct MovingEdge<Content: View>: View, Animatable {
+    var edge: CGFloat
+    @ViewBuilder let content: (CGFloat) -> Content
+
+    nonisolated var animatableData: CGFloat {
+        get { edge }
+        set { edge = newValue }
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) { content(edge) }.transaction { $0.animation = nil }
+    }
+}
+
+/// A card at the lower edge, out of sight by a share of its height. For the same reason as `MovingEdge`, the layout moves
+/// it: with `.move` the icon and the longer part of the card stood in their places before the card had arrived.
+private struct SlidDown: ViewModifier, Animatable {
+    var share: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { share }
+        set { share = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.transaction { $0.animation = nil }.alignmentGuide(.bottom) { $0[.bottom] - share * $0.height }
     }
 }
 

@@ -46,13 +46,12 @@ struct PictureHeadline: View {
         // The boards leave out the first period only while waiting and with `details`.
         let lines = own != nil ? (first: sentence ?? "", second: own?.first)
             : isWaiting ? (first: "Taking the first reading", second: "It takes about 2 seconds.") : Self.lines(text)
-        HStack(alignment: .bottom, spacing: isCompact ? 14 : 15) {
+        HStack(alignment: .bottom, spacing: isCompact ? 14 : hasNumber || isWaiting ? 15 : 17) {
             if isWaiting {
                 RoundedRectangle(cornerRadius: 16, style: .circular).fill(colors.track).frame(width: 104, height: 46)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: unit.count > 1 ? 6 : 2) {
-                    Text(hasNumber ? number ?? "—" : "—")
-                        .cutaway(isCompact ? Cutaway.Typography.mainNumberCompact : Cutaway.Typography.mainNumber)
+                    Text(hasNumber ? number ?? "—" : "—").cutaway(isCompact ? Cutaway.Typography.mainNumberCompact : Cutaway.Typography.mainNumber)
                         .fontWeight(hasNumber ? nil : .regular)
                         .foregroundStyle(hasNumber && stage.moment != .paused ? colors.text : colors.secondTextOnLight)
                     if hasNumber, !unit.isEmpty {
@@ -64,7 +63,7 @@ struct PictureHeadline: View {
                 .fixedSize()
                 .frame(height: isCompact ? 56 : 62)
                 .padding(.leading, isCompact ? 0 : -2)
-                .offset(y: isCompact ? 4 : 6)
+                .offset(y: isCompact ? 3.5 : 5)
             }
             // A long name may take both lines. Better one whole sentence than two that are cut off.
             ViewThatFits(in: .horizontal) {
@@ -73,7 +72,7 @@ struct PictureHeadline: View {
                 Text(lines.first).cutaway(Cutaway.Typography.bodyStrong).foregroundStyle(colors.text)
                     .lineLimit(2).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.bottom, isCompact ? 4 : 3)
+            .padding(.bottom, isCompact ? 4.5 : 3.5)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hasNumber ? (spokenValue.map { "\($0). \(text)" } ?? text) : text)
@@ -102,6 +101,11 @@ extension View {
     func place(_ rect: CGRect, alignment: Alignment = .topLeading) -> some View {
         frame(width: rect.width, height: rect.height, alignment: alignment).offset(x: rect.minX, y: rect.minY)
     }
+}
+
+extension View {
+    /// The lines of the boards: text of `body` stands in lines of 19 pt and `small` in lines of 17 pt, 3 and 2 more than its own.
+    func boardLines(_ extra: CGFloat = 3) -> some View { lineSpacing(extra).padding(.vertical, extra / 2) }
 }
 
 extension Text {

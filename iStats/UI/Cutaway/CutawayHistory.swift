@@ -63,7 +63,7 @@ struct HistoryRangePicker: View {
                 Button { select(range) } label: {
                     Text(Self.title(range)).cutaway(Cutaway.Typography.smallStrong)
                         .foregroundStyle(isSelected || contrast == .increased ? colors.text : colors.controlText)
-                        .lineLimit(1)
+                        .lineLimit(1).offset(x: 0.5)
                         .frame(maxWidth: .infinity, minHeight: 28)
                         .background {
                             if isSelected {
@@ -153,7 +153,7 @@ struct HistoryCard: View {
                 HStack(alignment: .center, spacing: 8) {
                     ChartNumbers(
                         destination: destination, spacing: 8, parts: { Self.numbers(reading, at: $0 ?? pin.moment(pins)) }, scrub: scrub)
-                        .offset(y: -2.5)
+                        .offset(y: -4.5)
                     if reading.channels.count > 1 {
                         ForEach(reading.channels.indices, id: \.self) { chip($0, reading.channels[$0]).offset(y: 1) }
                     }
@@ -193,7 +193,8 @@ struct HistoryCard: View {
             switch reading.layout {
             case .together: rect = CGRect(x: 0, y: 0, width: Self.width, height: Self.height)
             case .mirrored: rect = CGRect(x: 0, y: index == 0 ? 0 : Self.height / 2, width: Self.width, height: Self.height / 2)
-            case .split: rect = CGRect(x: 0, y: 0, width: Self.width, height: Self.splitHeights[min(index, 1)])
+            // A full battery draws its line at the very top, and must stay clear of the words above.
+            case .split: rect = CGRect(x: 0, y: 4, width: Self.width, height: Self.splitHeights[min(index, 1)] - 4)
             }
             return ChartPlot(
                 start: reading.start, end: reading.end, maximum: reading.channels[index].maximum, rect: rect,
@@ -212,7 +213,7 @@ struct HistoryCard: View {
                         Text("\(channel.name), 0 to \(channel.unit.scaleText(channel.maximum))").cutaway(Cutaway.Typography.smallNumber)
                             .foregroundStyle(Cutaway.colors(for: destination).secondTextOnCard).frame(height: Self.labels[min(index, 1)], alignment: .bottom)
                             .accessibilityHidden(true)
-                        HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: plots[index].rect.size, lineWidth: 2)
+                        HistoryLine(destination: destination, reading: reading, index: index, plot: plots[index], size: CGSize(width: Self.width, height: Self.splitHeights[min(index, 1)]), lineWidth: 2)
                             .opacity(hidden.contains(index) ? 0.12 : 1)
                             .overlay(alignment: .bottom) { Hairline(colors: Cutaway.colors(for: destination)) }
                     }
@@ -297,7 +298,7 @@ struct HistoryCard: View {
                 } else { ChartInkDot(ink: channel.ink, destination: destination) }
                 Text(channel.name).cutaway(Cutaway.Typography.smallNumberMedium).foregroundStyle(colors.text).lineLimit(1).fixedSize()
             }
-            .padding(.horizontal, 9).frame(height: 24)
+            .padding(.horizontal, 8.5).frame(height: 24)
             .background(Capsule().fill(colors.track))
             .contentShape(Capsule())
         }
@@ -317,7 +318,7 @@ struct HistoryCard: View {
                     .frame(height: 17)
             }
             .lineLimit(1)
-            .padding(.horizontal, 8).padding(.vertical, 7)
+            .padding(.horizontal, 8).padding(EdgeInsets(top: 7.5, leading: 0, bottom: 7.5, trailing: 0))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { if item == pin { RoundedRectangle(cornerRadius: 11).fill(colors.track) } }
             .contentShape(RoundedRectangle(cornerRadius: 11))

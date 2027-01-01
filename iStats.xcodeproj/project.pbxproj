@@ -171,6 +171,8 @@
 		1020000000000000000011B1 /* CutawayAlertsPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1020000000000000000011F1 /* CutawayAlertsPageTests.swift */; };
 		102100000000000000001101 /* CutawayMacs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002101 /* CutawayMacs.swift */; };
 		102100000000000000001102 /* CutawayMatrixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002102 /* CutawayMatrixTests.swift */; };
+		102100000000000000001902 /* BoardTexts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002902 /* BoardTexts.swift */; };
+		102100000000000000001901 /* CutawayWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002901 /* CutawayWindowTests.swift */; };
 		102100000000000000001103 /* CutawayAccessibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 102100000000000000002103 /* CutawayAccessibilityTests.swift */; };
 		1019000000000000000011B1 /* CutawayWidgetPagesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */; };
 		1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1018000000000000000012F1 /* CutawaySettingsTests.swift */; };
@@ -474,6 +476,8 @@
 		1020000000000000000011F1 /* CutawayAlertsPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayAlertsPageTests.swift; sourceTree = "<group>"; };
 		102100000000000000002101 /* CutawayMacs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CutawayMacs.swift; path = Fixtures/CutawayMacs.swift; sourceTree = "<group>"; };
 		102100000000000000002102 /* CutawayMatrixTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CutawayMatrixTests.swift; path = CutawayMatrixTests.swift; sourceTree = "<group>"; };
+		102100000000000000002902 /* BoardTexts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BoardTexts.swift; path = BoardTexts.swift; sourceTree = "<group>"; };
+		102100000000000000002901 /* CutawayWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CutawayWindowTests.swift; path = CutawayWindowTests.swift; sourceTree = "<group>"; };
 		102100000000000000002103 /* CutawayAccessibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CutawayAccessibilityTests.swift; path = CutawayAccessibilityTests.swift; sourceTree = "<group>"; };
 		1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawayWidgetPagesTests.swift; sourceTree = "<group>"; };
 		1018000000000000000012F1 /* CutawaySettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutawaySettingsTests.swift; sourceTree = "<group>"; };
@@ -906,6 +910,8 @@
 				1020000000000000000011F1 /* CutawayAlertsPageTests.swift */,
 				102100000000000000002101 /* CutawayMacs.swift */,
 				102100000000000000002102 /* CutawayMatrixTests.swift */,
+				102100000000000000002902 /* BoardTexts.swift */,
+				102100000000000000002901 /* CutawayWindowTests.swift */,
 				102100000000000000002103 /* CutawayAccessibilityTests.swift */,
 				1019000000000000000011F1 /* CutawayWidgetPagesTests.swift */,
 				1018000000000000000012F1 /* CutawaySettingsTests.swift */,
@@ -1330,6 +1336,8 @@
 				1020000000000000000011B1 /* CutawayAlertsPageTests.swift in Sources */,
 				102100000000000000001101 /* CutawayMacs.swift in Sources */,
 				102100000000000000001102 /* CutawayMatrixTests.swift in Sources */,
+				102100000000000000001902 /* BoardTexts.swift in Sources */,
+				102100000000000000001901 /* CutawayWindowTests.swift in Sources */,
 				102100000000000000001103 /* CutawayAccessibilityTests.swift in Sources */,
 				1019000000000000000011B1 /* CutawayWidgetPagesTests.swift in Sources */,
 				1018000000000000000012B1 /* CutawaySettingsTests.swift in Sources */,

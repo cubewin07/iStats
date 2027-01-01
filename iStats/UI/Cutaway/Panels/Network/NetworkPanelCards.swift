@@ -72,7 +72,7 @@ struct NetworkNow: View {
                             // Without an answer there is still a place for one.
                             if reading.response.points.isEmpty { Capsule().fill(colors.track).frame(height: 2) }
                         }
-                    Text(reading.sentence).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard)
+                    Text(reading.sentence).cutaway(Cutaway.Typography.small).boardLines(2).foregroundStyle(colors.secondTextOnCard)
                         .fixedSize(horizontal: false, vertical: true).padding(.top, 2)
                 }
                 PanelCard(destination: Self.destination, title: "Good enough for") {
@@ -124,7 +124,7 @@ struct NetworkNow: View {
             .padding(.top, 2)
             VStack(alignment: .leading, spacing: 0) {
                 Text(use.name).cutaway(Cutaway.Typography.bodyMedium).foregroundStyle(colors.text).frame(height: 17)
-                Text(use.words).cutaway(Cutaway.Typography.small).foregroundStyle(colors.secondTextOnCard).lineLimit(2)
+                Text(use.words).cutaway(Cutaway.Typography.small).boardLines(2).foregroundStyle(colors.secondTextOnCard).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

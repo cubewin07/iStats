@@ -429,7 +429,7 @@ struct DrivePicture: View {
         let operations = speed?.operations.map { ", \(DriveReading.operations($0)) IOPS" } ?? ""
         let line = isWriting ? layout.writeLine : layout.readLine, x: CGFloat = isWriting ? 219 : 22
         let number = HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(rate?.number ?? "—").cutaway(Cutaway.Typography.driveRate).monospacedDigit()
+            Text(rate?.number ?? "—").cutaway(Cutaway.Typography.driveRate)
             Text(rate?.unit ?? "").cutaway(Cutaway.Typography.driveRateUnit)
         }
         .foregroundStyle(colors.text)
