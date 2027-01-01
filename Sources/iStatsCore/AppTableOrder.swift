@@ -132,7 +132,7 @@ public struct AppPartGroup: Sendable, Equatable, Identifiable {
     }
 }
 
-/// Numbers and words about one app, as on the boards. A small use is never written as 0.
+/// Numbers and words about one app, as on the boards. A small use is never written as 0, except for watts in a column.
 public enum AppText {
     /// Whether a number has a column or a whole line to itself.
     public enum Width: Sendable { case column, line }
@@ -159,7 +159,8 @@ public enum AppText {
             return String(format: megabytes < 9.95 ? "%.1f %@" : "%.0f %@", megabytes, unit)
         case .processorPower:
             if value == 0 { return "0 W" }
-            if value < 0.005 { return "<0.01 W" }
+            // A column has no room for "<0.01 W".
+            if value < 0.005 { return width == .column ? "0 W" : "<0.01 W" }
             return String(format: value < 0.995 ? "%.2f W" : value < 99.95 ? "%.1f W" : "%.0f W", value)
         }
     }

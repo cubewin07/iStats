@@ -85,7 +85,7 @@ final class CutawayAppTests: XCTestCase {
             (6.2 * gigabyte, .memory, "6.2 GB", "6.2 GB"), (0.05 * gigabyte, .memory, "51 MB", "51 MB"), (900, .memory, "<1 MB", "<1 MB"),
             (128 * gigabyte, .memory, "128 GB", "128 GB"), (0, .disk, "0", "0 MB/s"), (61e6, .disk, "61 M", "61 MB/s"),
             (1.6e6, .disk, "1.6 M", "1.6 MB/s"), (900, .disk, "<0.1 M", "<0.1 MB/s"), (4.1, .processorPower, "4.1 W", "4.1 W"),
-            (0.2, .processorPower, "0.20 W", "0.20 W"), (0.001, .processorPower, "<0.01 W", "<0.01 W"), (0, .processorPower, "0 W", "0 W"),
+            (0.2, .processorPower, "0.20 W", "0.20 W"), (0.001, .processorPower, "0 W", "<0.01 W"), (0, .processorPower, "0 W", "0 W"),
             (.nan, .cpu, "—", "—"),
         ] as [(Double, AppReading, String, String)] {
             XCTAssertEqual(AppText.value(value, of: reading, width: .column), column)
