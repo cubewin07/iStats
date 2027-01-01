@@ -143,11 +143,14 @@ final class HistoryFeed: ObservableObject {
         let interval: TimeInterval
     }
 
+    /// As on the boards, until the user chooses another.
+    static let defaultRange = HistoryTimeRange.fifteenMinutes
+
     init(category: MetricCategory, coordinator: MetricsCoordinator, preferences: PreferencesStore) {
         self.category = category
         self.coordinator = coordinator
         self.preferences = preferences
-        range = preferences.historyRange(for: category)
+        range = preferences.chosenHistoryRange(for: category) ?? Self.defaultRange
         update()
         subscription = coordinator.objectWillChange.merge(with: preferences.objectWillChange).sink { [weak self] in
             MainActor.assumeIsolated { self?.schedule() }

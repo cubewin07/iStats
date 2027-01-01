@@ -550,11 +550,12 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
 
     /// Returns the remembered history time range for a category (default: .oneMinute).
     public func historyRange(for category: MetricCategory) -> HistoryTimeRange {
-        guard let raw = categoryHistoryRanges[category.rawValue],
-              let range = HistoryTimeRange(rawValue: raw) else {
-            return .oneMinute
-        }
-        return range
+        chosenHistoryRange(for: category) ?? .oneMinute
+    }
+
+    /// The range the user has chosen, or nil.
+    public func chosenHistoryRange(for category: MetricCategory) -> HistoryTimeRange? {
+        categoryHistoryRanges[category.rawValue].flatMap { HistoryTimeRange(rawValue: $0) }
     }
 
     /// Sets the remembered history time range for a category.
@@ -648,13 +649,22 @@ public final class PreferencesStore: ObservableObject, @unchecked Sendable {
         self.hasCompletedOnboarding = true
     }
 
+    /// KB, MB and GB for the Cutaway interface, as on its boards, unless the user has chosen a unit. Nothing is stored.
+    /// Call it before the first store is made.
+    public static func useUnitsOfTheBoards(in userDefaults: UserDefaults = .standard) {
+        userDefaults.register(defaults: [Keys.byteUnitStandard: Units.ByteUnitStandard.si.rawValue])
+    }
+
     /// Resets all preferences back to factory defaults.
     public func resetToDefaults() {
         self.refreshInterval = Self.defaultRefreshInterval
         self.enabledCategories = Set(MetricCategory.allCases)
         self.temperatureUnit = .celsius
         self.networkUnit = .bytesPerSecond
-        self.byteUnitStandard = .iec
+        // Back to what this launch starts with, see `useUnitsOfTheBoards(in:)`.
+        userDefaults.removeObject(forKey: Keys.byteUnitStandard)
+        let byteUnit = userDefaults.string(forKey: Keys.byteUnitStandard).flatMap { Units.ByteUnitStandard(rawValue: $0) }
+        self.byteUnitStandard = byteUnit ?? .iec
         self.showDockIcon = false
         self.launchAtLogin = false
         self.menuBarItems = MenuBarItemConfig.defaultConfigs()

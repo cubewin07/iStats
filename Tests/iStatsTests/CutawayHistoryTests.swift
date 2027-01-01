@@ -139,7 +139,7 @@ final class CutawayHistoryTests: XCTestCase {
         }
         let part = GalleryPart(name: "history", destination: .category(.cpu), size: CGSize(width: 420, height: 440), cases: [item])
         let spoken = try await CutawayPartTests.spoken(item, of: part)
-        for text in ["Last minute", "Last 24 hours", "Show Apps", "Apps over the last minute, from ", "now, Apps ", "Lowest, ", "Average, ", "Highest, ", "Now, "] {
+        for text in ["Last minute", "Last 24 hours", "Show Apps", "Apps over the last 15 minutes, from ", "now, Apps ", "Lowest, ", "Average, ", "Highest, ", "Now, "] {
             XCTAssertTrue(spoken.contains { $0.hasPrefix(text) }, "\(text) is missing in \(spoken)")
         }
     }
