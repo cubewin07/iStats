@@ -124,7 +124,7 @@ Everything is drawn by code. There are no image files, so it is sharp on every d
 
 | Limit | Value | Compare with |
 |---|---|---|
-| App processor time, open panel, one reading a second | 3% of one core; 4% on History. While the pointer moves over a chart up to 6% (accepted at Gate 3) | 1 to 4% after #39 |
+| App processor time, open panel, one reading a second | 3% of one core; 4% on History. Measured over 40 seconds: in short runs, opening the panel decides the result. While the pointer moves over a chart up to 6% (accepted at Gate 3) | 1 to 4% after #39 |
 | Display system (WindowServer) for an open panel | No more GPU time than empty glass in the same run, over a still and a moving background | Measured in 10.0: glass adds 4.4 and 6.7 points, empty solid 2.7 and 2.9 |
 | Reading apps in the background | 0.1% of one core | 0.053% every 30 s (10.0) |
 | Drawing the back and front layers | 60 ms, off the main thread | — |
@@ -225,7 +225,7 @@ An app keeps its tone while a panel is open, even when the ranking changes. Beca
 
 **CPU.** The chip: one cell per core, grouped by cluster, each drawing its own last minute and percentage. Selecting a core shows its cluster and clock. *Now:* the last minute stacked by app (top three and everything else; 100% is one core). Each row shows the change since a minute ago before its value, such as "+91". Scrubbing changes the rows. *Details:* apps, macOS and idle; load against the number of cores, with one sentence that says whether anything has to wait; clusters; a minute per core.
 
-**Memory.** Four packages whose cells are Apps, Wired, Compressed, Cached and Free. Selecting a kind turns the others down. *Now:* one hour of memory in use, amber where macOS called the pressure tight, because macOS reports three levels of pressure and no percentage. Then apps as blocks sized by memory, with a badge such as "+0.8" for growth in the last hour. The first 10 minutes of an app do not count as growth. *Details:* swap in and out, wired, compressed, active, inactive.
+**Memory.** Four packages whose cells are Apps, Wired, Compressed, Cached and Free. Selecting a kind turns the others down. *Now:* one hour of memory in use, amber where macOS called the pressure tight, because macOS reports three levels of pressure and no percentage. Then apps as blocks sized by memory, with a badge such as "+0.8" for growth in the last hour. The first 10 minutes of an app do not count as growth. *Details:* swap in and out, wired, compressed, active, inactive. At least three apps have a name. If that draws them larger than their share, the card does not say that it is to scale.
 
 **GPU.** The chip draws the last minute of renderer and tiler in lit cells. Beside it, Tiler → Renderer → Display; below, power, temperature and memory. *Now:* the last minute of each app as a small curve; graphics memory. *Details:* engines, device, displays, driver resets.
 
@@ -246,7 +246,7 @@ The layouts are simplified. Positions follow the real machine; shapes do not cop
 **Fans.** Speed against heat, drawn as a line that turns from blue to red across the zones Quiet, You can hear them and Loud. The bright stretch is what the last hour used, and the marker always sits on the curve; the number is the real reading. Pointing at the line reads "If it reaches 75°: about 4,200 RPM". The axis ends at "100° peak", because the heat is that of the hottest sensor. *Now:* both fans with a ring that shows how much of their range they use, then processor power by app. *History:* speed and heat as two charts.
 - Zones start at 30% and 55% of the fan's own range, which gives 3,000 and 4,500 RPM for a 1,200 to 7,200 fan. Without a known range, use 3,000 and 4,500.
 
-**Network.** Down and up numbers over five minutes of mirrored traffic on one scale. Scrubbing changes the numbers. The route is This Mac – Wi-Fi 88% – router – 14 ms – Internet. *Now:* response time with slow moments marked, "Good enough for" (video calls, online games, 4K video), session totals, local address with Copy. *Connection:* signal, noise, link speed, gateway, DNS, interfaces.
+**Network.** Down and up numbers over five minutes of mirrored traffic on one scale. Scrubbing changes the numbers. The route is This Mac – Wi-Fi 88% – router – 14 ms – Internet. *Now:* response time with slow moments marked, "Good enough for" (video calls, online games, 4K video), session totals, local address with Copy. *Connection:* signal, noise, link speed, gateway, DNS, interfaces. The traffic of a VPN is counted once, in the port that carries it.
 
 **Disk.** The startup drive's cells filled by used and purgeable space; external drives beside it; read and write with operations per second. *Now:* each app's reads and writes from the same starting line. *Volumes:* Finder and Eject. *Health:* wear, data written, hours, temperature. The percentages in the picture and on Volumes leave purgeable space out; the bottom bar, the menu bar and the alert count it as used (owner, 2026-12-31).
 
